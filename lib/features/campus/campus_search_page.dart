@@ -660,8 +660,7 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
   double _targetLift = 0.0;
   double _latestRawLift = 0.0;
   bool _initialized = false;
-  SpringSimulation? _sim;
-  Duration? _simStart;
+  Duration? _lastTick;
 
   @override
   void initState() {
@@ -670,8 +669,7 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
   }
 
   void _snapTo(double value) {
-    _sim = null;
-    _simStart = null;
+    _lastTick = null;
     if (_ticker.isActive) _ticker.stop();
     _currentLift = value;
     _currentVelocity = 0.0;
@@ -698,34 +696,30 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
       _snapTo(nextTarget);
       return;
     }
-    // Falling keyboard: drive a velocity-preserving critically damped spring
-    // toward the latest inset (always clamped >= _latestRawLift in _onTick).
-    if ((nextTarget - _targetLift).abs() > 0.5) {
-      _targetLift = nextTarget;
-      _sim = SpringSimulation(
-        _fallSpring,
-        _currentLift,
-        _targetLift,
-        _currentVelocity,
-      );
-      _simStart = null;
-      if (!_ticker.isActive) {
-        _ticker.start();
-      }
+    // Falling keyboard: update target in place WITHOUT resetting the ticker
+    // clock, so per-frame 120Hz inset updates never freeze t at 0.
+    _targetLift = nextTarget;
+    if (!_ticker.isActive) {
+      _lastTick = null;
+      _ticker.start();
     }
   }
 
   void _onTick(Duration elapsed) {
-    final sim = _sim;
-    if (sim == null) {
-      _ticker.stop();
-      return;
-    }
-    _simStart ??= elapsed;
-    final t =
-        (elapsed - _simStart!).inMicroseconds / Duration.microsecondsPerSecond;
-    final nextLift = sim.x(t);
-    final nextVel = sim.dx(t);
+    final prev = _lastTick;
+    _lastTick = elapsed;
+    final dt = prev == null
+        ? 1.0 / 120.0
+        : ((elapsed - prev).inMicroseconds / Duration.microsecondsPerSecond)
+              .clamp(1.0 / 240.0, 0.033);
+    final sim = SpringSimulation(
+      _fallSpring,
+      _currentLift,
+      _targetLift,
+      _currentVelocity,
+    );
+    final nextLift = sim.x(dt);
+    final nextVel = sim.dx(dt);
     if (nextLift < _latestRawLift) {
       _currentLift = _latestRawLift;
       _currentVelocity = 0.0;
@@ -733,13 +727,11 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
       _currentLift = nextLift;
       _currentVelocity = nextVel;
     }
-    if (sim.isDone(t) ||
-        ((_currentLift - _targetLift).abs() < 0.25 &&
-            _currentVelocity.abs() < 1.0)) {
+    if ((_currentLift - _targetLift).abs() < 0.25 &&
+        _currentVelocity.abs() < 1.0) {
       _currentLift = _targetLift;
       _currentVelocity = 0.0;
-      _sim = null;
-      _simStart = null;
+      _lastTick = null;
       _ticker.stop();
     }
     _lift.value = _currentLift < 0 ? 0.0 : _currentLift;

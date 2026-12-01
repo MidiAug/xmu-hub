@@ -4,7 +4,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
 import 'campus_search_index.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
@@ -632,11 +631,10 @@ class _QuickSearchGrid extends StatelessWidget {
 }
 
 /// Isolates [MediaQuery.viewInsetsOf] so keyboard animations never trigger full
-/// search-page rebuilds or list relayouts, and tracks IME height with a
-/// velocity-preserving critically damped spring for smooth nonlinear landings.
-/// Listening to [focusNode] lets the bar start descending at t=0 the instant
-/// the user dismisses the keyboard (rather than waiting for Android/HyperOS to
-/// flush viewInsets=0 after the IME finishes hiding).
+/// search-page rebuilds or list relayouts. Tracks rising IME frames 1:1 (zero
+/// lag behind the opening keyboard) and trails falling IME frames with a
+/// critically damped spring clamped >= the live keyboard height (preventing
+/// any mid-dismiss flash behind the keyboard).
 class _SpringImeBottomBar extends StatefulWidget {
   const _SpringImeBottomBar({required this.focusNode, required this.child});
 
@@ -649,17 +647,10 @@ class _SpringImeBottomBar extends StatefulWidget {
 
 class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
     with SingleTickerProviderStateMixin {
-  static const _riseSpring = SpringDescription(
-    mass: 1.0,
-    stiffness: 320.0,
-    damping: 35.8,
-  );
-  // Slightly softer spring on dismiss so the search bar descends right alongside
-  // (and gracefully trailing) the system keyboard fold.
   static const _fallSpring = SpringDescription(
     mass: 1.0,
-    stiffness: 195.0,
-    damping: 28.0,
+    stiffness: 260.0,
+    damping: 32.25,
   );
 
   late final Ticker _ticker;
@@ -667,9 +658,8 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
   double _currentLift = 0.0;
   double _currentVelocity = 0.0;
   double _targetLift = 0.0;
+  double _latestRawLift = 0.0;
   bool _initialized = false;
-  bool _reduceMotion = false;
-  bool _dismissing = false;
   SpringSimulation? _sim;
   Duration? _simStart;
 
@@ -677,56 +667,16 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
   void initState() {
     super.initState();
     _ticker = createTicker(_onTick);
-    widget.focusNode.addListener(_onFocusChanged);
   }
 
-  @override
-  void didUpdateWidget(covariant _SpringImeBottomBar oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.focusNode != oldWidget.focusNode) {
-      oldWidget.focusNode.removeListener(_onFocusChanged);
-      widget.focusNode.addListener(_onFocusChanged);
-    }
-  }
-
-  void _onFocusChanged() {
-    final focused = widget.focusNode.hasFocus;
-    if (!kReleaseMode) {
-      debugPrint(
-        '[perf-ime] focus=$focused currentLift=${_currentLift.toStringAsFixed(1)} target=${_targetLift.toStringAsFixed(1)}',
-      );
-    }
-    if (!focused) {
-      _dismissing = true;
-      _driveTo(0.0, spring: _fallSpring);
-    } else {
-      _dismissing = false;
-    }
-  }
-
-  void _driveTo(double nextTarget, {required SpringDescription spring}) {
-    if (_reduceMotion) {
-      _sim = null;
-      _simStart = null;
-      if (_ticker.isActive) _ticker.stop();
-      _currentLift = nextTarget;
-      _currentVelocity = 0.0;
-      _targetLift = nextTarget;
-      _lift.value = nextTarget;
-      return;
-    }
-    if ((nextTarget - _targetLift).abs() <= 0.5) return;
-    _targetLift = nextTarget;
-    _sim = SpringSimulation(
-      spring,
-      _currentLift,
-      _targetLift,
-      _currentVelocity,
-    );
+  void _snapTo(double value) {
+    _sim = null;
     _simStart = null;
-    if (!_ticker.isActive) {
-      _ticker.start();
-    }
+    if (_ticker.isActive) _ticker.stop();
+    _currentLift = value;
+    _currentVelocity = 0.0;
+    _targetLift = value;
+    _lift.value = value;
   }
 
   @override
@@ -735,38 +685,34 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
     final rawInset = MediaQuery.viewInsetsOf(context).bottom;
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     final nextTarget = math.max(0.0, rawInset - safeBottom);
-    _reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (!kReleaseMode) {
-      debugPrint(
-        '[perf-ime] inset=${rawInset.toStringAsFixed(1)} safe=${safeBottom.toStringAsFixed(1)} dismissing=$_dismissing',
-      );
-    }
-    if (!_initialized || _reduceMotion) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _latestRawLift = nextTarget;
+    if (!_initialized || reduceMotion) {
       _initialized = true;
-      _dismissing = !widget.focusNode.hasFocus && nextTarget == 0.0;
-      _sim = null;
-      _simStart = null;
-      if (_ticker.isActive) _ticker.stop();
-      _currentLift = nextTarget;
-      _currentVelocity = 0.0;
+      _snapTo(nextTarget);
+      return;
+    }
+    // Rising keyboard: track 1:1 with system 120Hz WindowInsetsAnimation so the
+    // bar never lags behind the opening keyboard.
+    if (nextTarget >= _currentLift) {
+      _snapTo(nextTarget);
+      return;
+    }
+    // Falling keyboard: drive a velocity-preserving critically damped spring
+    // toward the latest inset (always clamped >= _latestRawLift in _onTick).
+    if ((nextTarget - _targetLift).abs() > 0.5) {
       _targetLift = nextTarget;
-      _lift.value = nextTarget;
-      return;
+      _sim = SpringSimulation(
+        _fallSpring,
+        _currentLift,
+        _targetLift,
+        _currentVelocity,
+      );
+      _simStart = null;
+      if (!_ticker.isActive) {
+        _ticker.start();
+      }
     }
-    if (nextTarget <= 0.5) {
-      _dismissing = false;
-      _driveTo(0.0, spring: _fallSpring);
-      return;
-    }
-    // While dismissing via focus loss, ignore stale positive viewInsets that
-    // Android/HyperOS hasn't cleared yet so the bar keeps descending smoothly.
-    if (_dismissing && !widget.focusNode.hasFocus) {
-      return;
-    }
-    _driveTo(
-      nextTarget,
-      spring: nextTarget >= _targetLift ? _riseSpring : _fallSpring,
-    );
   }
 
   void _onTick(Duration elapsed) {
@@ -778,8 +724,15 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
     _simStart ??= elapsed;
     final t =
         (elapsed - _simStart!).inMicroseconds / Duration.microsecondsPerSecond;
-    _currentLift = sim.x(t);
-    _currentVelocity = sim.dx(t);
+    final nextLift = sim.x(t);
+    final nextVel = sim.dx(t);
+    if (nextLift < _latestRawLift) {
+      _currentLift = _latestRawLift;
+      _currentVelocity = 0.0;
+    } else {
+      _currentLift = nextLift;
+      _currentVelocity = nextVel;
+    }
     if (sim.isDone(t) ||
         ((_currentLift - _targetLift).abs() < 0.25 &&
             _currentVelocity.abs() < 1.0)) {
@@ -794,7 +747,6 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
 
   @override
   void dispose() {
-    widget.focusNode.removeListener(_onFocusChanged);
     _ticker.dispose();
     _lift.dispose();
     super.dispose();

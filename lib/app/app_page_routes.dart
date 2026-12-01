@@ -162,7 +162,7 @@ class _SubpageTransition extends StatefulWidget {
 }
 
 class _SubpageTransitionState extends State<_SubpageTransition> {
-  static const _roundedCorners = BorderRadius.all(Radius.circular(24));
+  static const _roundedCorners = BorderRadius.all(Radius.circular(36));
 
   late CurvedAnimation _desktopCurved;
   late CurvedAnimation _mobileCurved;
@@ -289,12 +289,12 @@ class _SubpageTransitionState extends State<_SubpageTransition> {
                   child: child!,
                 ),
                 // Zero-blur left-edge shadow strip (avoids full-screen BoxShadow
-                // saveLayer cost at 120Hz).
+                // saveLayer cost at 120Hz while delivering crisp layered depth).
                 Positioned(
-                  left: -20,
+                  left: -32,
                   top: 0,
                   bottom: 0,
-                  width: 20,
+                  width: 32,
                   child: IgnorePointer(
                     child: inFlight
                         ? DecoratedBox(
@@ -302,9 +302,16 @@ class _SubpageTransitionState extends State<_SubpageTransition> {
                               gradient: LinearGradient(
                                 begin: Alignment.centerRight,
                                 end: Alignment.centerLeft,
+                                stops: const [0.0, 0.32, 0.68, 1.0],
                                 colors: [
                                   CupertinoColors.black.withValues(
-                                    alpha: 0.14 * t,
+                                    alpha: 0.26 * t,
+                                  ),
+                                  CupertinoColors.black.withValues(
+                                    alpha: 0.12 * t,
+                                  ),
+                                  CupertinoColors.black.withValues(
+                                    alpha: 0.03 * t,
                                   ),
                                   CupertinoColors.black.withValues(alpha: 0.0),
                                 ],
@@ -320,7 +327,7 @@ class _SubpageTransitionState extends State<_SubpageTransition> {
                     child: s > 0.001
                         ? ColoredBox(
                             color: CupertinoColors.black.withValues(
-                              alpha: 0.14 * s,
+                              alpha: 0.24 * s,
                             ),
                           )
                         : const SizedBox.shrink(),

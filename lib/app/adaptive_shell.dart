@@ -134,6 +134,41 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     }
   }
 
+  Widget _buildMobileNav(BuildContext context) {
+    final current = ShellTabScope.of(context).current;
+    return Consumer(
+      builder: (context, ref, _) => AppMobileNav(
+        current: current,
+        onSelect: _onSelect,
+        homeworkCount: Theme.of(context).platform == TargetPlatform.android
+            ? ref
+                      .watch(homeworkBadgeCountProvider)
+                      .whenOrNull(
+                        skipLoadingOnReload: true,
+                        data: (count) => count,
+                      ) ??
+                  0
+            : 0,
+        onSearch: Theme.of(context).platform == TargetPlatform.android
+            ? () {
+                AppShellSelect.closeAll();
+                FocusManager.instance.primaryFocus?.unfocus();
+                final hostCtx = _navKeys[_current]?.currentContext ?? context;
+                Navigator.of(context, rootNavigator: true).push(
+                  AppPageRoutes.buildModal<void>(
+                    CampusSearchPage(modal: true, hostContext: hostCtx),
+                    reduceMotion: MediaQuery.disableAnimationsOf(context),
+                  ),
+                );
+              }
+            : null,
+        hasUpdate: ref.watch(
+          appUpdateControllerProvider.select((c) => c.update != null),
+        ),
+      ),
+    );
+  }
+
   Widget _tabNavigator(AppDestination d, WidgetBuilder page) {
     return ShellTabDestination(
       destination: d,
@@ -141,7 +176,21 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
         key: _navKeys[d]!,
         observers: [_routeObservers[d]!],
         onGenerateRoute: (settings) {
-          return AppPageRoutes.buildRoot<void>(page, settings: settings);
+          return AppPageRoutes.buildRoot<void>(
+            (context) {
+              final wide =
+                  MediaQuery.sizeOf(context).width >= AppLayout.shellBreakpoint;
+              if (wide) return page(context);
+              return Scaffold(
+                extendBody: true,
+                resizeToAvoidBottomInset: false,
+                backgroundColor: AppPalette.of(context).pageBackground(context),
+                body: page(context),
+                bottomNavigationBar: _buildMobileNav(context),
+              );
+            },
+            settings: settings,
+          );
         },
       ),
     );
@@ -309,54 +358,6 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                   ),
                 ),
               ],
-            ),
-            bottomNavigationBar: ValueListenableBuilder<bool>(
-              valueListenable: _routeObservers[_current]!.hasSubpage,
-              builder: (context, hasSubpage, _) =>
-                  Theme.of(context).platform == TargetPlatform.android &&
-                      hasSubpage
-                  ? const SizedBox.shrink()
-                  : Consumer(
-                      builder: (context, ref, _) => AppMobileNav(
-                        current: _current,
-                        onSelect: _onSelect,
-                        homeworkCount:
-                            Theme.of(context).platform == TargetPlatform.android
-                            ? ref
-                                      .watch(homeworkBadgeCountProvider)
-                                      .whenOrNull(
-                                        skipLoadingOnReload: true,
-                                        data: (count) => count,
-                                      ) ??
-                                  0
-                            : 0,
-                        onSearch:
-                            Theme.of(context).platform == TargetPlatform.android
-                            ? () {
-                                AppShellSelect.closeAll();
-                                FocusManager.instance.primaryFocus?.unfocus();
-                                final hostCtx =
-                                    _navKeys[_current]?.currentContext ??
-                                    context;
-                                Navigator.of(context, rootNavigator: true).push(
-                                  AppPageRoutes.buildModal<void>(
-                                    CampusSearchPage(
-                                      modal: true,
-                                      hostContext: hostCtx,
-                                    ),
-                                    reduceMotion:
-                                        MediaQuery.disableAnimationsOf(context),
-                                  ),
-                                );
-                              }
-                            : null,
-                        hasUpdate: ref.watch(
-                          appUpdateControllerProvider.select(
-                            (c) => c.update != null,
-                          ),
-                        ),
-                      ),
-                    ),
             ),
           );
 

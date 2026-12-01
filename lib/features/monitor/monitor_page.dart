@@ -77,6 +77,7 @@ class _MonitorSettingsPageState extends ConsumerState<MonitorSettingsPage> {
               ),
             ],
             SettingsSection(
+              padTop: desktop,
               header: '检测频率与范围',
               hasLeading: false,
               children: [
@@ -128,17 +129,23 @@ class _MonitorSettingsPageState extends ConsumerState<MonitorSettingsPage> {
                   title: '自动签到',
                   stackSubtitleOnNarrow: true,
                   subtitle: '按下方条件自动签到，缺少签到码或位置时提醒补充',
-                  trailing: SizedBox(
-                    width: 148,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: AppSwitch(
-                        key: const ValueKey('monitor-auto-answer'),
-                        value: c.autoAnswer,
-                        onChanged: ready ? ctrl.setAutomaticAnswer : null,
-                      ),
-                    ),
-                  ),
+                  trailing: AppDensity.isTouch(context)
+                      ? AppSwitch(
+                          key: const ValueKey('monitor-auto-answer'),
+                          value: c.autoAnswer,
+                          onChanged: ready ? ctrl.setAutomaticAnswer : null,
+                        )
+                      : SizedBox(
+                          width: 148,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: AppSwitch(
+                              key: const ValueKey('monitor-auto-answer'),
+                              value: c.autoAnswer,
+                              onChanged: ready ? ctrl.setAutomaticAnswer : null,
+                            ),
+                          ),
+                        ),
                 ),
                 if (c.autoAnswer) ...[
                   SettingsRow(
@@ -208,7 +215,7 @@ class _MonitorSettingsPageState extends ConsumerState<MonitorSettingsPage> {
                 if (PlatformHooks.isAndroid || PlatformHooks.isDesktop)
                   SettingsRow(
                     title: '提醒与后台运行',
-                    trailing: Icon(AppIcons.right, color: p.muted, size: 18),
+                    trailing: Icon(AppIcons.right, color: p.muted, size: 15),
                     onTap: () => AppPageRoutes.push(
                       context,
                       PlatformHooks.isAndroid

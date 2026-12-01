@@ -245,6 +245,16 @@ class PageScaffold extends StatelessWidget {
   }
 }
 
+/// Returns true when a provider error represents an unauthenticated state.
+bool isLoginRequiredError(Object? error) {
+  if (error == null) return false;
+  if (error is FormatException) {
+    return error.message.contains('请先登录') || error.message.contains('尚未登录');
+  }
+  final text = error.toString();
+  return text.contains('请先登录') || text.contains('尚未登录');
+}
+
 class EmptyHint extends StatelessWidget {
   const EmptyHint({
     super.key,
@@ -262,6 +272,7 @@ class EmptyHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final touch = AppMobileUi.useTouchChrome(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -283,10 +294,10 @@ class EmptyHint extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w600,
+                fontWeight: touch ? FontWeight.w500 : FontWeight.w600,
                 letterSpacing: -0.2,
                 height: 1.25,
-                color: p.ink,
+                color: touch ? p.inkBody : p.ink,
               ),
             ),
             if (detail != null) ...[

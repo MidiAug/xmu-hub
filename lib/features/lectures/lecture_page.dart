@@ -122,7 +122,15 @@ class _LecturesPageState extends ConsumerState<LecturesPage> {
         }
       },
     );
-    final body = AppPageViewport(
+    final isUnauthenticated =
+        !state.hasValue && state.hasError && isLoginRequiredError(state.error);
+    final body = isUnauthenticated
+        ? const EmptyHint(
+            icon: AppIcons.login,
+            title: '请先登录',
+            detail: '登录后可查看学术讲座参加记录',
+          )
+        : AppPageViewport(
       maxWidth: AppLayout.workspaceMaxWidth,
       builder: (context, insets) {
         final padX = AppSpace.pageXOf(context);

@@ -103,12 +103,20 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage> {
       _StudentAffairsTab.services => '搜索学工服务名称',
     };
 
-    final body = AppPageViewport(
-      maxWidth: AppLayout.workspaceMaxWidth,
-      builder: (context, insets) => LayoutBuilder(
-        builder: (context, bounds) {
-          final wide = bounds.maxWidth >= 720;
-          return ListView(
+    final isUnauthenticated =
+        !state.hasValue && state.hasError && isLoginRequiredError(state.error);
+    final body = isUnauthenticated
+        ? const EmptyHint(
+            icon: AppIcons.login,
+            title: '请先登录',
+            detail: '登录后可查看学工申请进度与待办事项',
+          )
+        : AppPageViewport(
+            maxWidth: AppLayout.workspaceMaxWidth,
+            builder: (context, insets) => LayoutBuilder(
+              builder: (context, bounds) {
+                final wide = bounds.maxWidth >= 720;
+                return ListView(
             padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
             children: [
               if (widget.embedded) ...[

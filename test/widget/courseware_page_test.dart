@@ -364,6 +364,6 @@ void main() {
       _wrap(child: const CoursewarePage(), signedIn: false),
     );
     await tester.pumpAndSettle();
-    expect(find.text('请先登录畅课账号'), findsOneWidget);
+    expect(find.text('请先登录'), findsOneWidget);
   });
 }

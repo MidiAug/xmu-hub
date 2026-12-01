@@ -59,27 +59,35 @@ class _FinancePageState extends ConsumerState<FinancePage> {
     final state = ref.watch(financeProvider);
     final notifier = ref.read(financeProvider.notifier);
 
-    final body = AppPageViewport(
-      maxWidth: AppLayout.workspaceMaxWidth,
-      builder: (context, insets) => ListView(
-        padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-        children: [
-          state.when(
-            skipLoadingOnReload: state.hasValue,
-            loading: () => const Padding(
-              padding: EdgeInsets.symmetric(vertical: 64),
-              child: Center(child: CircularProgressIndicator()),
+    final isUnauthenticated =
+        !state.hasValue && state.hasError && isLoginRequiredError(state.error);
+    final body = isUnauthenticated
+        ? const EmptyHint(
+            icon: AppIcons.login,
+            title: '请先登录',
+            detail: '登录后可查看待缴费用与缴费记录',
+          )
+        : AppPageViewport(
+            maxWidth: AppLayout.workspaceMaxWidth,
+            builder: (context, insets) => ListView(
+              padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+              children: [
+                state.when(
+                  skipLoadingOnReload: state.hasValue,
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 64),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (error, _) => _buildErrorPanel(
+                    context,
+                    error is FormatException ? error.message : '暂时无法读取财务缴费信息',
+                    onRetry: () => notifier.refresh(afterMutation: true),
+                  ),
+                  data: (snapshot) => _buildContent(context, snapshot, notifier),
+                ),
+              ],
             ),
-            error: (error, _) => _buildErrorPanel(
-              context,
-              error is FormatException ? error.message : '暂时无法读取财务缴费信息',
-              onRetry: () => notifier.refresh(afterMutation: true),
-            ),
-            data: (snapshot) => _buildContent(context, snapshot, notifier),
-          ),
-        ],
-      ),
-    );
+          );
 
     if (widget.embedded) return body;
 

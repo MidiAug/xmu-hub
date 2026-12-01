@@ -22,15 +22,16 @@ abstract final class AppPageRoutes {
     bool reduceMotion = false,
     bool? touch,
   }) {
-    if (touch == true && !reduceMotion) {
-      return CupertinoPageRoute<T>(builder: (_) => page);
-    }
     final forward = reduceMotion
         ? Duration.zero
-        : (touch == false ? AppMotion.desktopPage : AppMotion.page);
+        : (touch == false
+              ? AppMotion.desktopPage
+              : const Duration(milliseconds: 320));
     final reverse = reduceMotion
         ? Duration.zero
-        : (touch == false ? AppMotion.desktopPageReverse : AppMotion.page);
+        : (touch == false
+              ? AppMotion.desktopPageReverse
+              : const Duration(milliseconds: 260));
     return PageRouteBuilder<T>(
       transitionDuration: forward,
       reverseTransitionDuration: reverse,
@@ -106,11 +107,66 @@ class _SubpageTransitionState extends State<_SubpageTransition> {
     }
     final isTouch = widget.touch ?? AppMobileUi.useTouchChrome(context);
     if (isTouch) {
-      return CupertinoPageTransition(
-        primaryRouteAnimation: widget.animation,
-        secondaryRouteAnimation: widget.secondaryAnimation,
-        linearTransition: false,
-        child: widget.child,
+      final secondaryCurved = CurvedAnimation(
+        parent: widget.secondaryAnimation,
+        curve: AppMotion.pageCurve,
+        reverseCurve: Curves.easeOutCubic,
+      );
+      final cachedChild = RepaintBoundary(child: widget.child);
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: Offset.zero,
+          end: const Offset(-0.22, 0),
+        ).animate(secondaryCurved),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_curved, secondaryCurved]),
+          child: cachedChild,
+          builder: (context, child) {
+            final t = _curved.value;
+            final s = secondaryCurved.value;
+            final inFlight = t > 0.0 && t < 1.0;
+            Widget current = child!;
+            if (s > 0.0) {
+              current = Stack(
+                fit: StackFit.passthrough,
+                children: [
+                  current,
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(
+                        color: CupertinoColors.black.withValues(
+                          alpha: 0.14 * s,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+            if (inFlight) {
+              final radius = BorderRadius.circular(24);
+              current = DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  boxShadow: [
+                    BoxShadow(
+                      color: CupertinoColors.black.withValues(
+                        alpha: 0.16 * t,
+                      ),
+                      blurRadius: 24,
+                      offset: const Offset(-6, 0),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(borderRadius: radius, child: current),
+              );
+            }
+            return FractionalTranslation(
+              translation: Offset(1.0 - t, 0),
+              child: current,
+            );
+          },
+        ),
       );
     }
     // Desktop: instant-feeling micro-scale + clean fade without horizontal sweep.

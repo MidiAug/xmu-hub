@@ -171,26 +171,35 @@ class ClassroomsPage extends ConsumerWidget {
       ],
     );
 
-    final body = AppPageViewport(
-      maxWidth: desktop
-          ? AppLayout.workspaceMaxWidth
-          : AppLayout.readingMaxWidth,
-      builder: (context, insets) => ListView(
-        padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-        children: [
-          state.when(
-            skipLoadingOnReload: state.hasValue,
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Panel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(e is FormatException ? e.message : '暂时无法连接厦大教室'),
-                  const SizedBox(height: AppSpace.md),
-                  AppButton(label: '重试', onPressed: notifier.refresh),
-                ],
-              ),
-            ),
+    final isUnauthenticated =
+        !state.hasValue && state.hasError && isLoginRequiredError(state.error);
+    final body = isUnauthenticated
+        ? const EmptyHint(
+            icon: AppIcons.login,
+            title: '请先登录',
+            detail: '登录后可查看自习教室与预约记录',
+          )
+        : AppPageViewport(
+            maxWidth: desktop
+                ? AppLayout.workspaceMaxWidth
+                : AppLayout.readingMaxWidth,
+            builder: (context, insets) => ListView(
+              padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+              children: [
+                state.when(
+                  skipLoadingOnReload: state.hasValue,
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => Panel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(e is FormatException ? e.message : '暂时无法连接厦大教室'),
+                        const SizedBox(height: AppSpace.md),
+                        AppButton(label: '重试', onPressed: notifier.refresh),
+                      ],
+                    ),
+                  ),
             data: (home) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

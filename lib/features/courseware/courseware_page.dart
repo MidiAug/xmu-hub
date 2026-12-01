@@ -244,19 +244,10 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
           );
 
           if (!auth.isSignedIn) {
-            return Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: outerPadding,
-                child: const Panel(
-                  outlined: true,
-                  child: EmptyHint(
-                    icon: AppIcons.login,
-                    title: '请先登录畅课账号',
-                    detail: '登录后可按课程查看课件资料与课程公告',
-                  ),
-                ),
-              ),
+            return const EmptyHint(
+              icon: AppIcons.login,
+              title: '请先登录',
+              detail: '登录后可按课程查看课件资料与课程公告',
             );
           }
 

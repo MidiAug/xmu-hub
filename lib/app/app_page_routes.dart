@@ -1,12 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:xmu_rollcall/app/chrome.dart';
 import 'package:xmu_rollcall/core/theme/app_tokens.dart';
 
 /// Subpages use a crisp fade-scale transition on desktop (no horizontal sweep)
-/// and retain a fluid directional slide on mobile touch layouts.
+/// and a native right-to-left slide-over transition (with reverse pop and
+/// parallax) on mobile touch layouts.
 abstract final class AppPageRoutes {
-  static const _slideFraction = 0.08;
-
   static Future<T?> push<T extends Object?>(BuildContext context, Widget page) {
     AppShellSelect.closeAll();
     return Navigator.of(context).push<T>(
@@ -23,6 +22,9 @@ abstract final class AppPageRoutes {
     bool reduceMotion = false,
     bool? touch,
   }) {
+    if (touch == true && !reduceMotion) {
+      return CupertinoPageRoute<T>(builder: (_) => page);
+    }
     final forward = reduceMotion
         ? Duration.zero
         : (touch == false ? AppMotion.desktopPage : AppMotion.page);
@@ -36,6 +38,7 @@ abstract final class AppPageRoutes {
       transitionsBuilder: (context, animation, secondaryAnimation, child) =>
           _SubpageTransition(
             animation: animation,
+            secondaryAnimation: secondaryAnimation,
             reduceMotion: reduceMotion,
             touch: touch,
             child: child,
@@ -47,11 +50,13 @@ abstract final class AppPageRoutes {
 class _SubpageTransition extends StatefulWidget {
   const _SubpageTransition({
     required this.animation,
+    required this.secondaryAnimation,
     required this.reduceMotion,
     this.touch,
     required this.child,
   });
   final Animation<double> animation;
+  final Animation<double> secondaryAnimation;
   final bool reduceMotion;
   final bool? touch;
   final Widget child;
@@ -101,17 +106,11 @@ class _SubpageTransitionState extends State<_SubpageTransition> {
     }
     final isTouch = widget.touch ?? AppMobileUi.useTouchChrome(context);
     if (isTouch) {
-      final direction = Directionality.of(context);
-      return FadeTransition(
-        opacity: _curved,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(AppPageRoutes._slideFraction, 0),
-            end: Offset.zero,
-          ).animate(_curved),
-          textDirection: direction,
-          child: widget.child,
-        ),
+      return CupertinoPageTransition(
+        primaryRouteAnimation: widget.animation,
+        secondaryRouteAnimation: widget.secondaryAnimation,
+        linearTransition: false,
+        child: widget.child,
       );
     }
     // Desktop: instant-feeling micro-scale + clean fade without horizontal sweep.

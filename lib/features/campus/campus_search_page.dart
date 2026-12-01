@@ -210,9 +210,12 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
       return Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: p.pageBackground(context),
-        body: SafeArea(
-          bottom: false,
-          child: Column(
+        body: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
@@ -348,6 +351,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
             ],
           ),
         ),
+      ),
       );
     }
 
@@ -609,6 +613,7 @@ class _FloatingPillSearchInput extends StatelessWidget {
       child: SizedBox(
         height: 48,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             const SizedBox(width: 16),
             Icon(AppIcons.search, size: 19, color: p.muted),
@@ -617,15 +622,17 @@ class _FloatingPillSearchInput extends StatelessWidget {
               child: TextField(
                 controller: controller,
                 autofocus: true,
+                textAlignVertical: TextAlignVertical.center,
                 textInputAction: TextInputAction.search,
                 onChanged: onChanged,
                 style: TextStyle(
                   fontSize: 15,
+                  height: 1.25,
                   fontWeight: FontWeight.w400,
                   color: p.inkBody,
                 ),
                 decoration: InputDecoration(
-                  isDense: true,
+                  isCollapsed: true,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -634,6 +641,7 @@ class _FloatingPillSearchInput extends StatelessWidget {
                   hintText: '搜索功能、课程与校园办事',
                   hintStyle: TextStyle(
                     fontSize: 15,
+                    height: 1.25,
                     fontWeight: FontWeight.w400,
                     color: p.subtle,
                   ),

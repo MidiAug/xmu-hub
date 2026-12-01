@@ -367,6 +367,9 @@ abstract final class AppTheme {
   }
 
   static TextTheme _textTheme(Color ink, Color muted, Color body) {
+    final mobile =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
     return TextTheme(
       displaySmall: TextStyle(
         fontSize: 28,
@@ -390,39 +393,39 @@ abstract final class AppTheme {
         color: ink,
       ),
       titleMedium: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w500,
+        fontSize: mobile ? 16 : 15,
+        fontWeight: mobile ? FontWeight.w400 : FontWeight.w500,
         height: 1.35,
         letterSpacing: 0,
         color: ink,
       ),
       titleSmall: TextStyle(
-        fontSize: 13,
+        fontSize: mobile ? 13.5 : 13,
         fontWeight: FontWeight.w500,
         height: 1.35,
         letterSpacing: -0.05,
         color: ink,
       ),
       bodyLarge: TextStyle(
-        fontSize: 15,
+        fontSize: mobile ? 15.5 : 15,
         height: 1.45,
         letterSpacing: 0,
         color: body,
       ),
       bodyMedium: TextStyle(
-        fontSize: 14,
+        fontSize: mobile ? 14.5 : 14,
         height: 1.45,
         letterSpacing: 0,
         color: body,
       ),
       bodySmall: TextStyle(
-        fontSize: 12,
+        fontSize: mobile ? 13 : 12,
         height: 1.4,
         letterSpacing: 0,
         color: muted,
       ),
       labelLarge: TextStyle(
-        fontSize: 13,
+        fontSize: mobile ? 14 : 13,
         fontWeight: FontWeight.w500,
         letterSpacing: -0.05,
         color: ink,

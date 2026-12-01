@@ -276,7 +276,7 @@ class SettingsRow extends StatelessWidget {
               title,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: touch ? FontWeight.w400 : FontWeight.w500,
-                fontSize: touch ? 15.5 : null,
+                fontSize: touch ? 16 : null,
                 color: destructive
                     ? p.danger
                     : !enabled && onTap != null
@@ -291,7 +291,7 @@ class SettingsRow extends StatelessWidget {
               title,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: touch ? FontWeight.w400 : FontWeight.w500,
-                fontSize: touch ? 15.5 : null,
+                fontSize: touch ? 16 : null,
                 color: destructive
                     ? p.danger
                     : !enabled && onTap != null

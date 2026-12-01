@@ -263,7 +263,10 @@ void main() {
       expect(badges, findsOneWidget);
       if (width < 600) {
         expect(
-          find.descendant(of: badges, matching: find.byIcon(AppIcons.person)),
+          find.descendant(
+            of: badges,
+            matching: find.byIcon(AppIcons.personSelected),
+          ),
           findsOneWidget,
         );
       } else {

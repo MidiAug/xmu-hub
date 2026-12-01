@@ -649,15 +649,21 @@ class AppMenuOption extends StatelessWidget {
           : selected && highlightSelection
           ? p.accentSoft
           : AppPalette.clearOf(p.hover);
-      final style = TextStyle(
-        fontSize: AppDensity.isTouch(context)
-            ? 17
+      final touch = AppDensity.isTouch(context);
+      final base = touch
+          ? Theme.of(context).textTheme.titleMedium
+          : Theme.of(context).textTheme.bodyMedium;
+      final style = (base ?? const TextStyle()).copyWith(
+        fontSize: touch
+            ? 16
             : (subtitle != null && leading != null ? 15 : 14),
-        height: 1.5,
-        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+        height: 1.45,
+        fontWeight: selected
+            ? (touch ? FontWeight.w500 : FontWeight.w600)
+            : FontWeight.w400,
         // Single-cursor highlight lets the active target stand out while the
         // check mark and medium weight carry the persisted selection cleanly.
-        color: danger ? p.danger : p.ink,
+        color: danger ? p.danger : (touch ? p.inkBody : p.ink),
       );
       return Semantics(
         selected: selected,

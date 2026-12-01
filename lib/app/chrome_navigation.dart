@@ -387,20 +387,8 @@ class AppMobileNav extends StatelessWidget {
                                     color: highContrast
                                         ? p.accentSoft
                                         : p.isDark
-                                        ? Colors.white.withValues(alpha: .10)
-                                        : Color.lerp(
-                                            p.pillMuted,
-                                            p.accentSoft,
-                                            .32,
-                                          )!.withValues(alpha: .90),
-                                    border: Border.all(
-                                      color: highContrast
-                                          ? p.accentRim
-                                          : p.isDark
-                                          ? Colors.white.withValues(alpha: .08)
-                                          : Colors.white.withValues(alpha: .85),
-                                      width: .8,
-                                    ),
+                                        ? Colors.white.withValues(alpha: .15)
+                                        : const Color(0xFFE6EAF2),
                                     borderRadius: BorderRadius.circular(
                                       highlightHeight / 2,
                                     ),
@@ -485,14 +473,15 @@ class _MobileItemState extends State<_MobileItem> {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final selected = widget.selected;
-    final color = selected ? p.primary : p.muted;
+    final inactiveColor = p.isDark
+        ? const Color(0xFF9EA7B8)
+        : const Color(0xFF3E4552);
+    final color = selected ? p.primary : inactiveColor;
     final icon = _NavigationIcon(
-      icon: selected
-          ? widget.destination == AppDestination.settings
-                ? AppIcons.personSelected
-                : widget.destination.selectedIcon
-          : _icon(widget.destination),
-      size: 22,
+      icon: widget.destination == AppDestination.settings
+          ? AppIcons.personSelected
+          : widget.destination.selectedIcon,
+      size: 25,
       color: color,
       hasUpdate: widget.hasUpdate,
       dotSize: 5,
@@ -543,7 +532,7 @@ class _MobileItemState extends State<_MobileItem> {
                   style: TextStyle(
                     fontSize: 11,
                     color: color,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
                   ),
                 ),
                 ],
@@ -554,14 +543,6 @@ class _MobileItemState extends State<_MobileItem> {
       ),
     );
   }
-
-  IconData _icon(AppDestination d) => switch (d) {
-    AppDestination.rollcall => AppIcons.rollcall,
-    AppDestination.homework => AppIcons.homework,
-    AppDestination.settings => AppIcons.person,
-    AppDestination.timetable => AppIcons.calendar,
-    AppDestination.campusTools => AppIcons.tools,
-  };
 }
 
 /// A compact settings hint that preserves the icon's layout and hit target.

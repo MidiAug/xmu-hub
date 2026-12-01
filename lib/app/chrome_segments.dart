@@ -403,8 +403,8 @@ class _SegmentButton extends StatelessWidget {
             foregroundColor: foreground,
             shape: const RoundedRectangleBorder(),
             textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              fontSize: 14.5,
+              fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
             ),
           ),
           child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -479,10 +479,11 @@ class _SegmentButton extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          fontSize: touchTrack ? 14.5 : null,
                           color: foreground,
                           fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                              ? (touchTrack ? FontWeight.w500 : FontWeight.w600)
+                              : (touchTrack ? FontWeight.w400 : FontWeight.w500),
                         ),
                       ),
                     ),

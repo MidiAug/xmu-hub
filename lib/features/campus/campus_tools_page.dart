@@ -301,9 +301,132 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                       );
                     }
 
+                    AppSettingsGlyphKind mobileGlyphFor(String id) =>
+                        switch (id) {
+                          'schedule-hub' => AppSettingsGlyphKind.calendar,
+                          'academic-hub' => AppSettingsGlyphKind.chartBar,
+                          'study-hub' => AppSettingsGlyphKind.folder,
+                          'notices-hub' => AppSettingsGlyphKind.bell,
+                          'classrooms' => AppSettingsGlyphKind.building,
+                          'shuttle' => AppSettingsGlyphKind.bus,
+                          'campus-atlas' => AppSettingsGlyphKind.mapPin,
+                          'finance' => AppSettingsGlyphKind.wallet,
+                          'logistics' => AppSettingsGlyphKind.wrench,
+                          'student-affairs' => AppSettingsGlyphKind.fileText,
+                          'ta-grading' => AppSettingsGlyphKind.fileText,
+                          _ => AppSettingsGlyphKind.globe,
+                        };
+
+                    SettingsRow buildMobileRow(CampusTool tool) {
+                      final trailingWidget = tool.trailing == null
+                          ? const Icon(AppIcons.right, size: 15)
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                tool.trailing!,
+                                const SizedBox(width: 6),
+                                const Icon(AppIcons.right, size: 15),
+                              ],
+                            );
+                      return SettingsRow(
+                        key: ValueKey('tool-${tool.id}'),
+                        leading: AppSettingsGlyph(mobileGlyphFor(tool.id)),
+                        title: tool.id == 'ta-grading' && taIsMobile(context)
+                            ? '助教作业'
+                            : tool.title,
+                        trailing: trailingWidget,
+                        onTap: () =>
+                            AppPageRoutes.push(context, tool.page(context)),
+                      );
+                    }
+
                     final lifeServicesTool = tools
                         .where((t) => t.id == 'life-services')
                         .firstOrNull;
+
+                    if (touch) {
+                      CampusTool? byId(String id) =>
+                          tools.where((t) => t.id == id).firstOrNull;
+                      final academicEntries = tools.where(
+                        (t) => t.group == CampusToolGroup.academic,
+                      );
+                      final mobilityEntries = [
+                        for (final id in const [
+                          'classrooms',
+                          'shuttle',
+                          'campus-atlas',
+                        ])
+                          if (byId(id) != null) byId(id)!,
+                      ];
+                      final supportEntries = [
+                        for (final id in const [
+                          'finance',
+                          'logistics',
+                          'student-affairs',
+                        ])
+                          if (byId(id) != null) byId(id)!,
+                      ];
+                      final teachingEntries = tools.where(
+                        (t) => t.group == CampusToolGroup.teaching,
+                      );
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const AgendaNudgeBar(
+                            padding: EdgeInsets.only(bottom: AppSpace.sm),
+                          ),
+                          if (lifeServicesTool != null)
+                            buildTile(lifeServicesTool),
+                          SettingsSection(
+                            padTop: lifeServicesTool != null,
+                            header: CampusToolGroup.academic.label,
+                            hasLeading: true,
+                            children: [
+                              for (final tool in academicEntries)
+                                buildMobileRow(tool),
+                            ],
+                          ),
+                          SettingsSection(
+                            header: '校园与出行',
+                            hasLeading: true,
+                            children: [
+                              for (final tool in mobilityEntries)
+                                buildMobileRow(tool),
+                            ],
+                          ),
+                          SettingsSection(
+                            header: '办事与指南',
+                            hasLeading: true,
+                            children: [
+                              for (final tool in supportEntries)
+                                buildMobileRow(tool),
+                              SettingsRow(
+                                key: const ValueKey('tool-campus-guides'),
+                                leading: const AppSettingsGlyph(
+                                  AppSettingsGlyphKind.globe,
+                                ),
+                                title: '厦大指南',
+                                trailing: const Icon(AppIcons.right, size: 15),
+                                onTap: () => AppPageRoutes.push(
+                                  context,
+                                  const CampusGuidesPage(),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (hasTaCourses)
+                            SettingsSection(
+                              header: CampusToolGroup.teaching.label,
+                              hasLeading: true,
+                              children: [
+                                for (final tool in teachingEntries)
+                                  buildMobileRow(tool),
+                              ],
+                            ),
+                        ],
+                      );
+                    }
 
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

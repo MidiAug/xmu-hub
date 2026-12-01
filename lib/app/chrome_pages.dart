@@ -66,42 +66,50 @@ class SubpageScaffold extends StatelessWidget {
         ),
       );
     } else {
+      final headerBg = p.pageBackground(context);
+      final canBack = onBack != null || navigator.canPop();
+      final hasActions = actions != null && actions!.isNotEmpty;
       child = Scaffold(
         resizeToAvoidBottomInset: false,
-        backgroundColor: p.pageBackground(context),
+        backgroundColor: headerBg,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AnnotatedRegion<SystemUiOverlayStyle>(
-              value: _overlayForSurface(p.surface),
+              value: _overlayForSurface(headerBg),
               child: ColoredBox(
-                color: p.surface,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: p.divider)),
+                color: headerBg,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.viewPaddingOf(context).top + 2,
                   ),
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.viewPaddingOf(context).top,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          height: AppMobileUi.toolbarHeight,
-                          child: Row(
-                            children: [
-                              if (onBack != null || navigator.canPop())
-                                AppIconButton(
-                                  tooltip: '返回',
-                                  extent: 48,
-                                  onPressed: back,
-                                  icon: const Icon(AppIcons.back),
-                                )
-                              else
-                                const SizedBox(width: 16),
-                              Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: AppMobileUi.toolbarHeight,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            if (canBack)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(left: 10),
+                                  child: _FloatingCircleBackButton(
+                                    onPressed: back,
+                                  ),
+                                ),
+                              ),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: hasActions ? 64 : 60,
+                              ),
+                              child: Align(
+                                alignment: hasActions
+                                    ? Alignment.centerLeft
+                                    : Alignment.center,
                                 child: Text(
                                   title,
                                   maxLines: 1,
@@ -113,18 +121,27 @@ class SubpageScaffold extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              ...?actions,
-                              const SizedBox(width: 8),
-                            ],
-                          ),
+                            ),
+                            if (hasActions)
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: actions!,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                        if (headerCenter != null)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-                            child: headerCenter!,
-                          ),
-                      ],
-                    ),
+                      ),
+                      if (headerCenter != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                          child: headerCenter!,
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -157,3 +174,41 @@ SystemUiOverlayStyle _overlayForSurface(Color surface) =>
               ? Brightness.light
               : Brightness.dark,
         );
+
+class _FloatingCircleBackButton extends StatelessWidget {
+  const _FloatingCircleBackButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return SizedBox.square(
+      dimension: 48,
+      child: Center(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: p.surface,
+            shape: BoxShape.circle,
+            border: p.isDark
+                ? Border.all(color: Colors.white.withValues(alpha: 0.08))
+                : null,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: p.isDark ? 0.28 : 0.06),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: AppIconButton(
+            tooltip: '返回',
+            extent: 40,
+            onPressed: onPressed,
+            icon: Icon(AppIcons.back, size: 18, color: p.ink),
+          ),
+        ),
+      ),
+    );
+  }
+}

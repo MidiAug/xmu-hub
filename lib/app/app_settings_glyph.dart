@@ -26,6 +26,10 @@ enum AppSettingsGlyphKind {
   code,
   clock,
   folder,
+  bus,
+  wallet,
+  building,
+  wrench,
 }
 
 /// Crisp 24x24 geometric outline glyphs for settings and assist rows.
@@ -549,6 +553,62 @@ class _AppSettingsGlyphPainter extends CustomPainter {
           ..quadraticBezierTo(3.5 * s, 19.0 * s, 3.5 * s, 17.2 * s)
           ..close();
         canvas.drawPath(folderPath, paint);
+
+      case AppSettingsGlyphKind.bus:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(4.5 * s, 4.2 * s, 19.5 * s, 17.4 * s),
+            Radius.circular(2.6 * s),
+          ),
+          paint,
+        );
+        canvas.drawLine(Offset(4.5 * s, 11.4 * s), Offset(19.5 * s, 11.4 * s), paint);
+        canvas.drawLine(Offset(7.5 * s, 17.4 * s), Offset(7.5 * s, 20.0 * s), paint);
+        canvas.drawLine(Offset(16.5 * s, 17.4 * s), Offset(16.5 * s, 20.0 * s), paint);
+        canvas.drawCircle(Offset(8.2 * s, 14.5 * s), 0.7 * s, paint);
+        canvas.drawCircle(Offset(15.8 * s, 14.5 * s), 0.7 * s, paint);
+
+      case AppSettingsGlyphKind.wallet:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(3.6 * s, 6.0 * s, 20.4 * s, 18.4 * s),
+            Radius.circular(2.6 * s),
+          ),
+          paint,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(14.5 * s, 10.2 * s, 20.4 * s, 14.2 * s),
+            Radius.circular(1.4 * s),
+          ),
+          paint,
+        );
+        canvas.drawCircle(Offset(16.8 * s, 12.2 * s), 0.6 * s, paint);
+
+      case AppSettingsGlyphKind.building:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(5.2 * s, 3.8 * s, 18.8 * s, 20.2 * s),
+            Radius.circular(1.8 * s),
+          ),
+          paint,
+        );
+        canvas.drawLine(Offset(3.5 * s, 20.2 * s), Offset(20.5 * s, 20.2 * s), paint);
+        for (final y in [7.8, 11.6]) {
+          canvas.drawLine(Offset(8.8 * s, y * s), Offset(10.2 * s, y * s), paint);
+          canvas.drawLine(Offset(13.8 * s, y * s), Offset(15.2 * s, y * s), paint);
+        }
+        canvas.drawLine(Offset(12 * s, 15.6 * s), Offset(12 * s, 20.2 * s), paint);
+
+      case AppSettingsGlyphKind.wrench:
+        canvas.drawLine(Offset(6.2 * s, 17.8 * s), Offset(14.0 * s, 10.0 * s), paint);
+        canvas.drawArc(
+          Rect.fromCircle(center: Offset(16.4 * s, 7.6 * s), radius: 3.4 * s),
+          -0.25 * math.pi,
+          1.5 * math.pi,
+          false,
+          paint,
+        );
     }
   }
 

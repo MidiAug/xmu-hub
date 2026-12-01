@@ -32,8 +32,10 @@ class AppServiceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final radius = BorderRadius.circular(AppRadii.service);
     final touch = AppMobileUi.useTouchChrome(context);
+    final radius = BorderRadius.circular(
+      touch ? AppMobileUi.panelRadius : AppRadii.service,
+    );
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final symbolSize = touch ? 40.0 : 36.0;
     final symbol = AppServiceSymbol(
@@ -66,28 +68,20 @@ class AppServiceTile extends StatelessWidget {
     final entryCue = ExcludeSemantics(
       child: Icon(AppIcons.right, size: 15, color: p.subtle),
     );
-    return Semantics(
-      button: true,
-      child: AppGlassSurface(
-        blur: 0,
-        opacity: 1,
-        cacheShadows:
-            !kIsWeb && defaultTargetPlatform == TargetPlatform.windows,
-        borderRadius: radius,
-        child: AppHoverSurface(
-          outlined: false,
-          backgroundColor: Colors.transparent,
-          borderRadius: radius,
-          padding: compact
-              ? EdgeInsets.symmetric(
-                  horizontal: AppSpace.md,
-                  vertical: touch ? 12 : 14,
-                )
-              : touch
-              ? EdgeInsets.all(showDescription ? AppSpace.md : 14)
-              : const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          onTap: onPressed,
-          child: compact
+    final hoverChild = AppHoverSurface(
+      outlined: false,
+      backgroundColor: Colors.transparent,
+      borderRadius: radius,
+      padding: compact
+          ? EdgeInsets.symmetric(
+              horizontal: AppSpace.md,
+              vertical: touch ? 12 : 14,
+            )
+          : touch
+          ? EdgeInsets.all(showDescription ? AppSpace.md : 16)
+          : const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      onTap: onPressed,
+      child: compact
               ? ConstrainedBox(
                   constraints: BoxConstraints(minHeight: touch ? 48 : 54),
                   child: Row(
@@ -167,8 +161,19 @@ class AppServiceTile extends StatelessWidget {
                     ],
                   ),
                 ),
-        ),
-      ),
+    );
+    return Semantics(
+      button: true,
+      child: touch
+          ? Panel(padding: EdgeInsets.zero, child: hoverChild)
+          : AppGlassSurface(
+              blur: 0,
+              opacity: 1,
+              cacheShadows:
+                  !kIsWeb && defaultTargetPlatform == TargetPlatform.windows,
+              borderRadius: radius,
+              child: hoverChild,
+            ),
     );
   }
 }

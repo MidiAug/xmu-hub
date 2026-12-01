@@ -42,10 +42,10 @@ class SettingsSection extends StatelessWidget {
         ? AppDensity.settingsTouchLeading
         : AppDensity.settingsLeading;
     const captionInset = 12.0;
+    final innerGap = touch ? 14.0 : AppDensity.settingsInnerGap;
     final dividerIndent =
         this.dividerIndent ??
-        rowPad.left +
-            (hasLeading ? leadingExtent + AppDensity.settingsInnerGap : 0);
+        rowPad.left + (hasLeading ? leadingExtent + innerGap : 0);
 
     return Padding(
       padding: EdgeInsets.only(
@@ -61,16 +61,18 @@ class SettingsSection extends StatelessWidget {
             outlined: true,
             lifted: !inset,
             inset: inset,
-            padding: const EdgeInsets.symmetric(vertical: 2),
+            padding: EdgeInsets.symmetric(vertical: touch ? 4 : 2),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (var i = 0; i < children.length; i++) ...[
                   if (i > 0)
                     Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: p.divider,
+                      height: touch ? 0.6 : 1,
+                      thickness: touch ? 0.6 : 1,
+                      color: touch
+                          ? p.divider.withValues(alpha: p.isDark ? 0.5 : 0.65)
+                          : p.divider,
                       indent: dividerIndent,
                       endIndent: rowPad.right,
                     ),
@@ -238,7 +240,7 @@ class SettingsRow extends StatelessWidget {
         (touch
             ? AppDensity.rowHeight(context)
             : AppDensity.settingsRowMinHeight);
-    final gap = AppDensity.settingsInnerGap;
+    final gap = touch ? 14.0 : AppDensity.settingsInnerGap;
     final leadingExtent =
         leadingSize ??
         (touch ? AppDensity.settingsTouchLeading : AppDensity.settingsLeading);
@@ -271,7 +273,7 @@ class SettingsRow extends StatelessWidget {
             AppTruncatedText(
               title,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: touch ? FontWeight.w400 : FontWeight.w500,
+                fontWeight: FontWeight.w500,
                 fontSize: touch ? 16 : null,
                 color: destructive
                     ? p.danger
@@ -284,7 +286,7 @@ class SettingsRow extends StatelessWidget {
             Text(
               title,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: touch ? FontWeight.w400 : FontWeight.w500,
+                fontWeight: FontWeight.w500,
                 fontSize: touch ? 16 : null,
                 color: destructive
                     ? p.danger
@@ -327,8 +329,8 @@ class SettingsRow extends StatelessWidget {
                         dimension: leadingExtent,
                         child: IconTheme.merge(
                           data: IconThemeData(
-                            size: touch ? 22 : 20,
-                            color: p.muted,
+                            size: touch ? 21 : 20,
+                            color: touch ? p.inkBody : p.muted,
                           ),
                           child: leading!,
                         ),
@@ -338,8 +340,8 @@ class SettingsRow extends StatelessWidget {
                         dimension: leadingExtent,
                         child: IconTheme.merge(
                           data: IconThemeData(
-                            size: touch ? 22 : 18,
-                            color: p.muted,
+                            size: touch ? 21 : 18,
+                            color: touch ? p.inkBody : p.muted,
                           ),
                           child: Center(child: leading!),
                         ),

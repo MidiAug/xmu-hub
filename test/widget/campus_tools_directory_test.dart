@@ -179,10 +179,6 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(
-            find.byType(AppServiceTile),
-            findsNWidgets(campusTools.length),
-          );
           final pageScroll = find.byWidgetPredicate(
             (w) =>
                 w is SingleChildScrollView &&
@@ -190,9 +186,11 @@ void main() {
           );
           expect(tester.getRect(pageScroll).right, closeTo(width, .1));
           expect(find.text('学业与日程'), findsOneWidget);
-          expect(find.text('生活与校园'), findsOneWidget);
           expect(find.text('助教'), findsOneWidget);
           if (width == 320) {
+            expect(find.byType(AppServiceTile), findsOneWidget);
+            expect(find.text('校园与出行'), findsOneWidget);
+            expect(find.text('办事与指南'), findsOneWidget);
             expect(
               find.byKey(const ValueKey('campus-websites-row')),
               findsNothing,
@@ -205,8 +203,7 @@ void main() {
             final academicRect = tester.getRect(
               find.byKey(const ValueKey('tool-academic-hub')),
             );
-            expect(scheduleRect.top, academicRect.top);
-            expect(scheduleRect.right, lessThan(academicRect.left));
+            expect(academicRect.top, greaterThanOrEqualTo(scheduleRect.bottom));
             expect(
               tester
                   .getSize(find.byKey(const ValueKey('tool-ta-grading')))
@@ -214,6 +211,11 @@ void main() {
               closeTo(scheduleRect.width, 0.1),
             );
           } else {
+            expect(
+              find.byType(AppServiceTile),
+              findsNWidgets(campusTools.length),
+            );
+            expect(find.text('生活与校园'), findsOneWidget);
             for (final name in ['厦大指南', '信息门户', '教务', '学工', '图书馆', '邮箱']) {
               expect(find.text(name), findsOneWidget);
               final linkFinder = find.ancestor(
@@ -251,27 +253,29 @@ void main() {
             );
           }
           expect(find.text('校园地图、考试安排、成绩计算与助教工具'), findsNothing);
-          final space = tester.getSize(
-            find.byKey(const ValueKey('tool-classrooms')),
-          );
-          final schedule = tester.getSize(
-            find.byKey(const ValueKey('tool-schedule-hub')),
-          );
-          expect(space, schedule);
-          if (width >= 760) {
-            for (final id in [
-              'academic-hub',
-              'study-hub',
-              'notices-hub',
-              'life-services',
-              'finance',
-              'shuttle',
-              'campus-atlas',
-              'logistics',
-              'student-affairs',
-              'ta-grading',
-            ]) {
-              expect(tester.getSize(find.byKey(ValueKey('tool-$id'))), space);
+          if (width != 320) {
+            final space = tester.getSize(
+              find.byKey(const ValueKey('tool-classrooms')),
+            );
+            final schedule = tester.getSize(
+              find.byKey(const ValueKey('tool-schedule-hub')),
+            );
+            expect(space, schedule);
+            if (width >= 760) {
+              for (final id in [
+                'academic-hub',
+                'study-hub',
+                'notices-hub',
+                'life-services',
+                'finance',
+                'shuttle',
+                'campus-atlas',
+                'logistics',
+                'student-affairs',
+                'ta-grading',
+              ]) {
+                expect(tester.getSize(find.byKey(ValueKey('tool-$id'))), space);
+              }
             }
           }
           await captureDesktopUi(tester, 'tools-directory-$width-$dark');
@@ -326,10 +330,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.byType(AppServiceTile),
-        findsNWidgets(campusTools.length - 1),
-      );
+      if (width == 320) {
+        expect(find.byType(AppServiceTile), findsOneWidget);
+        expect(find.byKey(const ValueKey('tool-schedule-hub')), findsOneWidget);
+      } else {
+        expect(
+          find.byType(AppServiceTile),
+          findsNWidgets(campusTools.length - 1),
+        );
+      }
       expect(find.byKey(const ValueKey('tool-ta-grading')), findsNothing);
       expect(find.text('助教'), findsNothing);
       expect(find.text('研究生'), findsNothing);

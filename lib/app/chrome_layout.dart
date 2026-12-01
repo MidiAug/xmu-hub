@@ -331,40 +331,50 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final touch = AppMobileUi.useTouchChrome(context);
+    final radius = BorderRadius.circular(
+      touch ? AppMobileUi.panelRadius : AppRadii.card,
+    );
+    final highContrast = MediaQuery.highContrastOf(context);
+    final borderSide = highContrast
+        ? BorderSide(color: p.muted)
+        : touch
+        ? (p.isDark
+              ? BorderSide(color: Colors.white.withValues(alpha: 0.06))
+              : BorderSide.none)
+        : outlined
+        ? BorderSide(color: p.surfaceBorder)
+        : BorderSide.none;
     final content = Material(
       color: inset ? p.insetSurface : p.surface,
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(
-          AppMobileUi.useTouchChrome(context)
-              ? AppMobileUi.panelRadius
-              : AppRadii.card,
-        ),
-        side: AppMobileUi.useTouchChrome(context) || outlined
-            ? BorderSide(
-                color: MediaQuery.highContrastOf(context)
-                    ? p.muted
-                    : AppMobileUi.useTouchChrome(context)
-                    ? p.mobileOutline
-                    : p.surfaceBorder,
-              )
-            : BorderSide.none,
-      ),
+      shape: RoundedRectangleBorder(borderRadius: radius, side: borderSide),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: padding ?? const EdgeInsets.all(AppSpace.md),
         child: child,
       ),
     );
+    if (touch && !inset) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: p.isDark ? 0.22 : 0.035),
+              blurRadius: p.isDark ? 16 : 14,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: content,
+      );
+    }
     return lifted && !inset
         ? AppGlassSurface(
             blur: 0,
             opacity: 1,
-            borderRadius: BorderRadius.circular(
-              AppMobileUi.useTouchChrome(context)
-                  ? AppMobileUi.panelRadius
-                  : AppRadii.card,
-            ),
+            borderRadius: radius,
             child: content,
           )
         : content;

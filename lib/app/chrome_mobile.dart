@@ -6,7 +6,7 @@ abstract final class AppMobileUi {
   static const target = 48.0;
   static const choiceRow = 56.0;
   static const inset = 16.0;
-  static const panelRadius = AppRadii.card;
+  static const panelRadius = 20.0;
 
   /// Input presentation is independent of whether a layout has one or two panes.
   static bool useTouchChrome(BuildContext context) =>

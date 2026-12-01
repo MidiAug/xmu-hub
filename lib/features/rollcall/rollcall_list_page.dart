@@ -73,7 +73,7 @@ class RollcallListPage extends ConsumerWidget {
       final body = EmptyHint(
         icon: Icons.lock_outline,
         title: '尚未登录',
-        detail: auth.errorMessage ?? '使用学号与统一身份认证密码登录畅课',
+        detail: auth.errorMessage ?? '使用学号与统一身份认证密码登录',
         action: FilledButton.icon(
           onPressed: () => showLoginDialog(context),
           icon: const Icon(Icons.login, size: 18),

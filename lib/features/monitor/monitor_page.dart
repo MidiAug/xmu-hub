@@ -45,7 +45,7 @@ class _MonitorSettingsPageState extends ConsumerState<MonitorSettingsPage> {
       horizontal: AppDensity.isTouch(context)
           ? AppDensity.touchRowPadH
           : AppDensity.desktopRowPadH,
-      vertical: AppSpace.sm,
+      vertical: AppDensity.isTouch(context) ? 12 : AppSpace.sm,
     );
     final desktop = {
       TargetPlatform.windows,
@@ -125,7 +125,6 @@ class _MonitorSettingsPageState extends ConsumerState<MonitorSettingsPage> {
               hasLeading: false,
               children: [
                 SettingsRow(
-                  subtitleSpacing: 6,
                   title: '自动签到',
                   stackSubtitleOnNarrow: true,
                   subtitle: '按下方条件自动签到，缺少签到码或位置时提醒补充',
@@ -379,17 +378,15 @@ class _SliderSetting extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-            SizedBox(
-              width: 148,
-              child: Text(
-                valueLabel,
-                textAlign: TextAlign.right,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
+            const SizedBox(width: 12),
+            Text(
+              valueLabel,
+              textAlign: TextAlign.right,
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Semantics(
           label: title,
           child: SliderTheme(
@@ -400,7 +397,7 @@ class _SliderSetting extends StatelessWidget {
                 elevation: 0,
                 pressedElevation: 0,
               ),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
               overlayColor: AppPalette.of(
                 context,
               ).primary.withValues(alpha: 0.12),
@@ -408,6 +405,7 @@ class _SliderSetting extends StatelessWidget {
             ),
             child: Slider(
               key: sliderKey,
+              padding: EdgeInsets.zero,
               value: value,
               min: min,
               max: max,
@@ -420,7 +418,7 @@ class _SliderSetting extends StatelessWidget {
           ),
         ),
         if (description != null) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(description!, style: Theme.of(context).textTheme.bodySmall),
         ],
       ],

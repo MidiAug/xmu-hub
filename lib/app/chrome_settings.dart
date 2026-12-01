@@ -322,9 +322,11 @@ class SettingsRow extends StatelessWidget {
           children: [
             ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight: touch
-                    ? h
-                    : (h - padding.vertical).clamp(0.0, double.infinity),
+                minHeight: below
+                    ? 0
+                    : (touch
+                          ? h
+                          : (h - padding.vertical).clamp(0.0, double.infinity)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,

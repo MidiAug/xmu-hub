@@ -93,7 +93,7 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
       case CoursewareRefreshOutcome.failed:
         AppToast.show(context, '刷新失败，已保留本地缓存', error: true);
       case CoursewareRefreshOutcome.signedOut:
-        AppToast.show(context, '请先登录畅课账号');
+        AppToast.show(context, '请先登录账号');
     }
   }
 

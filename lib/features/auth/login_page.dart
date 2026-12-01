@@ -10,10 +10,32 @@ import 'package:xmu_rollcall/features/auth/auth_controller.dart';
 import 'package:xmu_rollcall/features/auth/auth_repository.dart';
 
 Future<void> showLoginDialog(BuildContext context) {
-  return showDialog<void>(
+  final reduceMotion = MediaQuery.disableAnimationsOf(context);
+  return showGeneralDialog<void>(
     context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Colors.black.withValues(alpha: 0.4),
-    builder: (_) => const AppDialogFrame(maxWidth: 400, child: LoginDialog()),
+    transitionDuration: reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 220),
+    pageBuilder: (_, _, _) =>
+        const AppDialogFrame(maxWidth: 400, child: LoginDialog()),
+    transitionBuilder: (_, animation, _, child) {
+      if (reduceMotion) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.95, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
   );
 }
 
@@ -92,10 +114,11 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
     final p = AppPalette.of(context);
     final loading = _submitting;
 
+    final touch = AppMobileUi.useTouchChrome(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 400),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 18, 16, 24),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
         child: Form(
           key: _formKey,
           child: Column(
@@ -108,7 +131,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '登录畅课',
+                      '登录',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w600,
@@ -117,25 +140,26 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
                       ),
                     ),
                   ),
-                  AppIconButton(
-                    tooltip: '关闭',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(AppIcons.close, size: 16, color: p.muted),
+                  Transform.translate(
+                    offset: const Offset(8, 0),
+                    child: AppIconButton(
+                      tooltip: '关闭',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: Icon(AppIcons.close, size: 16, color: p.muted),
+                    ),
                   ),
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Text(
-                  '使用学号与统一身份认证密码',
-                  style: TextStyle(fontSize: 13, height: 1.35, color: p.muted),
-                ),
+              const SizedBox(height: 4),
+              Text(
+                '使用学号与统一身份认证密码',
+                style: TextStyle(fontSize: 13, height: 1.35, color: p.muted),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
               TextFormField(
                 controller: _userCtrl,
                 enabled: !loading,
-                autofocus: true,
+                autofocus: !touch,
                 textInputAction: TextInputAction.next,
                 inputFormatters: [
                   FilteringTextInputFormatter.deny(RegExp(r'\s')),
@@ -190,14 +214,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
                 ),
               ],
               const SizedBox(height: 20),
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: AppButton(
-                  label: '登录',
-                  busy: loading,
-                  onPressed: _submit,
-                ),
-              ),
+              AppButton(label: '登录', busy: loading, onPressed: _submit),
             ],
           ),
         ),

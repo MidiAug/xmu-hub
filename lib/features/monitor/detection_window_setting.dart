@@ -113,8 +113,12 @@ class _DetectionWindowSettingState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SettingsRow(
-          contentPadding: widget.padding,
-          subtitleSpacing: 6,
+          contentPadding: EdgeInsets.fromLTRB(
+            widget.padding.left,
+            widget.padding.top,
+            widget.padding.right,
+            10,
+          ),
           title: widget.watchMode ? '按课表限制普通检测' : '按课表检测',
           subtitle:
               _error ??
@@ -135,7 +139,7 @@ class _DetectionWindowSettingState
             widget.padding.left,
             0,
             widget.padding.right,
-            16,
+            widget.padding.bottom,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,7 +148,7 @@ class _DetectionWindowSettingState
                 '今日检测时间',
                 style: AppTypography.control.copyWith(color: p.ink),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 setting?.enabled == false
                     ? '全天检测'

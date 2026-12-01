@@ -330,8 +330,8 @@ class AppMobileNav extends StatelessWidget {
     final highContrast = MediaQuery.highContrastOf(context);
     final bottom = AppDensity.mobileNavBottomInset(context);
     Widget glass(Widget child, BorderRadius radius) => AppGlassSurface(
-      blur: 24,
-      opacity: p.isDark ? .74 : .78,
+      blur: 12,
+      opacity: p.isDark ? .76 : .82,
       liquidGlass: true,
       borderRadius: radius,
       child: child,

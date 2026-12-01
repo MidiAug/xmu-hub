@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
 import 'campus_search_index.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
@@ -35,6 +36,7 @@ class CampusSearchPage extends ConsumerStatefulWidget {
 
 class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
   final _query = TextEditingController();
+  final _focusNode = FocusNode();
   Timer? _debounce;
   bool _searching = false;
 
@@ -42,6 +44,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
   void dispose() {
     _debounce?.cancel();
     _query.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -348,6 +351,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
                 ),
               ),
               _SpringImeBottomBar(
+                focusNode: _focusNode,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: highContrast ? p.mobileCanvas : null,
@@ -379,6 +383,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
                           child: _FloatingPillSearchInput(
                             key: const ValueKey('campus-search-field'),
                             controller: _query,
+                            focusNode: _focusNode,
                             onChanged: _onQueryChanged,
                             onClear: () {
                               _query.clear();
@@ -629,9 +634,13 @@ class _QuickSearchGrid extends StatelessWidget {
 /// Isolates [MediaQuery.viewInsetsOf] so keyboard animations never trigger full
 /// search-page rebuilds or list relayouts, and tracks IME height with a
 /// velocity-preserving critically damped spring for smooth nonlinear landings.
+/// Listening to [focusNode] lets the bar start descending at t=0 the instant
+/// the user dismisses the keyboard (rather than waiting for Android/HyperOS to
+/// flush viewInsets=0 after the IME finishes hiding).
 class _SpringImeBottomBar extends StatefulWidget {
-  const _SpringImeBottomBar({required this.child});
+  const _SpringImeBottomBar({required this.focusNode, required this.child});
 
+  final FocusNode focusNode;
   final Widget child;
 
   @override
@@ -640,10 +649,17 @@ class _SpringImeBottomBar extends StatefulWidget {
 
 class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
     with SingleTickerProviderStateMixin {
-  static const _spring = SpringDescription(
+  static const _riseSpring = SpringDescription(
     mass: 1.0,
     stiffness: 320.0,
     damping: 35.8,
+  );
+  // Slightly softer spring on dismiss so the search bar descends right alongside
+  // (and gracefully trailing) the system keyboard fold.
+  static const _fallSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 195.0,
+    damping: 28.0,
   );
 
   late final Ticker _ticker;
@@ -652,6 +668,8 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
   double _currentVelocity = 0.0;
   double _targetLift = 0.0;
   bool _initialized = false;
+  bool _reduceMotion = false;
+  bool _dismissing = false;
   SpringSimulation? _sim;
   Duration? _simStart;
 
@@ -659,17 +677,35 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
   void initState() {
     super.initState();
     _ticker = createTicker(_onTick);
+    widget.focusNode.addListener(_onFocusChanged);
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final rawInset = MediaQuery.viewInsetsOf(context).bottom;
-    final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
-    final nextTarget = math.max(0.0, rawInset - safeBottom);
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (!_initialized || reduceMotion) {
-      _initialized = true;
+  void didUpdateWidget(covariant _SpringImeBottomBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.focusNode != oldWidget.focusNode) {
+      oldWidget.focusNode.removeListener(_onFocusChanged);
+      widget.focusNode.addListener(_onFocusChanged);
+    }
+  }
+
+  void _onFocusChanged() {
+    final focused = widget.focusNode.hasFocus;
+    if (!kReleaseMode) {
+      debugPrint(
+        '[perf-ime] focus=$focused currentLift=${_currentLift.toStringAsFixed(1)} target=${_targetLift.toStringAsFixed(1)}',
+      );
+    }
+    if (!focused) {
+      _dismissing = true;
+      _driveTo(0.0, spring: _fallSpring);
+    } else {
+      _dismissing = false;
+    }
+  }
+
+  void _driveTo(double nextTarget, {required SpringDescription spring}) {
+    if (_reduceMotion) {
       _sim = null;
       _simStart = null;
       if (_ticker.isActive) _ticker.stop();
@@ -679,19 +715,58 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
       _lift.value = nextTarget;
       return;
     }
-    if ((nextTarget - _targetLift).abs() > 0.5) {
-      _targetLift = nextTarget;
-      _sim = SpringSimulation(
-        _spring,
-        _currentLift,
-        _targetLift,
-        _currentVelocity,
-      );
-      _simStart = null;
-      if (!_ticker.isActive) {
-        _ticker.start();
-      }
+    if ((nextTarget - _targetLift).abs() <= 0.5) return;
+    _targetLift = nextTarget;
+    _sim = SpringSimulation(
+      spring,
+      _currentLift,
+      _targetLift,
+      _currentVelocity,
+    );
+    _simStart = null;
+    if (!_ticker.isActive) {
+      _ticker.start();
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final rawInset = MediaQuery.viewInsetsOf(context).bottom;
+    final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
+    final nextTarget = math.max(0.0, rawInset - safeBottom);
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (!kReleaseMode) {
+      debugPrint(
+        '[perf-ime] inset=${rawInset.toStringAsFixed(1)} safe=${safeBottom.toStringAsFixed(1)} dismissing=$_dismissing',
+      );
+    }
+    if (!_initialized || _reduceMotion) {
+      _initialized = true;
+      _dismissing = !widget.focusNode.hasFocus && nextTarget == 0.0;
+      _sim = null;
+      _simStart = null;
+      if (_ticker.isActive) _ticker.stop();
+      _currentLift = nextTarget;
+      _currentVelocity = 0.0;
+      _targetLift = nextTarget;
+      _lift.value = nextTarget;
+      return;
+    }
+    if (nextTarget <= 0.5) {
+      _dismissing = false;
+      _driveTo(0.0, spring: _fallSpring);
+      return;
+    }
+    // While dismissing via focus loss, ignore stale positive viewInsets that
+    // Android/HyperOS hasn't cleared yet so the bar keeps descending smoothly.
+    if (_dismissing && !widget.focusNode.hasFocus) {
+      return;
+    }
+    _driveTo(
+      nextTarget,
+      spring: nextTarget >= _targetLift ? _riseSpring : _fallSpring,
+    );
   }
 
   void _onTick(Duration elapsed) {
@@ -719,6 +794,7 @@ class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
 
   @override
   void dispose() {
+    widget.focusNode.removeListener(_onFocusChanged);
     _ticker.dispose();
     _lift.dispose();
     super.dispose();
@@ -745,11 +821,13 @@ class _FloatingPillSearchInput extends StatelessWidget {
   const _FloatingPillSearchInput({
     super.key,
     required this.controller,
+    required this.focusNode,
     required this.onChanged,
     required this.onClear,
   });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
 
@@ -772,6 +850,7 @@ class _FloatingPillSearchInput extends StatelessWidget {
             Expanded(
               child: TextField(
                 controller: controller,
+                focusNode: focusNode,
                 autofocus: true,
                 textAlignVertical: TextAlignVertical.center,
                 textInputAction: TextInputAction.search,

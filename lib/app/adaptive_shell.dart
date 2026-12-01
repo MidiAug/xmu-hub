@@ -412,8 +412,10 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
 /// immediately, rather than starting exit animations that a hidden tab mutes.
 class _TabRouteObserver extends NavigatorObserver {
   final _routes = <Route<dynamic>>[];
+  final _exiting = <Route<dynamic>>{};
   final hasSubpage = ValueNotifier<bool>(false);
-  void _notify() => hasSubpage.value = _routes.any((route) => !route.isFirst);
+  void _notify() => hasSubpage.value =
+      _routes.any((route) => !route.isFirst) || _exiting.isNotEmpty;
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _routes.add(route);
@@ -423,12 +425,21 @@ class _TabRouteObserver extends NavigatorObserver {
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _routes.remove(route);
+    if (!route.isFirst && route is TransitionRoute<dynamic>) {
+      _exiting.add(route);
+      route.completed.whenComplete(() {
+        if (_exiting.remove(route)) {
+          _notify();
+        }
+      });
+    }
     _notify();
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _routes.remove(route);
+    _exiting.remove(route);
     _notify();
   }
 

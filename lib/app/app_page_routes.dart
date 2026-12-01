@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 import 'package:xmu_rollcall/app/chrome.dart';
 import 'package:xmu_rollcall/core/theme/app_tokens.dart';
@@ -37,9 +38,9 @@ final Curve _mobilePushSpring = _SpringCurve(
 );
 
 final Curve _mobilePopSpring = _SpringCurve(
-  stiffness: 340,
-  damping: 36.88,
-  durationSeconds: 0.34,
+  stiffness: 260,
+  damping: 32.25,
+  durationSeconds: 0.38,
 );
 
 final Curve _mobileModalSpring = _SpringCurve(
@@ -78,7 +79,7 @@ abstract final class AppPageRoutes {
         ? Duration.zero
         : (touch == false
               ? AppMotion.desktopPageReverse
-              : const Duration(milliseconds: 340));
+              : const Duration(milliseconds: 380));
     return PageRouteBuilder<T>(
       transitionDuration: forward,
       reverseTransitionDuration: reverse,
@@ -167,6 +168,40 @@ class _SubpageTransitionState extends State<_SubpageTransition> {
   late CurvedAnimation _mobileCurved;
   late CurvedAnimation _secondaryCurved;
   late Listenable _mergedTouch;
+  int _perfStartUs = 0;
+  int _perfLastUs = 0;
+  int _perfFrames = 0;
+  int _perfMaxDeltaUs = 0;
+  AnimationStatus? _perfDir;
+
+  void _onStatus(AnimationStatus status) {
+    if (kReleaseMode || widget.isRoot) return;
+    final now = DateTime.now().microsecondsSinceEpoch;
+    if (status == AnimationStatus.forward ||
+        status == AnimationStatus.reverse) {
+      _perfDir = status;
+      _perfStartUs = now;
+      _perfLastUs = now;
+      _perfFrames = 0;
+      _perfMaxDeltaUs = 0;
+    } else if (_perfDir != null) {
+      final totalMs = ((now - _perfStartUs) / 1000).toStringAsFixed(1);
+      final maxMs = (_perfMaxDeltaUs / 1000).toStringAsFixed(1);
+      debugPrint(
+        '[perf-route] ${_perfDir!.name} done: total=${totalMs}ms frames=$_perfFrames maxFrame=${maxMs}ms',
+      );
+      _perfDir = null;
+    }
+  }
+
+  void _onTick() {
+    if (kReleaseMode || _perfDir == null) return;
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final delta = now - _perfLastUs;
+    if (delta > _perfMaxDeltaUs) _perfMaxDeltaUs = delta;
+    _perfLastUs = now;
+    _perfFrames++;
+  }
 
   void _bindAnimations() {
     _desktopCurved = CurvedAnimation(
@@ -185,9 +220,17 @@ class _SubpageTransitionState extends State<_SubpageTransition> {
       reverseCurve: _mobilePopSpring.flipped,
     );
     _mergedTouch = Listenable.merge([_mobileCurved, _secondaryCurved]);
+    if (!kReleaseMode && !widget.isRoot) {
+      widget.animation.addStatusListener(_onStatus);
+      widget.animation.addListener(_onTick);
+    }
   }
 
   void _disposeAnimations() {
+    if (!kReleaseMode && !widget.isRoot) {
+      widget.animation.removeStatusListener(_onStatus);
+      widget.animation.removeListener(_onTick);
+    }
     _desktopCurved.dispose();
     _mobileCurved.dispose();
     _secondaryCurved.dispose();

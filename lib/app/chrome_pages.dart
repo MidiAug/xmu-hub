@@ -116,8 +116,8 @@ class SubpageScaffold extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 17,
-                                    fontWeight: FontWeight.w600,
-                                    color: p.ink,
+                                    fontWeight: FontWeight.w500,
+                                    color: p.inkBody,
                                   ),
                                 ),
                               ),

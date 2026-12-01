@@ -1,4 +1,5 @@
 import 'package:xmu_rollcall/app/app_service_symbol.dart';
+import 'package:xmu_rollcall/app/app_settings_glyph.dart';
 import 'dart:async';
 import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
 import 'campus_search_index.dart';
@@ -31,10 +32,26 @@ class CampusSearchPage extends ConsumerStatefulWidget {
 
 class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
   final _query = TextEditingController();
+  Timer? _debounce;
+  bool _searching = false;
+
   @override
   void dispose() {
+    _debounce?.cancel();
     _query.dispose();
     super.dispose();
+  }
+
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    if (value.trim().isEmpty) {
+      setState(() => _searching = false);
+      return;
+    }
+    setState(() => _searching = true);
+    _debounce = Timer(const Duration(milliseconds: 160), () {
+      if (mounted) setState(() => _searching = false);
+    });
   }
 
   Future<void> _open(CampusSearchEntry entry, {bool help = false}) async {
@@ -171,8 +188,169 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
       controller: _query,
       autofocus: true,
       hintText: '搜索功能、课程与校园办事',
-      onChanged: (_) => setState(() {}),
+      onChanged: _onQueryChanged,
     );
+    final touch = AppMobileUi.useTouchChrome(context);
+    final showSkeleton = q.isNotEmpty && (_searching || cached.isLoading);
+    final quickEntries = [
+      for (final title in [
+        '本学期课表',
+        '学年校历',
+        '考试安排',
+        'GPA 计算器',
+        '培养完成情况',
+        '厦大指南',
+      ])
+        features.firstWhere((e) => e.title == title),
+    ];
+
+    if (touch) {
+      final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+      final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
+      return Scaffold(
+        resizeToAvoidBottomInset: false,
+        backgroundColor: p.pageBackground(context),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                child: Text(
+                  '搜索',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w500,
+                    color: p.inkBody,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: showSkeleton
+                    ? const Padding(
+                        padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
+                        child: _SearchSkeleton(),
+                      )
+                    : q.isEmpty
+                    ? ListView(
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        children: [
+                          _QuickSearchGrid(
+                            entries: quickEntries,
+                            onTap: (e) => _open(e),
+                          ),
+                        ],
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        children: [
+                          section(
+                            wantsHelp ? '使用帮助' : '功能',
+                            matchedFeatures.map(entry).toList(),
+                          ),
+                          section('当前账号的作业', [
+                            for (final item in homework.take(20))
+                              SettingsRow(
+                                truncateTitle: true,
+                                leading: Icon(
+                                  AppIcons.homework,
+                                  color: p.inkBody,
+                                ),
+                                title: item.title,
+                                subtitle: item.courseName,
+                                subtitleMaxLines: 1,
+                                trailing: const Icon(AppIcons.right, size: 15),
+                                onTap: () => _openPersonal(
+                                  HomeworkDetailPage(seed: item),
+                                  owner,
+                                  scope,
+                                ),
+                              ),
+                          ]),
+                          section('当前账号的课程', [
+                            for (final name in courses.take(20))
+                              SettingsRow(
+                                truncateTitle: true,
+                                leading: Icon(
+                                  AppIcons.calendar,
+                                  color: p.inkBody,
+                                ),
+                                title: name,
+                                subtitle: '在课表中查看',
+                                trailing: const Icon(AppIcons.right, size: 15),
+                                onTap: () => _openPersonal(
+                                  CoursesPage(assistUserId: scope),
+                                  owner,
+                                  scope,
+                                ),
+                              ),
+                          ]),
+                          section(
+                            '校园知识与办事',
+                            matchedGuides.map(entry).toList(),
+                          ),
+                          if (matchedFeatures.isEmpty &&
+                              matchedGuides.isEmpty &&
+                              homework.isEmpty &&
+                              courses.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 40,
+                              ),
+                              child: Center(
+                                child: Text(
+                                  '没有找到结果，试试功能名称或关键词',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+              AnimatedPadding(
+                duration: const Duration(milliseconds: 140),
+                curve: Curves.easeOutCubic,
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  8,
+                  16,
+                  bottomInset > 0 ? bottomInset + 12 : safeBottom + 14,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _FloatingPillSearchInput(
+                        key: const ValueKey('campus-search-field'),
+                        controller: _query,
+                        onChanged: _onQueryChanged,
+                        onClear: () {
+                          _query.clear();
+                          _onQueryChanged('');
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    _FloatingCircleCloseButton(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     final resultsList = ListView(
       padding: android
           ? EdgeInsets.only(
@@ -332,4 +510,258 @@ class _FeatureHelpPage extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _QuickSearchGrid extends StatelessWidget {
+  const _QuickSearchGrid({required this.entries, required this.onTap});
+
+  final List<CampusSearchEntry> entries;
+  final ValueChanged<CampusSearchEntry> onTap;
+
+  AppSettingsGlyphKind _glyphFor(String title) => switch (title) {
+    '本学期课表' => AppSettingsGlyphKind.calendar,
+    '学年校历' => AppSettingsGlyphKind.clock,
+    '考试安排' => AppSettingsGlyphKind.fileText,
+    'GPA 计算器' => AppSettingsGlyphKind.chartBar,
+    '培养完成情况' => AppSettingsGlyphKind.shieldCheck,
+    _ => AppSettingsGlyphKind.globe,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: entries.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 20,
+        crossAxisSpacing: 8,
+        childAspectRatio: 1.25,
+      ),
+      itemBuilder: (context, index) {
+        final item = entries[index];
+        final label = item.title == '本学期课表' ? '课表' : item.title;
+        return AppHoverSurface(
+          outlined: false,
+          backgroundColor: Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          onTap: () => onTap(item),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AppSettingsGlyph(
+                _glyphFor(item.title),
+                size: 24,
+                color: p.muted,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  color: p.muted,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _FloatingPillSearchInput extends StatelessWidget {
+  const _FloatingPillSearchInput({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: p.isDark
+            ? Border.all(color: Colors.white.withValues(alpha: 0.08))
+            : null,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: p.isDark ? 0.28 : 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: SizedBox(
+        height: 48,
+        child: Row(
+          children: [
+            const SizedBox(width: 16),
+            Icon(AppIcons.search, size: 19, color: p.muted),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: controller,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onChanged: onChanged,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w400,
+                  color: p.inkBody,
+                ),
+                decoration: InputDecoration(
+                  isDense: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  contentPadding: EdgeInsets.zero,
+                  hintText: '搜索功能、课程与校园办事',
+                  hintStyle: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w400,
+                    color: p.subtle,
+                  ),
+                ),
+              ),
+            ),
+            if (controller.text.isNotEmpty)
+              AppIconButton(
+                tooltip: '清空',
+                extent: 36,
+                onPressed: onClear,
+                icon: Icon(Icons.cancel, size: 18, color: p.subtle),
+              )
+            else
+              const SizedBox(width: 12),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FloatingCircleCloseButton extends StatelessWidget {
+  const _FloatingCircleCloseButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.surface,
+        shape: BoxShape.circle,
+        border: p.isDark
+            ? Border.all(color: Colors.white.withValues(alpha: 0.08))
+            : null,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: p.isDark ? 0.28 : 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: AppIconButton(
+        tooltip: '关闭',
+        extent: 48,
+        onPressed: onPressed,
+        icon: Icon(Icons.close, size: 20, color: p.inkBody),
+      ),
+    );
+  }
+}
+
+class _SearchSkeleton extends StatefulWidget {
+  const _SearchSkeleton();
+
+  @override
+  State<_SearchSkeleton> createState() => _SearchSkeletonState();
+}
+
+class _SearchSkeletonState extends State<_SearchSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final base = p.isDark
+        ? Colors.white.withValues(alpha: 0.07)
+        : Colors.black.withValues(alpha: 0.055);
+    final highlight = p.isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.02);
+
+    Widget bar(double widthFactor) => AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = _controller.value * 2 - 0.5;
+        return FractionallySizedBox(
+          alignment: Alignment.centerLeft,
+          widthFactor: widthFactor,
+          child: Container(
+            height: 16,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              gradient: LinearGradient(
+                begin: Alignment(t - 0.8, 0),
+                end: Alignment(t + 0.8, 0),
+                colors: [base, highlight, base],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        bar(0.92),
+        const SizedBox(height: 14),
+        bar(0.68),
+        const SizedBox(height: 22),
+        bar(0.84),
+        const SizedBox(height: 14),
+        bar(0.52),
+      ],
+    );
+  }
 }

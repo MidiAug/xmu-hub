@@ -394,12 +394,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             padding: const EdgeInsets.only(bottom: 24),
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
                 child: Text(
                   '我的',
                   style: AppTypography.pageTitle.copyWith(
-                    fontSize: 28,
-                    color: p.ink,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w500,
+                    color: p.inkBody,
                   ),
                 ),
               ),

@@ -337,11 +337,24 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                                 final hostCtx =
                                     _navKeys[_current]?.currentContext ??
                                     context;
-                                showAppCommandPalette<void>(
-                                  context: context,
-                                  builder: (_) => CampusSearchPage(
-                                    modal: true,
-                                    hostContext: hostCtx,
+                                Navigator.of(context, rootNavigator: true).push(
+                                  PageRouteBuilder<void>(
+                                    transitionDuration: AppMotion.modalEnter,
+                                    reverseTransitionDuration:
+                                        AppMotion.modalExit,
+                                    pageBuilder: (_, _, _) => CampusSearchPage(
+                                      modal: true,
+                                      hostContext: hostCtx,
+                                    ),
+                                    transitionsBuilder:
+                                        (_, animation, _, child) =>
+                                            FadeTransition(
+                                              opacity: CurvedAnimation(
+                                                parent: animation,
+                                                curve: Curves.easeOutCubic,
+                                              ),
+                                              child: child,
+                                            ),
                                   ),
                                 );
                               }

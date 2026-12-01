@@ -101,13 +101,15 @@ class AppSectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inset = AppMobileUi.useTouchChrome(context) ? 12.0 : 4.0;
+    final touch = AppMobileUi.useTouchChrome(context);
+    final inset = touch ? 14.0 : 4.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(inset, 0, inset, AppSpace.sectionGap),
       child: DefaultTextStyle.merge(
         style: Theme.of(context).textTheme.titleSmall?.copyWith(
           color: AppPalette.of(context).muted,
-          fontWeight: FontWeight.w600,
+          fontSize: touch ? 13 : null,
+          fontWeight: touch ? FontWeight.w400 : FontWeight.w600,
         ),
         child: child,
       ),
@@ -273,12 +275,14 @@ class SettingsRow extends StatelessWidget {
             AppTruncatedText(
               title,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w500,
-                fontSize: touch ? 16 : null,
+                fontWeight: touch ? FontWeight.w400 : FontWeight.w500,
+                fontSize: touch ? 15.5 : null,
                 color: destructive
                     ? p.danger
                     : !enabled && onTap != null
                     ? p.muted
+                    : touch
+                    ? p.inkBody
                     : null,
               ),
             )
@@ -286,12 +290,14 @@ class SettingsRow extends StatelessWidget {
             Text(
               title,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w500,
-                fontSize: touch ? 16 : null,
+                fontWeight: touch ? FontWeight.w400 : FontWeight.w500,
+                fontSize: touch ? 15.5 : null,
                 color: destructive
                     ? p.danger
                     : !enabled && onTap != null
                     ? p.muted
+                    : touch
+                    ? p.inkBody
                     : null,
               ),
             ),

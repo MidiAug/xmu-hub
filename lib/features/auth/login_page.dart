@@ -11,6 +11,7 @@ import 'package:xmu_rollcall/features/auth/auth_repository.dart';
 
 Future<void> showLoginDialog(BuildContext context) {
   final reduceMotion = MediaQuery.disableAnimationsOf(context);
+  final touch = AppMobileUi.useTouchChrome(context);
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
@@ -19,8 +20,35 @@ Future<void> showLoginDialog(BuildContext context) {
     transitionDuration: reduceMotion
         ? Duration.zero
         : const Duration(milliseconds: 220),
-    pageBuilder: (_, _, _) =>
-        const AppDialogFrame(maxWidth: 400, child: LoginDialog()),
+    pageBuilder: (dialogContext, _, _) {
+      if (!touch) {
+        return const AppDialogFrame(maxWidth: 400, child: LoginDialog());
+      }
+      // On touch devices with autofocus, position directly in the upper-center
+      // safe area and follow viewInsets 1:1 (removing Dialog's 100ms
+      // AnimatedPadding lag) so the card never drops down then yanks upward.
+      final viewInsets = MediaQuery.viewInsetsOf(dialogContext).bottom;
+      return SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(bottom: viewInsets),
+          child: Align(
+            alignment: const Alignment(0, -0.22),
+            child: MediaQuery.removeViewInsets(
+              context: dialogContext,
+              removeBottom: true,
+              child: const AppDialogFrame(
+                maxWidth: 400,
+                insetPadding: EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+                child: LoginDialog(),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
     transitionBuilder: (_, animation, _, child) {
       if (reduceMotion) return child;
       final curved = CurvedAnimation(
@@ -114,7 +142,6 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
     final p = AppPalette.of(context);
     final loading = _submitting;
 
-    final touch = AppMobileUi.useTouchChrome(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 400),
       child: SingleChildScrollView(
@@ -159,7 +186,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
               TextFormField(
                 controller: _userCtrl,
                 enabled: !loading,
-                autofocus: !touch,
+                autofocus: true,
                 textInputAction: TextInputAction.next,
                 inputFormatters: [
                   FilteringTextInputFormatter.deny(RegExp(r'\s')),

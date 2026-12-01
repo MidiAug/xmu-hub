@@ -125,7 +125,6 @@ class _DetectionWindowSettingState
               (widget.watchMode
                   ? '普通检测的范围；值守仍按上方课前、课间与课后时段运行'
                   : '上课期间及前后30分钟自动检测'),
-          stackSubtitleOnNarrow: true,
           trailing: AppSwitch(
             key: const ValueKey('detection-window-switch'),
             value: setting?.enabled ?? true,

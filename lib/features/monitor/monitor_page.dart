@@ -126,7 +126,6 @@ class _MonitorSettingsPageState extends ConsumerState<MonitorSettingsPage> {
               children: [
                 SettingsRow(
                   title: '自动签到',
-                  stackSubtitleOnNarrow: true,
                   subtitle: '按下方条件自动签到，缺少签到码或位置时提醒补充',
                   trailing: AppDensity.isTouch(context)
                       ? AppSwitch(

@@ -244,14 +244,17 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
           );
 
           if (!auth.isSignedIn) {
-            return Padding(
-              padding: outerPadding,
-              child: const Panel(
-                outlined: true,
-                child: EmptyHint(
-                  icon: AppIcons.login,
-                  title: '请先登录畅课账号',
-                  detail: '登录后可按课程查看课件资料与课程公告',
+            return Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: outerPadding,
+                child: const Panel(
+                  outlined: true,
+                  child: EmptyHint(
+                    icon: AppIcons.login,
+                    title: '请先登录畅课账号',
+                    detail: '登录后可按课程查看课件资料与课程公告',
+                  ),
                 ),
               ),
             );
@@ -262,14 +265,17 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
           }
 
           if (options.isEmpty) {
-            return Padding(
-              padding: outerPadding,
-              child: const Panel(
-                outlined: true,
-                child: EmptyHint(
-                  icon: AppIcons.folder,
-                  title: '暂无可用课程',
-                  detail: '完成课程目录同步后将自动显示本学期课程',
+            return Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: outerPadding,
+                child: const Panel(
+                  outlined: true,
+                  child: EmptyHint(
+                    icon: AppIcons.folder,
+                    title: '暂无可用课程',
+                    detail: '完成课程目录同步后将自动显示本学期课程',
+                  ),
                 ),
               ),
             );

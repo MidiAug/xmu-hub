@@ -25,6 +25,7 @@ enum AppSettingsGlyphKind {
   refreshCw,
   code,
   clock,
+  folder,
 }
 
 /// Crisp 24x24 geometric outline glyphs for settings and assist rows.
@@ -533,6 +534,21 @@ class _AppSettingsGlyphPainter extends CustomPainter {
         canvas.drawCircle(Offset(12 * s, 12 * s), 9.0 * s, paint);
         canvas.drawLine(Offset(12 * s, 7.2 * s), Offset(12 * s, 12 * s), paint);
         canvas.drawLine(Offset(12 * s, 12 * s), Offset(15.2 * s, 13.8 * s), paint);
+
+      case AppSettingsGlyphKind.folder:
+        final folderPath = Path()
+          ..moveTo(3.5 * s, 7.2 * s)
+          ..quadraticBezierTo(3.5 * s, 5.4 * s, 5.3 * s, 5.4 * s)
+          ..lineTo(9.4 * s, 5.4 * s)
+          ..lineTo(11.3 * s, 7.6 * s)
+          ..lineTo(18.7 * s, 7.6 * s)
+          ..quadraticBezierTo(20.5 * s, 7.6 * s, 20.5 * s, 9.4 * s)
+          ..lineTo(20.5 * s, 17.2 * s)
+          ..quadraticBezierTo(20.5 * s, 19.0 * s, 18.7 * s, 19.0 * s)
+          ..lineTo(5.3 * s, 19.0 * s)
+          ..quadraticBezierTo(3.5 * s, 19.0 * s, 3.5 * s, 17.2 * s)
+          ..close();
+        canvas.drawPath(folderPath, paint);
     }
   }
 

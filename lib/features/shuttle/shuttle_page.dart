@@ -256,24 +256,30 @@ class _NextShuttleHeroCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.md),
           if (compact) ...[
-            Row(
-              children: [
-                Expanded(child: nextTimeMetric),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(child: countdownMetric),
-              ],
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: nextTimeMetric),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(child: countdownMetric),
+                ],
+              ),
             ),
             const SizedBox(height: AppSpace.sm),
             routeMetric,
           ] else
-            Row(
-              children: [
-                Expanded(child: nextTimeMetric),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(child: countdownMetric),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(child: routeMetric),
-              ],
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: nextTimeMetric),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(child: countdownMetric),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(child: routeMetric),
+                ],
+              ),
             ),
           const SizedBox(height: AppSpace.sm),
           Text(

@@ -275,7 +275,7 @@ class _StudyRepoBrowserPageState extends ConsumerState<StudyRepoBrowserPage> {
   }
 
   AppSettingsGlyphKind _glyphForEntry(StudyRepoEntry entry) {
-    if (entry.isDirectory) return AppSettingsGlyphKind.database;
+    if (entry.isDirectory) return AppSettingsGlyphKind.folder;
     return switch (entry.extension) {
       'c' ||
       'cpp' ||
@@ -525,30 +525,57 @@ class _BreadcrumbBar extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              AppButton(
-                label: '根目录',
-                kind: segments.isEmpty
-                    ? AppButtonKind.primary
-                    : AppButtonKind.secondary,
-                compact: true,
-                onPressed: segments.isEmpty ? null : () => onSelectDepth(0),
-              ),
+              if (segments.isEmpty)
+                _ActiveBreadcrumbPill(label: '根目录')
+              else
+                AppButton(
+                  label: '根目录',
+                  kind: AppButtonKind.secondary,
+                  compact: true,
+                  onPressed: () => onSelectDepth(0),
+                ),
               for (var i = 0; i < segments.length; i++) ...[
                 Icon(AppIcons.right, size: 12, color: p.subtle),
-                AppButton(
-                  label: segments[i],
-                  kind: i == segments.length - 1
-                      ? AppButtonKind.primary
-                      : AppButtonKind.secondary,
-                  compact: true,
-                  onPressed: i == segments.length - 1
-                      ? null
-                      : () => onSelectDepth(i + 1),
-                ),
+                if (i == segments.length - 1)
+                  _ActiveBreadcrumbPill(label: segments[i])
+                else
+                  AppButton(
+                    label: segments[i],
+                    kind: AppButtonKind.secondary,
+                    compact: true,
+                    onPressed: () => onSelectDepth(i + 1),
+                  ),
               ],
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ActiveBreadcrumbPill extends StatelessWidget {
+  const _ActiveBreadcrumbPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: p.primary.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: p.primary.withValues(alpha: 0.28)),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: p.primary,
+        ),
       ),
     );
   }

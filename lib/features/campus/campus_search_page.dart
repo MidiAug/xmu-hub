@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
 import 'campus_search_index.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_rollcall/app/app_page_routes.dart';
 import 'package:xmu_rollcall/features/browser/campus_website.dart';
@@ -206,9 +208,8 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
     ];
 
     if (touch) {
-      final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
       final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
-      final bottomPad = math.max(bottomInset, safeBottom) + 12;
+      final restingBottomPad = safeBottom + 12;
       final highContrast = MediaQuery.highContrastOf(context);
       return Scaffold(
         resizeToAvoidBottomInset: false,
@@ -219,135 +220,134 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              SafeArea(
-                bottom: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-                      child: Text(
-                        '搜索',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w500,
-                          color: p.inkBody,
+              RepaintBoundary(
+                child: SafeArea(
+                  bottom: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                        child: Text(
+                          '搜索',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w500,
+                            color: p.inkBody,
+                          ),
                         ),
                       ),
-                    ),
-                    Expanded(
-                      child: showSkeleton
-                          ? const Padding(
-                              padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
-                              child: _SearchSkeleton(),
-                            )
-                          : q.isEmpty
-                          ? ListView(
-                              padding: EdgeInsets.fromLTRB(
-                                20,
-                                24,
-                                20,
-                                bottomPad + 76,
-                              ),
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              children: [
-                                _QuickSearchGrid(
-                                  entries: quickEntries,
-                                  onTap: (e) => _open(e),
+                      Expanded(
+                        child: showSkeleton
+                            ? const Padding(
+                                padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
+                                child: _SearchSkeleton(),
+                              )
+                            : q.isEmpty
+                            ? ListView(
+                                padding: EdgeInsets.fromLTRB(
+                                  20,
+                                  24,
+                                  20,
+                                  restingBottomPad + 84,
                                 ),
-                              ],
-                            )
-                          : ListView(
-                              padding: EdgeInsets.fromLTRB(
-                                16,
-                                4,
-                                16,
-                                bottomPad + 76,
-                              ),
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              children: [
-                                section(
-                                  wantsHelp ? '使用帮助' : '功能',
-                                  matchedFeatures.map(entry).toList(),
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
+                                children: [
+                                  _QuickSearchGrid(
+                                    entries: quickEntries,
+                                    onTap: (e) => _open(e),
+                                  ),
+                                ],
+                              )
+                            : ListView(
+                                padding: EdgeInsets.fromLTRB(
+                                  16,
+                                  4,
+                                  16,
+                                  restingBottomPad + 84,
                                 ),
-                                section('当前账号的作业', [
-                                  for (final item in homework.take(20))
-                                    SettingsRow(
-                                      truncateTitle: true,
-                                      leading: Icon(
-                                        AppIcons.homework,
-                                        color: p.inkBody,
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
+                                children: [
+                                  section(
+                                    wantsHelp ? '使用帮助' : '功能',
+                                    matchedFeatures.map(entry).toList(),
+                                  ),
+                                  section('当前账号的作业', [
+                                    for (final item in homework.take(20))
+                                      SettingsRow(
+                                        truncateTitle: true,
+                                        leading: Icon(
+                                          AppIcons.homework,
+                                          color: p.inkBody,
+                                        ),
+                                        title: item.title,
+                                        subtitle: item.courseName,
+                                        subtitleMaxLines: 1,
+                                        trailing: const Icon(
+                                          AppIcons.right,
+                                          size: 15,
+                                        ),
+                                        onTap: () => _openPersonal(
+                                          HomeworkDetailPage(seed: item),
+                                          owner,
+                                          scope,
+                                        ),
                                       ),
-                                      title: item.title,
-                                      subtitle: item.courseName,
-                                      subtitleMaxLines: 1,
-                                      trailing: const Icon(
-                                        AppIcons.right,
-                                        size: 15,
+                                  ]),
+                                  section('当前账号的课程', [
+                                    for (final name in courses.take(20))
+                                      SettingsRow(
+                                        truncateTitle: true,
+                                        leading: Icon(
+                                          AppIcons.calendar,
+                                          color: p.inkBody,
+                                        ),
+                                        title: name,
+                                        subtitle: '在课表中查看',
+                                        trailing: const Icon(
+                                          AppIcons.right,
+                                          size: 15,
+                                        ),
+                                        onTap: () => _openPersonal(
+                                          CoursesPage(assistUserId: scope),
+                                          owner,
+                                          scope,
+                                        ),
                                       ),
-                                      onTap: () => _openPersonal(
-                                        HomeworkDetailPage(seed: item),
-                                        owner,
-                                        scope,
+                                  ]),
+                                  section(
+                                    '校园知识与办事',
+                                    matchedGuides.map(entry).toList(),
+                                  ),
+                                  if (matchedFeatures.isEmpty &&
+                                      matchedGuides.isEmpty &&
+                                      homework.isEmpty &&
+                                      courses.isEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 40,
                                       ),
-                                    ),
-                                ]),
-                                section('当前账号的课程', [
-                                  for (final name in courses.take(20))
-                                    SettingsRow(
-                                      truncateTitle: true,
-                                      leading: Icon(
-                                        AppIcons.calendar,
-                                        color: p.inkBody,
-                                      ),
-                                      title: name,
-                                      subtitle: '在课表中查看',
-                                      trailing: const Icon(
-                                        AppIcons.right,
-                                        size: 15,
-                                      ),
-                                      onTap: () => _openPersonal(
-                                        CoursesPage(assistUserId: scope),
-                                        owner,
-                                        scope,
-                                      ),
-                                    ),
-                                ]),
-                                section(
-                                  '校园知识与办事',
-                                  matchedGuides.map(entry).toList(),
-                                ),
-                                if (matchedFeatures.isEmpty &&
-                                    matchedGuides.isEmpty &&
-                                    homework.isEmpty &&
-                                    courses.isEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 40,
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        '没有找到结果，试试功能名称或关键词',
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          color: p.muted,
+                                      child: Center(
+                                        child: Text(
+                                          '没有找到结果，试试功能名称或关键词',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: p.muted,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                              ],
-                            ),
-                    ),
-                  ],
+                                ],
+                              ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
+              _SpringImeBottomBar(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: highContrast ? p.mobileCanvas : null,
@@ -372,7 +372,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
                           ),
                   ),
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(16, 18, 16, bottomPad),
+                    padding: EdgeInsets.fromLTRB(16, 18, 16, restingBottomPad),
                     child: Row(
                       children: [
                         Expanded(
@@ -626,6 +626,121 @@ class _QuickSearchGrid extends StatelessWidget {
   }
 }
 
+/// Isolates [MediaQuery.viewInsetsOf] so keyboard animations never trigger full
+/// search-page rebuilds or list relayouts, and tracks IME height with a
+/// velocity-preserving critically damped spring for smooth nonlinear landings.
+class _SpringImeBottomBar extends StatefulWidget {
+  const _SpringImeBottomBar({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SpringImeBottomBar> createState() => _SpringImeBottomBarState();
+}
+
+class _SpringImeBottomBarState extends State<_SpringImeBottomBar>
+    with SingleTickerProviderStateMixin {
+  static const _spring = SpringDescription(
+    mass: 1.0,
+    stiffness: 320.0,
+    damping: 35.8,
+  );
+
+  late final Ticker _ticker;
+  final ValueNotifier<double> _lift = ValueNotifier<double>(0.0);
+  double _currentLift = 0.0;
+  double _currentVelocity = 0.0;
+  double _targetLift = 0.0;
+  bool _initialized = false;
+  SpringSimulation? _sim;
+  Duration? _simStart;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_onTick);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final rawInset = MediaQuery.viewInsetsOf(context).bottom;
+    final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
+    final nextTarget = math.max(0.0, rawInset - safeBottom);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (!_initialized || reduceMotion) {
+      _initialized = true;
+      _sim = null;
+      _simStart = null;
+      if (_ticker.isActive) _ticker.stop();
+      _currentLift = nextTarget;
+      _currentVelocity = 0.0;
+      _targetLift = nextTarget;
+      _lift.value = nextTarget;
+      return;
+    }
+    if ((nextTarget - _targetLift).abs() > 0.5) {
+      _targetLift = nextTarget;
+      _sim = SpringSimulation(
+        _spring,
+        _currentLift,
+        _targetLift,
+        _currentVelocity,
+      );
+      _simStart = null;
+      if (!_ticker.isActive) {
+        _ticker.start();
+      }
+    }
+  }
+
+  void _onTick(Duration elapsed) {
+    final sim = _sim;
+    if (sim == null) {
+      _ticker.stop();
+      return;
+    }
+    _simStart ??= elapsed;
+    final t =
+        (elapsed - _simStart!).inMicroseconds / Duration.microsecondsPerSecond;
+    _currentLift = sim.x(t);
+    _currentVelocity = sim.dx(t);
+    if (sim.isDone(t) ||
+        ((_currentLift - _targetLift).abs() < 0.25 &&
+            _currentVelocity.abs() < 1.0)) {
+      _currentLift = _targetLift;
+      _currentVelocity = 0.0;
+      _sim = null;
+      _simStart = null;
+      _ticker.stop();
+    }
+    _lift.value = _currentLift < 0 ? 0.0 : _currentLift;
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _lift.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cachedBar = RepaintBoundary(child: widget.child);
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: ValueListenableBuilder<double>(
+        valueListenable: _lift,
+        child: cachedBar,
+        builder: (context, lift, child) =>
+            Transform.translate(offset: Offset(0, -lift), child: child!),
+      ),
+    );
+  }
+}
+
 class _FloatingPillSearchInput extends StatelessWidget {
   const _FloatingPillSearchInput({
     super.key,
@@ -642,8 +757,8 @@ class _FloatingPillSearchInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     return AppGlassSurface(
-      blur: 24,
-      opacity: p.isDark ? .74 : .82,
+      blur: 12,
+      opacity: p.isDark ? .76 : .84,
       liquidGlass: true,
       borderRadius: BorderRadius.circular(24),
       child: SizedBox(
@@ -663,26 +778,32 @@ class _FloatingPillSearchInput extends StatelessWidget {
                 onChanged: onChanged,
                 strutStyle: const StrutStyle(
                   fontSize: 15,
-                  height: 1.0,
+                  height: 1.25,
+                  leadingDistribution: TextLeadingDistribution.even,
                   forceStrutHeight: true,
                 ),
                 style: TextStyle(
                   fontSize: 15,
-                  height: 1.0,
+                  height: 1.25,
+                  leadingDistribution: TextLeadingDistribution.even,
                   fontWeight: FontWeight.w400,
                   color: p.inkBody,
                 ),
                 decoration: InputDecoration(
                   isCollapsed: true,
+                  // Explicitly clear global InputDecorationTheme minHeight: 40
+                  // so collapsed input shrinks to line height and centers cleanly.
+                  constraints: const BoxConstraints(),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   filled: false,
-                  contentPadding: const EdgeInsets.only(top: 1.5),
+                  contentPadding: EdgeInsets.zero,
                   hintText: '搜索功能、课程与校园办事',
                   hintStyle: TextStyle(
                     fontSize: 15,
-                    height: 1.0,
+                    height: 1.25,
+                    leadingDistribution: TextLeadingDistribution.even,
                     fontWeight: FontWeight.w400,
                     color: p.subtle,
                   ),
@@ -714,8 +835,8 @@ class _FloatingCircleCloseButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     return AppGlassSurface(
-      blur: 24,
-      opacity: p.isDark ? .74 : .82,
+      blur: 12,
+      opacity: p.isDark ? .76 : .84,
       liquidGlass: true,
       borderRadius: BorderRadius.circular(24),
       child: AppIconButton(

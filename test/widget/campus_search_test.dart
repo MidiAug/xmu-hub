@@ -140,4 +140,33 @@ void main() {
     expect(find.text('没有找到结果，试试功能名称或关键词'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'mobile floating search pill vertically centers EditableText inside 48px capsule',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.light().copyWith(platform: TargetPlatform.android),
+            home: const CampusSearchPage(modal: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final pill = find.byKey(const ValueKey('campus-search-field'));
+      final editable = find.descendant(
+        of: pill,
+        matching: find.byType(EditableText),
+      );
+      final pillRect = tester.getRect(pill);
+      final editableRect = tester.getRect(editable);
+      expect(pillRect.height, closeTo(48, 0.5));
+      expect(editableRect.center.dy, closeTo(pillRect.center.dy, 2.0));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

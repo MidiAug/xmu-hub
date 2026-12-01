@@ -126,7 +126,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('global-search-button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('campus-search-field')), findsOneWidget);
-    await tester.tapAt(const Offset(10, 10));
+    await tester.tap(find.byTooltip('关闭'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('campus-search-field')), findsNothing);
     expect(find.byType(AppMobileNav), findsOneWidget);

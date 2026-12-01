@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_rollcall/app/app_brand.dart';
+import 'package:xmu_rollcall/app/app_page_routes.dart';
 import 'package:xmu_rollcall/features/campus/campus_search_page.dart';
 import 'package:xmu_rollcall/features/homework/homework_badge.dart';
 import 'package:xmu_rollcall/app/app_toast.dart';
@@ -140,7 +141,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
         key: _navKeys[d]!,
         observers: [_routeObservers[d]!],
         onGenerateRoute: (settings) {
-          return MaterialPageRoute<void>(settings: settings, builder: page);
+          return AppPageRoutes.buildRoot<void>(page, settings: settings);
         },
       ),
     );
@@ -338,23 +339,13 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                                     _navKeys[_current]?.currentContext ??
                                     context;
                                 Navigator.of(context, rootNavigator: true).push(
-                                  PageRouteBuilder<void>(
-                                    transitionDuration: AppMotion.modalEnter,
-                                    reverseTransitionDuration:
-                                        AppMotion.modalExit,
-                                    pageBuilder: (_, _, _) => CampusSearchPage(
+                                  AppPageRoutes.buildModal<void>(
+                                    CampusSearchPage(
                                       modal: true,
                                       hostContext: hostCtx,
                                     ),
-                                    transitionsBuilder:
-                                        (_, animation, _, child) =>
-                                            FadeTransition(
-                                              opacity: CurvedAnimation(
-                                                parent: animation,
-                                                curve: Curves.easeOutCubic,
-                                              ),
-                                              child: child,
-                                            ),
+                                    reduceMotion:
+                                        MediaQuery.disableAnimationsOf(context),
                                   ),
                                 );
                               }

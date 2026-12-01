@@ -99,6 +99,45 @@ void main() {
     expect(tester.binding.hasScheduledFrame, false);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'mobile touch transition preserves destination state without remounting',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var mounts = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light().copyWith(platform: TargetPlatform.android),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => AppPageRoutes.push<void>(
+                  context,
+                  _MountCounterPage(onMount: () => mounts++),
+                ),
+                child: const Text('打开移动详情'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开移动详情'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final page = find.byKey(const ValueKey('mobile-mount-counter'));
+      final midLeft = tester.getTopLeft(page).dx;
+      expect(midLeft, greaterThan(20));
+      expect(midLeft, lessThan(390));
+      expect(mounts, 1);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(page).dx, closeTo(0, .1));
+      expect(mounts, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }
 
 Widget _app({
@@ -147,5 +186,27 @@ class _Destination extends StatelessWidget {
         child: const Text('完成并返回'),
       ),
     ),
+  );
+}
+
+class _MountCounterPage extends StatefulWidget {
+  const _MountCounterPage({required this.onMount});
+  final VoidCallback onMount;
+
+  @override
+  State<_MountCounterPage> createState() => _MountCounterPageState();
+}
+
+class _MountCounterPageState extends State<_MountCounterPage> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onMount();
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    key: ValueKey('mobile-mount-counter'),
+    body: Center(child: Text('移动详情')),
   );
 }

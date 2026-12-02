@@ -3,6 +3,11 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_rollcall/core/cache/cache_revisions.dart';
+import 'package:xmu_rollcall/core/cache/cache_registry.dart';
+import 'package:xmu_rollcall/core/cache/cache_invalidation.dart';
+import 'package:xmu_rollcall/core/cache/scoped_swr_notifier.dart';
+import 'package:xmu_rollcall/features/browser/browser_session.dart';
+import 'academic_identity.dart';
 import 'package:xmu_rollcall/features/auth/auth_controller.dart';
 import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
 import 'package:xmu_rollcall/features/grades/grade_release_policy.dart';
@@ -27,7 +32,7 @@ bool academicProgressRefreshDue(
 }
 
 final academicProgressClockProvider = Provider<DateTime Function()>(
-  (ref) => DateTime.now,
+  (ref) => ref.watch(cacheClockProvider),
 );
 final academicProgressReaderProvider =
     Provider<AcademicProgressReader Function()>((ref) {
@@ -61,152 +66,241 @@ final academicProgressCachedSummaryProvider =
       }
     });
 
-class AcademicProgressNotifier
-    extends AutoDisposeAsyncNotifier<AcademicProgressSnapshot> {
-  int _revision = 0;
-  late int _owner, _uid;
-  AcademicProgressSnapshot? _cache;
-  Future<AcademicProgressSnapshot>? _flight;
-  bool updating = false;
-  String? warning;
+/// Compatibility adapter for the three academic readers. The SWR base owns
+/// flights, generations, throttling and telemetry; readers retain their public
+/// error contract and the academic 30-minute automatic failure window.
+abstract class AcademicCacheNotifier<T> extends ScopedSwrNotifier<T> {
+  late int _busRevision;
+  bool _revalidateAfterInvalidation = false;
+  Object? _refreshError;
+  bool _automaticRefresh = false;
+  StackTrace? _refreshStack;
 
   @override
-  Future<AcademicProgressSnapshot> build() async {
-    final revision = ++_revision;
-    ref.onDispose(() => _revision++);
-    final auth = ref.watch(authControllerProvider);
-    final selected = ref.watch(selectedRollcallAccountProvider);
-    if (!auth.isSignedIn || auth.profile == null) {
-      throw const FormatException('请先登录');
-    }
-    _owner = auth.profile!.id;
-    _uid = selected ?? _owner;
-    _cache = null;
-    _flight = null;
-    updating = false;
-    warning = null;
-    final prefs = await SharedPreferences.getInstance();
-    if (revision != _revision) throw StateError('账号已切换');
-    final raw = prefs.getString(academicProgressCacheKey(_owner, _uid));
-    if (raw != null) {
-      try {
-        final cache = _cache = AcademicProgressSnapshot.fromJson(
-          jsonDecode(raw) as Map<String, dynamic>,
-        );
-        unawaited(
-          Future<void>(() async {
-            if (revision == _revision) await checkForUpdates();
-          }),
-        );
-        return cache;
-      } catch (_) {
-        /* Invalid cache must be re-read. */
-      }
-    }
-    final pending = _flight = _fetch(revision, manual: false);
+  Future<T> build() async {
+    // A new identity or invalidation must not carry the prior AsyncValue.
+    state = AsyncLoading<T>();
+    final pending = super.build();
+    final revision = currentRevision;
     try {
       return await pending;
-    } finally {
-      if (revision == _revision) _flight = null;
-    }
-  }
-
-  Future<AcademicProgressSnapshot> _fetch(
-    int revision, {
-    required bool manual,
-  }) async {
-    final owner = _owner, uid = _uid;
-    final selected = ref.read(selectedRollcallAccountProvider);
-    bool selectedCurrent() =>
-        revision == _revision &&
-        ref.read(authControllerProvider).profile?.id == owner &&
-        ref.read(selectedRollcallAccountProvider) == selected;
-    final prefs = await SharedPreferences.getInstance();
-    if (!selectedCurrent()) throw StateError('账号已切换');
-    final key = academicProgressCacheKey(owner, uid);
-    final now = ref.read(academicProgressClockProvider)();
-    final stamp = now.millisecondsSinceEpoch;
-    final last = prefs.getInt('${key}_attempt'),
-        failed = prefs.getInt('${key}_failure');
-    if (last != null && stamp - last < 15000) {
-      throw const FormatException('请间隔15秒再更新培养进度');
-    }
-    if (!manual &&
-        failed != null &&
-        stamp - failed < const Duration(minutes: 30).inMilliseconds) {
-      throw const FormatException('上次更新失败，可稍后重试或手动更新');
-    }
-    await prefs.setInt('${key}_attempt', stamp);
-    final access = await ref.read(academicIdentityResolverProvider)(uid);
-    if (!selectedCurrent()) throw StateError('账号已切换');
-    if (access == null) throw const AcademicLoginRequired('请重新登录所选账号以连接教务');
-    Future<bool> current() async =>
-        selectedCurrent() && await access.isCurrent();
-    if (!await current()) throw StateError('账号已切换');
-    final reader = ref.read(academicProgressReaderProvider)();
-    reader.session.identityGuard = current;
-    try {
-      final next = await reader.fetch(uid, access, now);
-      if (!await current()) throw StateError('账号已切换');
-      if (!await prefs.setString(key, jsonEncode(next.toJson()))) {
-        throw StateError('培养进度缓存未能保存');
-      }
-      if (!await current()) throw StateError('账号已切换');
-      await prefs.remove('${key}_failure');
-      ref.read(academicProgressCacheRevisionProvider.notifier).state++;
-      warning = null;
-      return _cache = next;
     } catch (_) {
-      if (await current()) await prefs.setInt('${key}_failure', stamp);
+      // Cold builds bypass the base refresh error handler.
+      if (isCurrent(revision) && identity.userId != null) {
+        ref.read(cacheTelemetryProvider).recordFetchFailure(domain, at: now());
+      }
       rethrow;
     }
   }
 
-  Future<void> checkForUpdates() async {
-    final cache = _cache;
-    if (cache == null ||
-        !academicProgressRefreshDue(
-          cache,
-          ref.read(academicProgressClockProvider)(),
-        )) {
-      return;
-    }
-    try {
-      await refresh(manual: false);
-    } catch (_) {
-      /* Keep the cached view and warning. */
-    }
+  @override
+  bool get keepAliveOnBuild => false;
+  @override
+  bool get showLoadingDuringRefresh => !state.hasValue;
+
+  @override
+  void watchExtraDependencies() {
+    ref.watch(selectedRollcallAccountProvider);
+    final bus = ref.read(cacheInvalidationBusProvider);
+    _busRevision = bus.revisionFor(domain);
+    // Domain invalidations supersede old requests even when an active refresh
+    // was requested. Register before the base listener can coalesce that flight.
+    final sub = bus.streamFor(domain).listen((event) {
+      _revalidateAfterInvalidation = event.refreshActive;
+      if (!event.refreshActive) return;
+      advanceRevision();
+      state = AsyncLoading<T>();
+      ref.invalidateSelf();
+    });
+    ref.onDispose(() => unawaited(sub.cancel()));
   }
 
-  Future<void> refresh({bool manual = true}) async {
+  Future<ScopedCacheHit<T>?> readAcademicCache(BrowserIdentity identity);
+
+  @override
+  Future<ScopedCacheHit<T>?> readCache(BrowserIdentity identity) async {
+    final revision = currentRevision;
+    final hit = await readAcademicCache(identity);
+    if (!isCurrent(revision)) throw StateError('账号已切换');
+    final revalidate = _revalidateAfterInvalidation;
+    _revalidateAfterInvalidation = false;
+    if (hit == null || !revalidate) return hit;
+    return ScopedCacheHit(
+      value: hit.value,
+      fetchedAt: hit.fetchedAt,
+      contentHash: hit.contentHash,
+      forceRevalidate: true,
+    );
+  }
+
+  @override
+  bool isCurrent(int revision) =>
+      super.isCurrent(revision) &&
+      ref.read(cacheInvalidationBusProvider).revisionFor(domain) ==
+          _busRevision &&
+      revision == currentRevision;
+
+  Future<AcademicIdentity> resolveAccess(
+    int revision,
+    BrowserIdentity scope,
+  ) async {
+    final access = await ref.read(academicIdentityResolverProvider)(
+      scope.userId!,
+    );
+    if (!isCurrent(revision)) throw StateError('账号已切换');
+    if (access == null) {
+      throw AcademicLoginRequired(
+        scope.userId == scope.ownerId ? '请重新登录账号以连接教务' : '请重新导入该协助账号以连接教务',
+      );
+    }
+    if (!await access.isCurrent() || !isCurrent(revision)) {
+      throw StateError('账号已切换');
+    }
+    return access;
+  }
+
+  @override
+  String formatError(Object error) {
+    if (_automaticRefresh && domain != CacheDomain.grades) {
+      // The base records the failure and telemetry with the academic retry window.
+      final runtime = ref
+          .read(cacheTelemetryProvider)
+          .runtimeStateFor(
+            domain,
+            ownerId: identity.ownerId,
+            userId: identity.userId,
+          );
+      // Enter the capped policy tier without lowering an existing failure streak.
+      if (runtime.consecutiveAutoFailures < 2) {
+        runtime.consecutiveAutoFailures = 2;
+      }
+    }
+    _refreshError = error;
+    _refreshStack = StackTrace.current;
+    return error is FormatException ? error.message : '更新失败，保留上次成功数据';
+  }
+
+  @override
+  Future<void> refresh({
+    bool manual = true,
+    bool automatic = false,
+    bool afterMutation = false,
+  }) async {
     if (state.isLoading && !state.hasValue) {
       await future;
       return;
     }
-    if (_flight != null) {
-      await _flight;
-      return;
+    final revision = currentRevision;
+    final auto = automatic || !manual;
+    if (refreshFlight == null) {
+      _refreshError = null;
+      _automaticRefresh = auto;
     }
-    final revision = _revision;
-    updating = true;
-    warning = null;
-    state = _cache != null ? AsyncData(_cache!) : const AsyncLoading();
-    final next = _flight = _fetch(revision, manual: manual);
-    try {
-      final result = await next;
-      if (revision == _revision) state = AsyncData(result);
-    } catch (error, stack) {
-      if (revision == _revision) {
-        warning = error is FormatException ? error.message : '更新失败，保留上次成功数据';
-        state = _cache != null ? AsyncData(_cache!) : AsyncError(error, stack);
-      }
-      rethrow;
-    } finally {
-      if (revision == _revision) {
-        updating = false;
-        _flight = null;
-        if (_cache case final cache?) state = AsyncData(cache);
-      }
+    await super.refresh(automatic: auto, afterMutation: afterMutation);
+    if (!isCurrent(revision)) {
+      if (auto) return;
+      throw StateError('账号已切换');
+    }
+    if (_refreshError case final error?) {
+      if (!auto) Error.throwWithStackTrace(error, _refreshStack!);
+    }
+    if (!auto && warning == throttleWarning) {
+      final error = FormatException(throttleWarning);
+      if (!state.hasValue) state = AsyncError(error, StackTrace.current);
+      throw error;
     }
   }
+
+  // The base schedules automatic refreshes without awaiting them.
+  @override
+  Future<void> ensureFresh() async {
+    try {
+      await super.ensureFresh();
+    } catch (_) {
+      /* Cached state retains the warning. */
+    }
+  }
+}
+
+class AcademicProgressNotifier
+    extends AcademicCacheNotifier<AcademicProgressSnapshot> {
+  @override
+  CacheDomain get domain => CacheDomain.academicProgress;
+  @override
+  DateTime now() => ref.read(academicProgressClockProvider)();
+  @override
+  String get throttleWarning => '请间隔15秒再更新培养进度';
+
+  @override
+  Future<ScopedCacheHit<AcademicProgressSnapshot>?> readAcademicCache(
+    BrowserIdentity scope,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(
+      academicProgressCacheKey(scope.ownerId!, scope.userId!),
+    );
+    if (raw == null) return null;
+    try {
+      final cache = AcademicProgressSnapshot.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+      return ScopedCacheHit(
+        value: cache,
+        fetchedAt: cache.fetchedAt,
+        forceRevalidate: !cache.detailsAvailable,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Duration freshFor(AcademicProgressSnapshot value, DateTime now) =>
+      gradeReleaseWindow(now)
+      ? const Duration(hours: 24)
+      : const Duration(days: 7);
+
+  @override
+  Future<AcademicProgressSnapshot> fetchRemote(
+    int revision,
+    BrowserIdentity scope,
+  ) async {
+    final access = await resolveAccess(revision, scope);
+    final reader = ref.read(academicProgressReaderProvider)();
+    reader.session.identityGuard = () async =>
+        isCurrent(revision) && await access.isCurrent();
+    final next = await reader.fetch(scope.userId!, access, now());
+    if (!await access.isCurrent() || !isCurrent(revision)) {
+      throw StateError('账号已切换');
+    }
+    return next;
+  }
+
+  @override
+  Future<void> writeCache(
+    int revision,
+    BrowserIdentity scope,
+    AcademicProgressSnapshot value,
+    DateTime fetchedAt,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!isCurrent(revision)) throw StateError('账号已切换');
+    if (!await prefs.setString(
+      academicProgressCacheKey(scope.ownerId!, scope.userId!),
+      jsonEncode(value.toJson()),
+    )) {
+      throw StateError('培养进度缓存未能保存');
+    }
+  }
+
+  @override
+  void onCacheWritten(
+    BrowserIdentity identity,
+    AcademicProgressSnapshot value,
+    DateTime fetchedAt,
+  ) {
+    ref.read(academicProgressCacheRevisionProvider.notifier).state++;
+  }
+
+  Future<void> checkForUpdates() => ensureFresh();
 }

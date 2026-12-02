@@ -25,17 +25,26 @@ final agendaMinuteProvider = StreamProvider.autoDispose<DateTime>((ref) {
   final clock = ref.watch(agendaNowProvider);
   final controller = StreamController<DateTime>();
   Timer? timer;
+  void stop() {
+    timer?.cancel();
+    timer = null;
+  }
+
   void start() {
+    stop();
     timer = Timer.periodic(const Duration(minutes: 1), (_) {
-      controller.add(clock());
+      if (!controller.isClosed) {
+        controller.add(clock());
+      }
     });
   }
 
-  start();
-  ref.onCancel(() => timer?.cancel());
+  controller.onListen = start;
+  controller.onCancel = stop;
+  ref.onCancel(stop);
   ref.onResume(start);
   ref.onDispose(() {
-    timer?.cancel();
+    stop();
     unawaited(controller.close());
   });
   return controller.stream;

@@ -437,6 +437,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('校园卡服务'), findsOneWidget);
           expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox.shrink());
+          container.dispose();
         },
       );
     }

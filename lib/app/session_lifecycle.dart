@@ -57,13 +57,18 @@ void invalidateOwnerRemoteMemory(Ref ref) {
 
 /// The explicit clear action covers owner and imported accounts.
 Future<void> clearRemoteCourseData(WidgetRef ref) async {
-  // Fence public GitHub requests before disk deletion starts, so an old
+  // Fence academic and public GitHub requests before disk deletion starts, so an old
   // response cannot recreate a key already removed by the cleanup loop.
   ref
       .read(cacheInvalidationBusProvider)
       .emit(
         const CacheInvalidationEvent(
-          domains: {CacheDomain.studyResources},
+          domains: {
+            CacheDomain.studyResources,
+            CacheDomain.grades,
+            CacheDomain.exams,
+            CacheDomain.academicProgress,
+          },
           refreshActive: false,
           reason: 'explicit_clear_all',
         ),

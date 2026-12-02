@@ -1,21 +1,22 @@
+import 'package:xmu_rollcall/features/academic/academic_access.dart';
 import 'grade_release_policy.dart';
 import 'package:xmu_rollcall/features/exams/exam_cache.dart';
 export 'grade_release_policy.dart' show gradeReleaseWindow;
-import 'dart:async';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/features/academic/academic_access.dart';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/academic/academic_session.dart';
+import 'package:xmu_rollcall/core/cache/cache_registry.dart';
+import 'package:xmu_rollcall/core/cache/scoped_swr_notifier.dart';
+import 'package:xmu_rollcall/features/browser/browser_session.dart';
+import 'package:xmu_rollcall/features/academic/academic_progress_provider.dart';
 import 'academic_grade_reader.dart';
 import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
 import 'grade_models.dart';
 
 String gradeCacheKey(int owner, int uid) => 'grades_v1_${owner}_$uid';
-final gradeClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+final gradeClockProvider = Provider<DateTime Function()>(
+  (ref) => ref.watch(cacheClockProvider),
+);
 final gradeReaderProvider = Provider<AcademicGradeReader Function()>((ref) {
   final createSession = ref.watch(academicSessionFactoryProvider);
   return () => AcademicGradeReader(createSession(), queryExams: true);
@@ -25,184 +26,161 @@ final gradeSnapshotProvider =
       GradeNotifier.new,
     );
 
-class GradeNotifier extends AutoDisposeAsyncNotifier<GradeSnapshot> {
-  int _revision = 0;
-  Future<GradeSnapshot>? _flight;
-  late int _owner, _uid;
-  GradeSnapshot? _cache;
-  String? warning;
-  @override
-  Future<GradeSnapshot> build() async {
-    final revision = ++_revision;
-    ref.onDispose(() => _revision++);
-    final auth = ref.watch(authControllerProvider);
-    final scope = ref.watch(selectedRollcallAccountProvider);
-    if (!auth.isSignedIn || auth.profile == null) {
-      throw const FormatException('请先登录');
-    }
-    _owner = auth.profile!.id;
-    _uid = scope ?? _owner;
-    _cache = null;
-    _flight = null;
-    warning = null;
-    final prefs = await SharedPreferences.getInstance();
-    if (revision != _revision) throw StateError('账号已切换');
-    try {
-      final raw = prefs.getString(gradeCacheKey(_owner, _uid));
-      if (raw != null) {
-        _cache = GradeSnapshot.fromJson(
-          jsonDecode(raw) as Map<String, dynamic>,
-        );
-      }
-    } catch (_) {}
-    final now = ref.read(gradeClockProvider)();
-    final currentCache = _cache;
-    final examCache = currentCache?.education == 'graduate'
-        ? null
-        : readExamCache(prefs, _owner, _uid, currentSemester(now));
-    final examDates =
-        examCache != null &&
-            (currentCache?.exams == null ||
-                examCache.at.isAfter(currentCache!.exams!.at))
-        ? AcademicExamDates(
-            term: examCache.term,
-            at: examCache.at,
-            dates: examCache.exams
-                .map((e) => e.date)
-                .whereType<DateTime>()
-                .toSet()
-                .toList(),
-          )
-        : currentCache?.education == 'graduate'
-        ? null
-        : currentCache?.exams;
-    final fresh =
-        currentCache != null &&
-        currentCache.version >= 2 &&
-        now.difference(currentCache.at) < const Duration(days: 1) &&
-        !now.isBefore(currentCache.at);
-    AppLog.event(
-      'grades.cache',
-      fields: {
-        'scope': scope == null ? 'owner' : 'assist',
-        'status': currentCache == null
-            ? 'miss'
-            : fresh
-            ? 'fresh'
-            : 'stale',
-        if (currentCache != null) 'version': currentCache.version,
-        if (currentCache != null)
-          'ageSeconds': now.difference(currentCache.at).inSeconds,
-      },
+final _gradeCacheProvider =
+    AsyncNotifierProvider.autoDispose<_GradeCacheNotifier, GradeSnapshot>(
+      _GradeCacheNotifier.new,
     );
-    if (fresh) return currentCache;
-    if (currentCache != null) {
-      // Start after build publishes the cached data; navigation must not wait
-      // for the academic login / redirect chain to finish.
-      unawaited(
-        Future<void>(() async {
-          if (revision != _revision) return;
-          if (!gradeReleaseWindow(now, exams: examDates)) {
-            AppLog.event(
-              'grades.refresh.skipped',
-              fields: {
-                'scope': scope == null ? 'owner' : 'assist',
-                'reason': 'outside_grade_release_window',
-              },
-            );
-            return;
-          }
-          try {
-            await refresh();
-          } catch (_) {
-            if (revision != _revision) return;
-            warning = '暂时无法更新，显示本地缓存';
-            state = AsyncData(currentCache);
-          }
-        }),
-      );
-      return currentCache;
-    }
-    return _fetch(revision);
+
+// Keep the public zero-argument refresh contract used by pages and overrides.
+class GradeNotifier extends AutoDisposeAsyncNotifier<GradeSnapshot> {
+  String? warning;
+
+  @override
+  Future<GradeSnapshot> build() {
+    final cache = ref.read(_gradeCacheProvider.notifier);
+    ref.listen(_gradeCacheProvider, (_, next) {
+      warning = cache.warning;
+      if (!next.hasValue) ref.invalidateSelf();
+    });
+    return ref.watch(_gradeCacheProvider.future);
   }
 
-  Future<GradeSnapshot> _fetch(int revision) async {
-    final owner = _owner, uid = _uid, cache = _cache;
-    final selected = ref.read(selectedRollcallAccountProvider);
-    final access = await ref.read(academicIdentityResolverProvider)(uid);
-    if (access == null) {
-      throw AcademicLoginRequired(
-        uid == owner ? '请重新登录账号以连接教务' : '请重新导入该协助账号以连接教务',
+  Future<void> refresh() async {
+    final cache = ref.read(_gradeCacheProvider.notifier);
+    try {
+      await cache.refresh();
+    } finally {
+      warning = cache.warning;
+    }
+  }
+}
+
+class _GradeCacheNotifier extends AcademicCacheNotifier<GradeSnapshot> {
+  GradeSnapshot? _cache;
+  AcademicExamDates? _examDates;
+  @override
+  CacheDomain get domain => CacheDomain.grades;
+  @override
+  DateTime now() => ref.read(gradeClockProvider)();
+  @override
+  String get throttleWarning => '请稍后再更新成绩';
+  @override
+  void onIdentityReset(BrowserIdentity next) {
+    _cache = null;
+    _examDates = null;
+  }
+
+  @override
+  Future<ScopedCacheHit<GradeSnapshot>?> readAcademicCache(
+    BrowserIdentity scope,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final revision = currentRevision;
+    if (!isCurrent(revision)) throw StateError('账号已切换');
+    try {
+      final raw = prefs.getString(gradeCacheKey(scope.ownerId!, scope.userId!));
+      if (raw == null) return null;
+      final cache = _cache = GradeSnapshot.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
       );
+      final stamp = now();
+      final exams = cache.education == 'graduate'
+          ? null
+          : readExamCache(
+              prefs,
+              scope.ownerId!,
+              scope.userId!,
+              currentSemester(stamp),
+            );
+      _examDates = cache.education == 'graduate'
+          ? null
+          : exams != null &&
+                (cache.exams == null || exams.at.isAfter(cache.exams!.at))
+          ? AcademicExamDates(
+              term: exams.term,
+              at: exams.at,
+              dates: exams.exams
+                  .map((e) => e.date)
+                  .whereType<DateTime>()
+                  .toSet()
+                  .toList(),
+            )
+          : cache.exams;
+      final due =
+          gradeReleaseWindow(stamp, exams: _examDates) &&
+          (cache.version < 2 || stamp.isBefore(cache.at));
+      return ScopedCacheHit(
+        value: cache,
+        fetchedAt: cache.at,
+        forceRevalidate: due,
+      );
+    } catch (_) {
+      return null;
     }
-    Future<bool> current() async =>
-        revision == _revision &&
-        ref.read(authControllerProvider).profile?.id == owner &&
-        ref.read(selectedRollcallAccountProvider) == selected &&
-        await access.isCurrent();
-    if (!await current()) throw StateError('账号已切换');
-    final now = ref.read(gradeClockProvider)();
+  }
+
+  @override
+  Duration freshFor(GradeSnapshot value, DateTime now) =>
+      gradeReleaseWindow(now, exams: _examDates)
+      ? const Duration(hours: 24)
+      : now.difference(value.at).abs() + const Duration(days: 1);
+
+  @override
+  Future<GradeSnapshot> fetchRemote(int revision, BrowserIdentity scope) async {
+    final cache = _cache;
+    final access = await resolveAccess(revision, scope);
+    final stamp = now();
     final recent =
-        cache != null && cache.version >= 2 && useRecentGrades(cache, now);
-    final attempts = await SharedPreferences.getInstance();
-    final attemptKey = 'grade_attempt_${owner}_$uid';
-    final last = attempts.getInt(attemptKey);
-    if (last != null &&
-        now.millisecondsSinceEpoch - last <
-            const Duration(seconds: 15).inMilliseconds) {
-      throw const FormatException('请稍后再更新成绩');
-    }
-    if (!await current()) throw StateError('账号已切换');
-    await attempts.setInt(attemptKey, now.millisecondsSinceEpoch);
+        cache != null && cache.version >= 2 && useRecentGrades(cache, stamp);
     final reader = ref.read(gradeReaderProvider)();
-    reader.session.identityGuard = current;
+    reader.session.identityGuard = () async =>
+        isCurrent(revision) && await access.isCurrent();
     final result = await reader.fetch(
-      uid,
+      scope.userId!,
       username: access.username,
       password: access.password,
       sso: access.sso,
       recent: recent,
     );
-    if (!await current()) throw StateError('账号已切换');
-    final fresh = result.rows.map(GradeRecord.new).toList();
-    final next = GradeSnapshot(
-      at: now,
-      term: currentSemester(now),
+    if (!await access.isCurrent() || !isCurrent(revision)) {
+      throw StateError('账号已切换');
+    }
+    final rows = result.rows.map(GradeRecord.new).toList();
+    return GradeSnapshot(
+      at: stamp,
+      term: currentSemester(stamp),
       education: result.education,
       exams: result.exams ?? cache?.exams,
       records: recent && !result.complete
-          ? mergeRecentGrades(cache.records, fresh, result.replacedTerms)
-          : fresh,
+          ? mergeRecentGrades(cache.records, rows, result.replacedTerms)
+          : rows,
     );
+  }
+
+  @override
+  Future<void> writeCache(
+    int revision,
+    BrowserIdentity scope,
+    GradeSnapshot value,
+    DateTime fetchedAt,
+  ) async {
     final prefs = await SharedPreferences.getInstance();
-    if (!await current()) throw StateError('账号已切换');
+    if (!isCurrent(revision)) throw StateError('账号已切换');
     if (!await prefs.setString(
-      gradeCacheKey(owner, uid),
-      jsonEncode(next.toJson()),
+      gradeCacheKey(scope.ownerId!, scope.userId!),
+      jsonEncode(value.toJson()),
     )) {
       throw StateError('成绩缓存未能保存');
     }
-    _cache = next;
-    warning = null;
-    return next;
   }
 
-  Future<void> refresh() async {
-    if (state.isLoading && !state.hasValue) {
-      await future;
-      return;
-    }
-    if (_flight != null) {
-      await _flight;
-      return;
-    }
-    final revision = _revision;
-    final next = _flight = _fetch(revision);
-    try {
-      final result = await next;
-      if (revision == _revision) state = AsyncData(result);
-    } finally {
-      if (revision == _revision) _flight = null;
-    }
+  @override
+  void onCacheWritten(
+    BrowserIdentity identity,
+    GradeSnapshot value,
+    DateTime fetchedAt,
+  ) {
+    _cache = value;
+    _examDates = value.education == 'graduate' ? null : value.exams;
   }
 }

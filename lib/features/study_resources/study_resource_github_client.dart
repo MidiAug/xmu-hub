@@ -12,7 +12,8 @@ class StudyResourceGithubClient {
     Dio? dio,
     DateTime Function()? now,
     this.tokenProvider,
-  }) : _dio =
+  }) : _ownsDio = dio == null,
+       _dio =
            dio ??
            Dio(
              BaseOptions(
@@ -30,8 +31,13 @@ class StudyResourceGithubClient {
   static const int maxReadmeBytes = 200 * 1024;
 
   final Dio _dio;
+  final bool _ownsDio;
   final DateTime Function() _now;
   final String? Function()? tokenProvider;
+
+  void close() {
+    if (_ownsDio) _dio.close();
+  }
 
   /// Only attaches Bearer token to direct `api.github.com` requests — never to
   /// third-party acceleration mirrors.

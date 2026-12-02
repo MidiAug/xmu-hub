@@ -31,12 +31,16 @@ String studyDirectoryCacheKey(String repoId, String branch, String path) {
   return '${studyResourceCachePrefix}tree_${repoId}_$encoded';
 }
 
-final studyResourceGithubClientProvider = Provider<StudyResourceGithubClient>(
-  (ref) => StudyResourceGithubClient(
+final studyResourceGithubClientProvider = Provider<StudyResourceGithubClient>((
+  ref,
+) {
+  final client = StudyResourceGithubClient(
     now: ref.watch(cacheClockProvider),
     tokenProvider: () => ref.read(githubAuthControllerProvider).token,
-  ),
-);
+  );
+  ref.onDispose(client.close);
+  return client;
+});
 
 /// Manages persisted favorites and mirror acceleration settings.
 final studyResourcePrefsProvider =
@@ -189,7 +193,8 @@ class StudyRepoMetaController extends StateNotifier<StudyRepoMetaState> {
         item.repo,
         etag: existing?.etag,
       );
-      final resolved = fetched ??
+      final resolved =
+          fetched ??
           (existing != null
               ? StudyRepoMeta(
                   stars: existing.stars,

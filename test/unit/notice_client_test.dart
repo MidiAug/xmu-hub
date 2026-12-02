@@ -1,18 +1,26 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_rollcall/core/cache/cache_invalidation.dart';
+import 'package:xmu_rollcall/core/cache/cache_registry.dart';
 import 'package:xmu_rollcall/features/notices/notice_client.dart';
 import 'package:xmu_rollcall/features/notices/notice_models.dart';
+import 'package:xmu_rollcall/features/notices/notice_providers.dart';
 import 'package:xmu_rollcall/features/notices/notice_sources.dart';
 
 class _StubAdapter implements HttpClientAdapter {
   _StubAdapter(this.responses);
 
   final Map<String, String> responses;
+  bool closed = false;
 
   @override
-  void close({bool force = false}) {}
+  void close({bool force = false}) {
+    closed = true;
+  }
 
   @override
   Future<ResponseBody> fetch(
@@ -34,7 +42,150 @@ class _StubAdapter implements HttpClientAdapter {
   }
 }
 
+class _BodyClient extends CampusNoticeClient {
+  final calls = <String>[];
+  Completer<String>? pending;
+
+  @override
+  Future<String> fetchNoticeBody(Uri url) async {
+    calls.add(url.toString());
+    return pending?.future ?? Future.value('body $url');
+  }
+}
+
 void main() {
+  group('notice resource boundaries', () {
+    test('close and provider disposal close internally owned Dio', () async {
+      final owned = CampusNoticeClient();
+      owned.close();
+      await expectLater(
+        owned.fetchNoticeBody(Uri.parse('https://example.test/a')),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.message,
+            'message',
+            contains('after it was closed'),
+          ),
+        ),
+      );
+      final container = ProviderContainer();
+      final provided = container.read(campusNoticeClientProvider);
+      container.dispose();
+      await expectLater(
+        provided.fetchNoticeBody(Uri.parse('https://example.test/a')),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.message,
+            'message',
+            contains('after it was closed'),
+          ),
+        ),
+      );
+    });
+
+    test('close preserves injected Dio ownership and usability', () async {
+      const url = 'https://example.test/a';
+      final adapter = _StubAdapter({url: '<body>fixture article</body>'});
+      final dio = Dio()..httpClientAdapter = adapter;
+      addTearDown(dio.close);
+      final client = CampusNoticeClient(dio: dio);
+      client.close();
+      expect(adapter.closed, isFalse);
+      expect(
+        await client.fetchNoticeBody(Uri.parse(url)),
+        contains('fixture article'),
+      );
+    });
+
+    test('body cache retains 40 most recently used entries', () async {
+      final client = _BodyClient();
+      addTearDown(client.close);
+      final container = ProviderContainer(
+        overrides: [campusNoticeClientProvider.overrideWithValue(client)],
+      );
+      addTearDown(container.dispose);
+      Future<String> load(int index) async {
+        final provider = noticeBodyProvider('https://example.test/$index');
+        final body = await container.read(provider.future);
+        container.invalidate(provider);
+        return body;
+      }
+
+      for (var i = 0; i < 40; i++) {
+        await load(i);
+      }
+      await load(0); // Touch the oldest entry before inserting the 41st.
+      expect(client.calls, hasLength(40));
+      await load(40);
+      await load(0);
+      expect(client.calls, hasLength(41));
+      await load(1);
+      expect(client.calls, hasLength(42));
+    });
+
+    test(
+      'domain and global invalidation clear bodies, unrelated domains preserve them',
+      () async {
+        final client = _BodyClient();
+        addTearDown(client.close);
+        final container = ProviderContainer(
+          overrides: [campusNoticeClientProvider.overrideWithValue(client)],
+        );
+        addTearDown(container.dispose);
+        final provider = noticeBodyProvider('https://example.test/a');
+        Future<void> load() async {
+          await container.read(provider.future);
+          container.invalidate(provider);
+        }
+
+        final bus = container.read(cacheInvalidationBusProvider);
+        await load();
+        bus.emit(
+          const CacheInvalidationEvent(domains: {CacheDomain.studyResources}),
+        );
+        await Future<void>.delayed(Duration.zero);
+        await load();
+        expect(client.calls, hasLength(1));
+        for (final event in [
+          const CacheInvalidationEvent(domains: {CacheDomain.campusNotices}),
+          CacheInvalidationEvent.explicitClearAll(),
+        ]) {
+          bus.emit(event);
+          await Future<void>.delayed(Duration.zero);
+          await load();
+        }
+        expect(client.calls, hasLength(3));
+      },
+    );
+
+    test(
+      'clear during a fetch prevents the old response repopulating cache',
+      () async {
+        final client = _BodyClient()..pending = Completer<String>();
+        addTearDown(client.close);
+        final container = ProviderContainer(
+          overrides: [campusNoticeClientProvider.overrideWithValue(client)],
+        );
+        addTearDown(container.dispose);
+        final provider = noticeBodyProvider('https://example.test/a');
+        final pending = container.read(provider.future);
+        container
+            .read(cacheInvalidationBusProvider)
+            .emit(CacheInvalidationEvent.explicitClearAll());
+        await Future<void>.delayed(Duration.zero);
+        client.pending!.complete('old body');
+        expect(await pending, 'old body');
+        container.invalidate(provider);
+        client.pending = null;
+        expect(
+          await container.read(provider.future),
+          contains('body https://'),
+        );
+        expect(client.calls, hasLength(2));
+      },
+    );
+  });
+
   group('CampusNoticeClient HTML list parsing & URL resolution', () {
     test('parses Boda-style <li> list, resolves relative URLs to https', () {
       final jwc = noticeSourceById('jwc')!;
@@ -98,7 +249,10 @@ void main() {
 
       final items = CampusNoticeClient.parseNoticeListHtml(html, info);
       expect(items, hasLength(2));
-      expect(items.first.url, 'https://informatics.xmu.edu.cn/info/1010/3201.htm');
+      expect(
+        items.first.url,
+        'https://informatics.xmu.edu.cn/info/1010/3201.htm',
+      );
       expect(items.first.tags, contains('开题'));
       expect(items.last.tags, contains('离留校'));
     });
@@ -126,9 +280,11 @@ void main() {
   });
 
   group('CampusNoticeClient body extraction via injected Dio', () {
-    test('strips scripts, styles, and tags while preserving readable paragraphs', () async {
-      const articleUrl = 'https://jwc.xmu.edu.cn/info/1002/8891.htm';
-      const html = '''
+    test(
+      'strips scripts, styles, and tags while preserving readable paragraphs',
+      () async {
+        const articleUrl = 'https://jwc.xmu.edu.cn/info/1002/8891.htm';
+        const html = '''
       <!DOCTYPE html>
       <html>
         <head>
@@ -147,18 +303,19 @@ void main() {
       </html>
       ''';
 
-      final dio = Dio()..httpClientAdapter = _StubAdapter({articleUrl: html});
-      final client = CampusNoticeClient(dio: dio);
+        final dio = Dio()..httpClientAdapter = _StubAdapter({articleUrl: html});
+        final client = CampusNoticeClient(dio: dio);
 
-      final text = await client.fetchNoticeBody(Uri.parse(articleUrl));
-      expect(text, contains('各学院、各位同学：'));
-      expect(text, contains('2026年12月1日启动'));
-      expect(text, contains('请在截止日期前登录教务系统完成确认。'));
-      expect(text, isNot(contains('<script')));
-      expect(text, isNot(contains('window.alert')));
-      expect(text, isNot(contains('strip me')));
-      expect(text, isNot(contains('<p>')));
-    });
+        final text = await client.fetchNoticeBody(Uri.parse(articleUrl));
+        expect(text, contains('各学院、各位同学：'));
+        expect(text, contains('2026年12月1日启动'));
+        expect(text, contains('请在截止日期前登录教务系统完成确认。'));
+        expect(text, isNot(contains('<script')));
+        expect(text, isNot(contains('window.alert')));
+        expect(text, isNot(contains('strip me')));
+        expect(text, isNot(contains('<p>')));
+      },
+    );
   });
 
   group('extractNoticeTags & defaultSubscribedSourceIds', () {
@@ -170,23 +327,29 @@ void main() {
       expect(extractNoticeTags('普通校园讲座预告'), isEmpty);
     });
 
-    test('matches undergraduate and graduate default subscriptions with college', () {
-      final undergradInfo = defaultSubscribedSourceIds(
-        college: '信息学院',
-        studentLevel: '本科生',
-      );
-      expect(undergradInfo, containsAll(<String>['jwc', 'xsc', 'informatics']));
-      expect(undergradInfo, isNot(contains('gs')));
+    test(
+      'matches undergraduate and graduate default subscriptions with college',
+      () {
+        final undergradInfo = defaultSubscribedSourceIds(
+          college: '信息学院',
+          studentLevel: '本科生',
+        );
+        expect(
+          undergradInfo,
+          containsAll(<String>['jwc', 'xsc', 'informatics']),
+        );
+        expect(undergradInfo, isNot(contains('gs')));
 
-      final gradEcon = defaultSubscribedSourceIds(
-        college: '王亚南经济研究院',
-        studentLevel: '硕士研究生',
-      );
-      expect(gradEcon, containsAll(<String>['gs', 'xsc', 'soe']));
-      expect(gradEcon, isNot(contains('jwc')));
+        final gradEcon = defaultSubscribedSourceIds(
+          college: '王亚南经济研究院',
+          studentLevel: '硕士研究生',
+        );
+        expect(gradEcon, containsAll(<String>['gs', 'xsc', 'soe']));
+        expect(gradEcon, isNot(contains('jwc')));
 
-      final unknown = defaultSubscribedSourceIds();
-      expect(unknown, containsAll(<String>['jwc', 'gs', 'xsc']));
-    });
+        final unknown = defaultSubscribedSourceIds();
+        expect(unknown, containsAll(<String>['jwc', 'gs', 'xsc']));
+      },
+    );
   });
 }

@@ -35,6 +35,7 @@ class AcademicSession {
   final Dio dio;
   final RateLimiter limiter;
   final CookieJar jar = CookieJar();
+  final Set<String> _jwPaths = {'/', '/gsapp/sys/wdkbapp/'};
   int? _boundUid;
   Future<bool> Function()? identityGuard;
   Future<bool> _identityCurrent(int uid) async => identityGuard != null
@@ -54,6 +55,7 @@ class AcademicSession {
     if (uri.scheme != 'https' || !{jw.host, ids.host}.contains(uri.host)) {
       throw const FormatException('教务登录跳转地址异常');
     }
+    if (uri.host == jw.host) _jwPaths.add(uri.path);
     final watch = Stopwatch()..start();
     return limiter
         .schedule(() async {
@@ -203,10 +205,11 @@ class AcademicSession {
       final saved = jsonDecode(raw) as Map;
       for (final origin in [jw, ids]) {
         if (saved[origin.host] is String) {
-          await jar.saveFromResponse(
-            origin,
-            decodeCookies(saved[origin.host] as String),
-          );
+          for (final cookie in decodeCookies(saved[origin.host] as String)) {
+            final path = cookie.path ?? '/';
+            if (origin == jw) _jwPaths.add(path);
+            await jar.saveFromResponse(origin.resolve(path), [cookie]);
+          }
         }
       }
     }
@@ -241,17 +244,44 @@ class AcademicSession {
 
   Future<void> persist(int uid) async {
     if (!await _identityCurrent(uid)) throw StateError('账号已切换');
+    final raw = await store.read(credentialKey(uid));
+    final saved = raw == null ? <String, dynamic>{} : jsonDecode(raw) as Map;
+    final now = DateTime.now().toUtc();
+    final current = <(String, String?, String), Cookie>{};
+    for (final path in _jwPaths) {
+      for (final cookie in await jar.loadForRequest(jw.resolve(path))) {
+        current[(cookie.name, cookie.domain, cookie.path ?? '/')] = cookie;
+      }
+    }
+    final merged = <(String, String?, String), Cookie>{};
+    if (saved[jw.host] is String) {
+      for (final cookie in decodeCookies(saved[jw.host] as String)) {
+        final path = cookie.path ?? '/';
+        // A visited path is authoritative, including server-side cookie removal.
+        final covered = _jwPaths.any(
+          (visited) =>
+              visited == path ||
+              (visited.startsWith(path) &&
+                  (path.endsWith('/') ||
+                      visited.substring(path.length).startsWith('/'))),
+        );
+        if (!covered) merged[(cookie.name, cookie.domain, path)] = cookie;
+      }
+    }
+    merged.addAll(current);
+    bool unexpired(Cookie cookie) =>
+        (cookie.expires == null || cookie.expires!.isAfter(now)) &&
+        (cookie.maxAge == null || cookie.maxAge! > 0);
     await store.write(
       credentialKey(uid),
       jsonEncode({
-        for (final origin in [jw, ids])
-          origin.host: encodeCookies(
-            await jar.loadForRequest(
-              origin.resolve(
-                origin == ids ? '/authserver/login' : '/gsapp/sys/wdkbapp/',
-              ),
-            ),
-          ),
+        jw.host: encodeCookies(merged.values.where(unexpired), now: now),
+        ids.host: encodeCookies(
+          (await jar.loadForRequest(
+            ids.resolve('/authserver/login'),
+          )).where(unexpired),
+          now: now,
+        ),
       }),
     );
   }

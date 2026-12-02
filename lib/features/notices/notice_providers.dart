@@ -4,7 +4,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_rollcall/core/cache/cache_invalidation.dart';
 import 'package:xmu_rollcall/core/cache/cache_policy.dart';
+import 'package:xmu_rollcall/core/cache/cache_registry.dart';
+import 'package:xmu_rollcall/core/cache/feature_session_cache.dart';
 import 'package:xmu_rollcall/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_rollcall/features/auth/auth_controller.dart';
 
@@ -28,9 +31,11 @@ final campusNoticeClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
 );
 
-final campusNoticeClientProvider = Provider<CampusNoticeClient>(
-  (ref) => CampusNoticeClient(),
-);
+final campusNoticeClientProvider = Provider<CampusNoticeClient>((ref) {
+  final client = CampusNoticeClient();
+  ref.onDispose(client.close);
+  return client;
+});
 
 /// Computes the profile-based default subscribed sources from cached student info.
 final defaultNoticeSourcesProvider = Provider<Set<String>>((ref) {
@@ -351,9 +356,18 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
 }
 
 /// In-memory session cache for fetched plain-text article bodies.
-final _noticeBodyCacheProvider = Provider<Map<String, String>>(
-  (ref) => <String, String>{},
-);
+final _noticeBodyCacheProvider = Provider<FeatureSessionCache>((ref) {
+  final cache = FeatureSessionCache(maxEntries: 40);
+  final sub = ref
+      .read(cacheInvalidationBusProvider)
+      .streamFor(CacheDomain.campusNotices)
+      .listen((_) => cache.clear());
+  ref.onDispose(() {
+    unawaited(sub.cancel());
+    cache.clear();
+  });
+  return cache;
+});
 
 /// Fetches and caches plain-text content for a single notice URL.
 final noticeBodyProvider = FutureProvider.autoDispose.family<String, String>((
@@ -361,16 +375,19 @@ final noticeBodyProvider = FutureProvider.autoDispose.family<String, String>((
   url,
 ) async {
   final cache = ref.read(_noticeBodyCacheProvider);
-  final hit = cache[url];
+  final hit = cache.get<String>(url)?.data;
   if (hit != null && hit.isNotEmpty) return hit;
 
   final uri = Uri.tryParse(url);
   if (uri == null) {
     throw const FormatException('通知链接无效');
   }
+  final bus = ref.read(cacheInvalidationBusProvider);
+  final revision = bus.revisionFor(CacheDomain.campusNotices);
   final body = await ref.read(campusNoticeClientProvider).fetchNoticeBody(uri);
-  if (body.isNotEmpty) {
-    cache[url] = body;
+  if (body.isNotEmpty &&
+      revision == bus.revisionFor(CacheDomain.campusNotices)) {
+    cache.put(url, body);
   }
   return body;
 });

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_rollcall/core/cache/cache_registry.dart';
 import 'package:xmu_rollcall/features/study_resources/study_resource_catalog.dart';
 import 'package:xmu_rollcall/features/study_resources/study_resource_github_client.dart';
@@ -14,6 +15,7 @@ class _StubAdapter implements HttpClientAdapter {
 
   final Future<ResponseBody> Function(RequestOptions options) _handler;
   final List<RequestOptions> requests = <RequestOptions>[];
+  bool closed = false;
 
   @override
   Future<ResponseBody> fetch(
@@ -26,7 +28,9 @@ class _StubAdapter implements HttpClientAdapter {
   }
 
   @override
-  void close({bool force = false}) {}
+  void close({bool force = false}) {
+    closed = true;
+  }
 }
 
 ResponseBody _jsonBody(
@@ -43,6 +47,51 @@ ResponseBody _jsonBody(
 );
 
 void main() {
+  group('study resource client lifecycle', () {
+    test('close and provider disposal close internally owned Dio', () async {
+      final owned = StudyResourceGithubClient();
+      owned.close();
+      await expectLater(
+        owned.fetchRepoMeta('fixture', 'repo'),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.message,
+            'message',
+            contains('after it was closed'),
+          ),
+        ),
+      );
+      final container = ProviderContainer();
+      final provided = container.read(studyResourceGithubClientProvider);
+      container.dispose();
+      await expectLater(
+        provided.fetchTextPreview(
+          'https://example.test/README.md',
+          prefs: const StudyResourcePrefs(mirrorMode: StudyMirrorMode.direct),
+        ),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.message,
+            'message',
+            contains('after it was closed'),
+          ),
+        ),
+      );
+    });
+
+    test('close preserves externally injected Dio', () async {
+      final adapter = _StubAdapter(
+        (_) async => _jsonBody({'stargazers_count': 12}),
+      );
+      final dio = Dio()..httpClientAdapter = adapter;
+      addTearDown(dio.close);
+      final client = StudyResourceGithubClient(dio: dio);
+      client.close();
+      expect(adapter.closed, isFalse);
+      expect((await client.fetchRepoMeta('fixture', 'repo'))!.stars, 12);
+    });
+  });
+
   group('StudyResourcePrefs mirror resolution', () {
     test('resolves autoMirror, direct, and custom HTTPS prefixes safely', () {
       const url = 'https://github.com/lovemaoli/XMU_SeLearning';
@@ -201,26 +250,32 @@ void main() {
       expect(listing.readmeEntry?.name, 'README.md');
     });
 
-    test('fetchTextPreview falls back to direct URL when mirror fails', () async {
-      const rawUrl = 'https://raw.githubusercontent.com/x/y/main/README.md';
-      final adapter = _StubAdapter((options) async {
-        if (options.uri.toString().startsWith(
-          StudyResourcePrefs.defaultRawMirrorPrefix,
-        )) {
-          return ResponseBody.fromString('error', 502);
-        }
-        return ResponseBody.fromString('# Hello XMU', 200);
-      });
-      final dio = Dio(BaseOptions(validateStatus: (s) => s != null && s < 500))
-        ..httpClientAdapter = adapter;
-      final client = StudyResourceGithubClient(dio: dio);
+    test(
+      'fetchTextPreview falls back to direct URL when mirror fails',
+      () async {
+        const rawUrl = 'https://raw.githubusercontent.com/x/y/main/README.md';
+        final adapter = _StubAdapter((options) async {
+          if (options.uri.toString().startsWith(
+            StudyResourcePrefs.defaultRawMirrorPrefix,
+          )) {
+            return ResponseBody.fromString('error', 502);
+          }
+          return ResponseBody.fromString('# Hello XMU', 200);
+        });
+        final dio = Dio(
+          BaseOptions(validateStatus: (s) => s != null && s < 500),
+        )..httpClientAdapter = adapter;
+        final client = StudyResourceGithubClient(dio: dio);
 
-      final text = await client.fetchTextPreview(
-        rawUrl,
-        prefs: const StudyResourcePrefs(mirrorMode: StudyMirrorMode.autoMirror),
-      );
-      expect(text, '# Hello XMU');
-      expect(adapter.requests.length, 2);
-    });
+        final text = await client.fetchTextPreview(
+          rawUrl,
+          prefs: const StudyResourcePrefs(
+            mirrorMode: StudyMirrorMode.autoMirror,
+          ),
+        );
+        expect(text, '# Hello XMU');
+        expect(adapter.requests.length, 2);
+      },
+    );
   });
 }

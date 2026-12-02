@@ -8,7 +8,8 @@ import 'notice_models.dart';
 /// Never executes or renders remote HTML/JS and never attaches login cookies.
 class CampusNoticeClient {
   CampusNoticeClient({Dio? dio})
-    : _dio =
+    : _ownsDio = dio == null,
+      _dio =
           dio ??
           Dio(
             BaseOptions(
@@ -28,6 +29,11 @@ class CampusNoticeClient {
           );
 
   final Dio _dio;
+  final bool _ownsDio;
+
+  void close() {
+    if (_ownsDio) _dio.close();
+  }
 
   static final _scriptStyleCommentPattern = RegExp(
     r'<(script|style|noscript|iframe)\b[^>]*>.*?</\1>|<!--.*?-->',

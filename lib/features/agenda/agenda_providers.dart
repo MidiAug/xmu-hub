@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:xmu_rollcall/core/cache/cache_revisions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_rollcall/features/auth/auth_controller.dart';
@@ -16,6 +19,32 @@ import 'agenda_models.dart';
 
 /// Injectable clock for agenda aggregation and tests.
 final agendaNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// Only signals local projections; subscription disposal cancels the timer.
+final agendaMinuteProvider = StreamProvider.autoDispose<DateTime>((ref) {
+  final clock = ref.watch(agendaNowProvider);
+  final controller = StreamController<DateTime>();
+  Timer? timer;
+  void start() {
+    timer = Timer.periodic(const Duration(minutes: 1), (_) {
+      controller.add(clock());
+    });
+  }
+
+  start();
+  ref.onCancel(() => timer?.cancel());
+  ref.onResume(start);
+  ref.onDispose(() {
+    timer?.cancel();
+    unawaited(controller.close());
+  });
+  return controller.stream;
+});
+
+final agendaTimeProvider = Provider.autoDispose<DateTime>((ref) {
+  return ref.watch(agendaMinuteProvider).valueOrNull ??
+      ref.watch(agendaNowProvider)();
+});
 
 const double kAgendaLowElectricityBalance = 15.0;
 const double kAgendaLowElectricityKwh = 15.0;
@@ -448,12 +477,13 @@ String formatRelativeCountdown(Duration remaining) {
 final agendaCachedExamsProvider = FutureProvider.autoDispose<ExamSnapshot?>((
   ref,
 ) async {
+  ref.watch(examCacheRevisionProvider);
   final auth = ref.watch(authControllerProvider);
   final selected = ref.watch(selectedRollcallAccountProvider);
   final owner = auth.profile?.id;
   if (!auth.isSignedIn || owner == null || owner == 0) return null;
   final uid = selected ?? owner;
-  final now = ref.watch(agendaNowProvider)();
+  final now = ref.watch(agendaTimeProvider);
   final prefs = await SharedPreferences.getInstance();
   return readExamCache(prefs, owner, uid, currentSemester(now));
 });
@@ -462,7 +492,7 @@ final agendaCachedExamsProvider = FutureProvider.autoDispose<ExamSnapshot?>((
 final agendaItemsProvider = FutureProvider.autoDispose<List<AgendaItem>>((
   ref,
 ) async {
-  final now = ref.watch(agendaNowProvider)();
+  final now = ref.watch(agendaTimeProvider);
   final cached = await ref.watch(campusCachedDataProvider.future);
   final exams = await ref.watch(agendaCachedExamsProvider.future);
   return buildAgendaItems(
@@ -477,7 +507,7 @@ final agendaItemsProvider = FutureProvider.autoDispose<List<AgendaItem>>((
 final agendaNudgesProvider = Provider.autoDispose<List<AgendaNudge>>((ref) {
   final items = ref.watch(agendaItemsProvider).valueOrNull;
   if (items == null) return const [];
-  final now = ref.watch(agendaNowProvider)();
+  final now = ref.watch(agendaTimeProvider);
   final electricity = ref.watch(cachedElectricityProvider).valueOrNull ?? const {};
   return buildAgendaNudges(
     now: now,

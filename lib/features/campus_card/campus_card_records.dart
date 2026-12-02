@@ -24,6 +24,7 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
   final rows = <CardRecord>[];
   int? nextPage = 1;
   bool loaded = false;
+  int _generation = 0;
   String get title => switch (widget.kind) {
     CardRecordKind.transactions => '使用记录',
     CardRecordKind.bills => '全部账单',
@@ -33,8 +34,9 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
   void initState() {
     super.initState();
     final cache = ref.read(featureSessionCacheProvider);
-    final cached =
-        cache.get<({List<CardRecord> rows, int? nextPage})>(_cacheKey);
+    final cached = cache.get<({List<CardRecord> rows, int? nextPage})>(
+      _cacheKey,
+    );
     if (cached != null) {
       rows.addAll(cached.data.rows);
       nextPage = cached.data.nextPage;
@@ -48,11 +50,12 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
   }
 
   Future<void> _revalidate() async {
+    final generation = ++_generation;
     try {
       final result = await ref
           .read(campusCardInfoProvider.notifier)
           .run((client) => client.records(widget.kind, 1));
-      if (!current) return;
+      if (!current || generation != _generation) return;
       ref.read(featureSessionCacheProvider).put(_cacheKey, (
         rows: List<CardRecord>.of(result.rows),
         nextPage: result.nextPage,
@@ -70,10 +73,14 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
   }
 
   Future<void> load({bool more = false}) => perform(() async {
+    if (more && nextPage == null) return;
+    // A user load supersedes the cached homepage revalidation, including when
+    // the user appends a page before that background response arrives.
+    final generation = ++_generation;
     final result = await ref
         .read(campusCardInfoProvider.notifier)
         .run((client) => client.records(widget.kind, more ? nextPage! : 1));
-    if (!current) return;
+    if (!current || generation != _generation) return;
     if (!more) rows.clear();
     rows.addAll(result.rows);
     nextPage = result.nextPage;
@@ -231,8 +238,9 @@ class _CampusCardBillsPageState extends ConsumerState<CampusCardBillsPage>
   late String month = months.first;
   List<CardBillCategory>? categories;
   String _billsKey(String m) => 'card:bills:$m';
-  Duration _billsTtl(String m) =>
-      m == months.first ? const Duration(minutes: 5) : const Duration(hours: 24);
+  Duration _billsTtl(String m) => m == months.first
+      ? const Duration(minutes: 5)
+      : const Duration(hours: 24);
 
   @override
   void initState() {
@@ -417,11 +425,11 @@ class CampusCardCategoryPage extends ConsumerStatefulWidget {
 
 class _CampusCardCategoryPageState extends ConsumerState<CampusCardCategoryPage>
     with CampusCardPageSession<CampusCardCategoryPage> {
-  String get _cacheKey => 'card:category:${widget.month}:${widget.category.code}';
+  String get _cacheKey =>
+      'card:category:${widget.month}:${widget.category.code}';
   Duration get _ttl {
     final now = DateTime.now();
-    final currentMonth =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final currentMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
     return widget.month == currentMonth
         ? const Duration(minutes: 5)
         : const Duration(hours: 24);

@@ -31,12 +31,31 @@ class FinancePage extends ConsumerStatefulWidget {
   ConsumerState<FinancePage> createState() => _FinancePageState();
 }
 
-class _FinancePageState extends ConsumerState<FinancePage> {
+class _FinancePageState extends ConsumerState<FinancePage>
+    with WidgetsBindingObserver {
+  void _ensureFresh() {
+    if (!mounted) return;
+    ref.read(financeProvider.notifier).ensureFresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _ensureFresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   late FinanceTab _tab;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureFresh());
     _tab = widget.initialTab;
   }
 

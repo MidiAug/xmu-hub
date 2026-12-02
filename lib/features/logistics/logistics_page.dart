@@ -37,7 +37,31 @@ class LogisticsPage extends ConsumerStatefulWidget {
   ConsumerState<LogisticsPage> createState() => _LogisticsPageState();
 }
 
-class _LogisticsPageState extends ConsumerState<LogisticsPage> {
+class _LogisticsPageState extends ConsumerState<LogisticsPage>
+    with WidgetsBindingObserver {
+  void _ensureFresh() {
+    if (!mounted) return;
+    ref.read(logisticsProvider.notifier).ensureFresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _ensureFresh();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureFresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   _RepairFilter _filter = _RepairFilter.all;
 
   @override

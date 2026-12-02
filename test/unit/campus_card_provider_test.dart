@@ -1,3 +1,8 @@
+import 'package:xmu_rollcall/core/cache/cache_registry.dart';
+import 'package:flutter/material.dart';
+import 'package:xmu_rollcall/core/theme/app_theme.dart';
+import 'package:xmu_rollcall/core/cache/feature_session_cache.dart';
+import 'package:xmu_rollcall/features/campus_card/campus_card_records.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,15 +15,25 @@ import 'package:xmu_rollcall/features/browser/browser_session.dart';
 import 'package:xmu_rollcall/features/campus_card/campus_card_providers.dart';
 import '../fixtures/campus_card_fixture.dart';
 
+class _RecordClient extends CampusCardFixtureClient {
+  final gates = <int, Completer<CardRecordPage>>{};
+  @override
+  Future<CardRecordPage> records(CardRecordKind kind, int page) {
+    pages.add(page);
+    return gates.putIfAbsent(page, Completer<CardRecordPage>.new).future;
+  }
+}
+
 final selection = StateProvider<BrowserIdentity>(
   (ref) => (ownerId: 1, userId: 1, assistId: null),
 );
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
-  ProviderContainer container(CampusCardFixtureClient Function() factory) =>
+  ProviderContainer container(CampusCardFixtureClient Function() factory, {DateTime Function()? clock}) =>
       ProviderContainer(
         overrides: [
+          if (clock != null) cacheClockProvider.overrideWithValue(clock),
           browserIdentityProvider.overrideWith((ref) => ref.watch(selection)),
           campusCardClientFactoryProvider.overrideWithValue(factory),
           academicIdentityResolverProvider.overrideWithValue(
@@ -37,6 +52,61 @@ void main() {
         'card': cardFixture().toJson(),
         'fetchedAt': stamp.toIso8601String(),
       }),
+    );
+  }
+
+  for (final homepageFirst in [false, true]) {
+    testWidgets(
+      'record pagination supersedes cached homepage, first=$homepageFirst',
+      (tester) async {
+        final client = _RecordClient();
+        var time = DateTime.now().subtract(const Duration(hours: 1));
+        final c = container(() => client, clock: () => time);
+        addTearDown(c.dispose);
+        await seed(DateTime.now());
+        await c.read(campusCardInfoProvider.future);
+        final cache = c.read(featureSessionCacheProvider);
+        cache.put('card:records:transactions', (
+          rows: [recordFixture(0)],
+          nextPage: 2 as int?,
+        ));
+        time = time.add(const Duration(hours: 1));
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: c,
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              home: const CampusCardRecordsPage(
+                kind: CardRecordKind.transactions,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(client.pages, [1]);
+        await tester.tap(find.text('加载更多'));
+        await tester.pump();
+        expect(client.pages, [1, 2]);
+        if (homepageFirst) {
+          client.gates[1]!.complete(CardRecordPage([recordFixture(99)], 2));
+          await tester.pump();
+        }
+        client.gates[2]!.complete(CardRecordPage([recordFixture(15)], null));
+        await tester.pump();
+        if (!homepageFirst) {
+          client.gates[1]!.complete(CardRecordPage([recordFixture(99)], 2));
+          await tester.pump();
+        }
+        expect(find.text('测试食堂0'), findsOneWidget);
+        expect(find.text('测试食堂15'), findsOneWidget);
+        expect(find.text('测试食堂99'), findsNothing);
+        final stored = cache.get<({List<CardRecord> rows, int? nextPage})>(
+          'card:records:transactions',
+        )!;
+        expect(stored.data.rows.map((r) => r.number), ['test-0', 'test-15']);
+        expect(stored.data.nextPage, isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
     );
   }
 

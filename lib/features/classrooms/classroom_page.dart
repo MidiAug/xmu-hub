@@ -12,13 +12,42 @@ import 'classroom_booking_pages.dart';
 import 'classroom_feedback_page.dart';
 import 'classroom_scan_page.dart';
 
-class ClassroomsPage extends ConsumerWidget {
+class ClassroomsPage extends ConsumerStatefulWidget {
   const ClassroomsPage({super.key, this.embedded = false});
 
   final bool embedded;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ClassroomsPage> createState() => _ClassroomsPageState();
+}
+
+class _ClassroomsPageState extends ConsumerState<ClassroomsPage>
+    with WidgetsBindingObserver {
+  void _ensureFresh() {
+    if (!mounted) return;
+    ref.read(classroomProvider.notifier).ensureFresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _ensureFresh();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureFresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(classroomProvider),
         notifier = ref.read(classroomProvider.notifier);
     final prefs = ref.watch(classroomPrefsProvider);
@@ -302,7 +331,7 @@ class ClassroomsPage extends ConsumerWidget {
       ),
     );
 
-    if (embedded) return body;
+    if (widget.embedded) return body;
 
     return SubpageScaffold(
       title: '厦大教室',

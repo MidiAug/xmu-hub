@@ -30,6 +30,12 @@ class LogisticsNotifier extends ScopedSwrNotifier<LogisticsSnapshot> {
   Future<void>? _moreFlight;
 
   @override
+  void onRefreshStarted() {
+    advanceRevision();
+    _moreFlight = null;
+  }
+
+  @override
   CacheDomain get domain => CacheDomain.logistics;
 
   @override
@@ -74,8 +80,26 @@ class LogisticsNotifier extends ScopedSwrNotifier<LogisticsSnapshot> {
       );
 
   @override
-  String? computeContentHash(LogisticsSnapshot value) =>
-      '${value.total}:${value.repairs.length}:${value.repairs.firstOrNull?.id}:${value.messages.length}:${value.messages.firstOrNull?.id}';
+  String? computeContentHash(LogisticsSnapshot value) => jsonEncode([
+    value.total,
+    for (final repair in value.repairs)
+      [
+        repair.id,
+        repair.number,
+        repair.project,
+        repair.content,
+        repair.area,
+        repair.address,
+        repair.department,
+        repair.worker,
+        repair.status,
+        repair.completed,
+        repair.evaluated,
+        for (final log in repair.logs) [log.title, log.content],
+      ],
+    for (final message in value.messages)
+      [message.id, message.title, message.content, message.unread],
+  ]);
 
   @override
   Future<LogisticsSnapshot> fetchRemote(
@@ -224,9 +248,17 @@ class LogisticsNotifier extends ScopedSwrNotifier<LogisticsSnapshot> {
     }
     if (_moreFlight != null) return _moreFlight!;
     final revision = currentRevision;
-    return _moreFlight = _loadMore(revision).whenComplete(() {
-      if (isCurrent(revision)) _moreFlight = null;
+    late final Future<void> flight;
+    flight = _loadMoreAfterRefresh(revision).whenComplete(() {
+      if (identical(_moreFlight, flight)) _moreFlight = null;
     });
+    return _moreFlight = flight;
+  }
+
+  Future<void> _loadMoreAfterRefresh(int revision) async {
+    await refreshFlight;
+    if (!isCurrent(revision)) return;
+    await _loadMore(revision);
   }
 
   Future<void> _loadMore(int revision) async {

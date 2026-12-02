@@ -27,7 +27,31 @@ class LecturesPage extends ConsumerStatefulWidget {
   ConsumerState<LecturesPage> createState() => _LecturesPageState();
 }
 
-class _LecturesPageState extends ConsumerState<LecturesPage> {
+class _LecturesPageState extends ConsumerState<LecturesPage>
+    with WidgetsBindingObserver {
+  void _ensureFresh() {
+    if (!mounted) return;
+    ref.read(lectureProvider.notifier).ensureFresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _ensureFresh();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureFresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   final _extra = <LectureEntry>[];
   int? _next;
   bool _hasLoadedMore = false, _loadingMore = false;

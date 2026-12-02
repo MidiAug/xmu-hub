@@ -215,6 +215,54 @@ void main() {
       ],
     );
 
+    test(
+      'explicit clear discards loaded memory and a late in-flight write',
+      () async {
+        harness.disk[1] = ScopedCacheHit(
+          value: 'cached',
+          fetchedAt: currentTime,
+        );
+        final old = Completer<String>();
+        final newer = Completer<String>();
+        harness.onFetch = (_) =>
+            harness.fetchCalls == 1 ? old.future : newer.future;
+        final c = makeContainer();
+        addTearDown(c.dispose);
+        final sub = c.listen(testProvider, (_, _) {});
+        addTearDown(sub.close);
+        expect(await c.read(testProvider.future), 'cached');
+        final pending = c.read(testProvider.notifier).refresh();
+        final runtime = c
+            .read(cacheTelemetryProvider)
+            .runtimeStateFor(CacheDomain.logistics, ownerId: 1, userId: 1);
+        runtime.unchangedStreak = 3;
+        runtime.consecutiveAutoFailures = 2;
+        runtime.backoffUntil = currentTime.add(const Duration(hours: 1));
+        harness.disk.clear();
+        c
+            .read(cacheInvalidationBusProvider)
+            .emit(CacheInvalidationEvent.explicitClearAll());
+        await Future<void>.delayed(Duration.zero);
+        final rebuilt = c.read(testProvider.future);
+        final cleared = c
+            .read(cacheTelemetryProvider)
+            .runtimeStateFor(CacheDomain.logistics, ownerId: 1, userId: 1);
+        expect(cleared.lastContentHash, isNull);
+        expect(cleared.unchangedStreak, 0);
+        expect(cleared.consecutiveAutoFailures, 0);
+        expect(cleared.backoffUntil, isNull);
+        expect(c.read(testProvider.notifier).fetchedAt, isNull);
+        expect(c.read(testProvider).valueOrNull, isNull);
+        old.complete('obsolete');
+        await pending;
+        expect(harness.disk[1], isNull);
+        expect(c.read(testProvider).valueOrNull, isNull);
+        newer.complete('current');
+        expect(await rebuilt, 'current');
+        expect(harness.disk[1]?.value, 'current');
+      },
+    );
+
     test('fresh cache serves immediately without network and records hit', () async {
       harness.disk[1] = ScopedCacheHit(
         value: 'cached-v1',

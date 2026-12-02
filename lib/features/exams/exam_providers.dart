@@ -1,3 +1,4 @@
+import 'package:xmu_rollcall/core/cache/cache_revisions.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -138,6 +139,7 @@ class ExamNotifier extends AutoDisposeAsyncNotifier<ExamSnapshot> {
       }
       if (!await current()) throw StateError('账号已切换');
       await prefs.remove('${key}_failure');
+      ref.read(examCacheRevisionProvider.notifier).state++;
       _cache = next;
       warning = null;
       return next;

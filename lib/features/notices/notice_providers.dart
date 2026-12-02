@@ -170,10 +170,23 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
   final Map<String, DateTime> _sourceFetchedAt = <String, DateTime>{};
   DateTime? _lastManualRefresh;
   int _generation = 0;
+  final Map<String, Future<List<CampusNoticeItem>>> _sourceFlights = {};
+
+  Future<List<CampusNoticeItem>> _fetchSource(String sourceId) {
+    return _sourceFlights.putIfAbsent(sourceId, () {
+      return _ref
+          .read(campusNoticeClientProvider)
+          .fetchNoticeList(noticeSourceById(sourceId)!)
+          .whenComplete(() {
+            _sourceFlights.remove(sourceId);
+          });
+    });
+  }
 
   Future<void> _loadAndRevalidate(Set<String> sourceIds) async {
     final gen = ++_generation;
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted || gen != _generation) return;
     final now = _ref.read(campusNoticeClockProvider)();
     final staleIds = <String>[];
 
@@ -241,9 +254,8 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
     if (!mounted || gen != _generation) return NoticeRefreshOutcome.updated;
     state = state.copyWith(refreshing: true);
 
-    final client = _ref.read(campusNoticeClientProvider);
     final prefs = await SharedPreferences.getInstance();
-    final now = _ref.read(campusNoticeClockProvider)();
+    if (!mounted || gen != _generation) return NoticeRefreshOutcome.updated;
     final nextErrors = Map<String, String>.from(state.sourceErrors)
       ..removeWhere((id, _) => !activeSourceIds.contains(id));
 
@@ -255,13 +267,20 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
         final source = noticeSourceById(sourceId);
         if (source == null) return;
         try {
-          final fetched = await client.fetchNoticeList(source);
+          final fetched = await _fetchSource(sourceId);
+          if (!mounted ||
+              gen != _generation ||
+              !_ref.read(noticeSubscribedSourcesProvider).contains(sourceId)) {
+            return;
+          }
+          final now = _ref.read(campusNoticeClockProvider)();
           _bySource[sourceId] = fetched;
           _sourceFetchedAt[sourceId] = now;
           nextErrors.remove(sourceId);
           successCount++;
           await _writeSourceCache(prefs, sourceId, fetched, now);
         } catch (err) {
+          if (!mounted || gen != _generation) return;
           failureCount++;
           nextErrors[sourceId] = '${source.title}暂不可达';
         }

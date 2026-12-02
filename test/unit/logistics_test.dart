@@ -1,3 +1,5 @@
+import 'package:xmu_rollcall/core/cache/cache_invalidation.dart';
+import 'package:xmu_rollcall/core/cache/cache_registry.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -71,7 +73,200 @@ ProviderContainer _container(LogisticsFixtureClient Function() factory) =>
       ],
     );
 
+class _HashLogisticsNotifier extends LogisticsNotifier {
+  String? contentHash(LogisticsSnapshot value) => computeContentHash(value);
+}
+
+class _OrderedLogisticsClient extends LogisticsFixtureClient {
+  _OrderedLogisticsClient() : super(total: 21);
+  final requests = <({int page, Completer<Map<String, dynamic>> gate})>[];
+  @override
+  Future<Map<String, dynamic>> repairs(int page) {
+    final gate = Completer<Map<String, dynamic>>();
+    requests.add((page: page, gate: gate));
+    return gate.future;
+  }
+}
+
+Map<String, dynamic> _page(int page, {bool changed = false}) => {
+  'total': 21,
+  'rows': [
+    for (var i = (page - 1) * 20; i < page * 20 && i < 21; i++)
+      {...logisticsRepairFixture(i), if (changed) 'ifCommont': '1'},
+  ],
+};
+
+Future<void> _until(bool Function() done) async {
+  for (var i = 0; i < 100 && !done(); i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+  expect(done(), isTrue);
+}
+
 void main() {
+  for (final oldFirst in [false, true]) {
+    test(
+      'refresh supersedes old pagination, old finishes first=$oldFirst',
+      () async {
+        final client = _OrderedLogisticsClient();
+        final c = _container(() => client);
+        addTearDown(c.dispose);
+        final sub = c.listen(logisticsProvider, (_, _) {});
+        addTearDown(sub.close);
+        final initial = c.read(logisticsProvider.future);
+        await _until(() => client.requests.length == 1);
+        client.requests[0].gate.complete(_page(1));
+        await initial;
+        final notifier = c.read(logisticsProvider.notifier);
+        final more = notifier.refresh(more: true);
+        await _until(() => client.requests.length == 2);
+        final refresh = notifier.refresh(afterMutation: true);
+        await _until(() => client.requests.length == 3);
+        if (oldFirst) {
+          client.requests[1].gate.complete(_page(2));
+          await more;
+        }
+        client.requests[2].gate.complete(_page(1, changed: true));
+        await refresh;
+        if (!oldFirst) {
+          client.requests[1].gate.complete(_page(2));
+          await more;
+        }
+        expect(c.read(logisticsProvider).requireValue.page, 1);
+        expect(
+          c.read(logisticsProvider).requireValue.repairs.first.evaluated,
+          isTrue,
+        );
+        final appended = notifier.refresh(more: true);
+        await _until(() => client.requests.length == 4);
+        client.requests[3].gate.complete(_page(2, changed: true));
+        await appended;
+        expect(c.read(logisticsProvider).requireValue.repairs, hasLength(21));
+        final prefs = await SharedPreferences.getInstance();
+        expect(jsonDecode(prefs.getString('logistics_v1_1_1')!)['page'], 2);
+      c.read(cacheInvalidationBusProvider).emit(CacheInvalidationEvent.logisticsMutated());
+      await _until(() => client.requests.length == 5);
+      client.requests[4].gate.complete(_page(1));
+      await _until(() => !notifier.updating);
+      expect(c.read(logisticsProvider).requireValue.page, 1);
+      },
+    );
+  }
+
+  test(
+    'pagination started during refresh appends to the refreshed homepage',
+    () async {
+      final client = _OrderedLogisticsClient();
+      final c = _container(() => client);
+      addTearDown(c.dispose);
+      final sub = c.listen(logisticsProvider, (_, _) {});
+      addTearDown(sub.close);
+      final initial = c.read(logisticsProvider.future);
+      await _until(() => client.requests.length == 1);
+      client.requests[0].gate.complete(_page(1));
+      await initial;
+      final notifier = c.read(logisticsProvider.notifier);
+      final refresh = notifier.refresh(afterMutation: true);
+      final more = notifier.refresh(more: true);
+      await _until(() => client.requests.length == 2);
+      expect(client.requests.length, 2);
+      client.requests[1].gate.complete(_page(1, changed: true));
+      await refresh;
+      await _until(() => client.requests.length == 3);
+      client.requests[2].gate.complete(_page(2));
+      await more;
+      expect(c.read(logisticsProvider).requireValue.page, 2);
+      expect(c.read(logisticsProvider).requireValue.repairs, hasLength(21));
+      expect(
+        c.read(logisticsProvider).requireValue.repairs.first.evaluated,
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'business state changes reset unchanged streak; timestamps do not',
+    () async {
+      final client = _OrderedLogisticsClient();
+      final c = _container(() => client);
+      addTearDown(c.dispose);
+      final sub = c.listen(logisticsProvider, (_, _) {});
+      addTearDown(sub.close);
+      final initial = c.read(logisticsProvider.future);
+      await _until(() => client.requests.length == 1);
+      client.requests[0].gate.complete(_page(1));
+      await initial;
+      final notifier = c.read(logisticsProvider.notifier);
+      final value = c.read(logisticsProvider).requireValue;
+      final hash = _HashLogisticsNotifier().contentHash(value);
+      LogisticsSnapshot variant(
+        Map<String, dynamic> repair, {
+        int read = 0,
+        String time = 'later',
+      }) => LogisticsSnapshot(
+        repairs: [LogisticsRepair(repair), ...value.repairs.skip(1)],
+        messages: [
+          LogisticsMessage({
+            ...value.messages.first.toJson(),
+            'status': read,
+            'sendTime': time,
+          }),
+        ],
+        total: value.total,
+        page: value.page,
+        fetchedAt: DateTime(2030),
+      );
+      final row = value.repairs.first.toJson();
+      expect(
+        _HashLogisticsNotifier().contentHash(
+          variant({...row, 'ifCommont': '1'}),
+        ),
+        isNot(hash),
+      );
+      expect(
+        _HashLogisticsNotifier().contentHash(
+          variant({...row, 'ifComplete': '0'}),
+        ),
+        isNot(hash),
+      );
+      expect(
+        _HashLogisticsNotifier().contentHash(
+          variant({
+            ...row,
+            'logs': [
+              {'statusName': '派工', 'content': 'new'},
+            ],
+          }),
+        ),
+        isNot(hash),
+      );
+      expect(
+        _HashLogisticsNotifier().contentHash(variant(row, read: 1)),
+        isNot(hash),
+      );
+      expect(
+        _HashLogisticsNotifier().contentHash(
+          variant({
+            ...row,
+            'logs': [
+              for (final log in value.repairs.first.logs)
+                {...log.toJson(), 'createTime': 'later'},
+            ],
+          }),
+        ),
+        hash,
+      );
+      final runtime = c
+          .read(cacheTelemetryProvider)
+          .runtimeStateFor(CacheDomain.logistics, ownerId: 1, userId: 1);
+      runtime.unchangedStreak = 2;
+      final refreshed = notifier.refresh(afterMutation: true);
+      await _until(() => client.requests.length == 2);
+      client.requests[1].gate.complete(_page(1, changed: true));
+      await refreshed;
+      expect(runtime.unchangedStreak, 0);
+    },
+  );
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
   test('official AES response vector and damaged envelope', () {

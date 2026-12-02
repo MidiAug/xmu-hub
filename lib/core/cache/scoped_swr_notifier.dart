@@ -59,11 +59,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
     if (userId == null) return null;
     return ref
         .read(cacheTelemetryProvider)
-        .runtimeStateFor(
-          domain,
-          ownerId: _identity.ownerId,
-          userId: userId,
-        );
+        .runtimeStateFor(domain, ownerId: _identity.ownerId, userId: userId);
   }
 
   @protected
@@ -112,6 +108,16 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
   void onDisposeResources() {}
 
   @protected
+  void onRefreshStarted() {}
+
+  /// Supersedes operations using the previous snapshot (e.g. pagination).
+  @protected
+  void advanceRevision() => _revision++;
+
+  @protected
+  Future<void>? get refreshFlight => _flight;
+
+  @protected
   Future<ScopedCacheHit<T>?> readCache(BrowserIdentity identity);
 
   @protected
@@ -132,11 +138,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
   );
 
   @protected
-  void onCacheWritten(
-    BrowserIdentity identity,
-    T value,
-    DateTime fetchedAt,
-  ) {}
+  void onCacheWritten(BrowserIdentity identity, T value, DateTime fetchedAt) {}
 
   @protected
   Duration freshFor(T value, DateTime now);
@@ -170,12 +172,18 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
     final bus = ref.read(cacheInvalidationBusProvider);
     _busSub = bus.streamFor(domain).listen((event) {
       if (!event.refreshActive) {
-        if (event.bypassThrottle) {
-          _runtimeOrNull()?.resetBackoffAndStreak();
-        }
+        _revision++;
+        _flight = null;
+        _attempt = null;
+        fetchedAt = null;
+        updating = false;
+        warning = null;
+        ref.read(cacheTelemetryProvider).clearRuntimeStateFor(domain);
+        state = AsyncLoading<T>();
+        ref.invalidateSelf();
         return;
       }
-      if (!isCurrent(revision)) return;
+      if (ref.read(browserIdentityProvider) != _identity) return;
       unawaited(
         refresh(
           automatic: !event.bypassThrottle,
@@ -263,10 +271,10 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
   /// when a page becomes visible again; triggers background revalidation only
   /// if stale and not in automatic failure backoff.
   Future<void> ensureFresh() {
-    if (_identity.userId == null) return Future.value();
     final value = state.valueOrNull;
     final stamp = fetchedAt;
     if (value == null || stamp == null) return Future.value();
+    if (_identity.userId == null) return Future.value();
 
     final telemetry = ref.read(cacheTelemetryProvider);
     final runtime = _runtimeOrNull();
@@ -323,10 +331,13 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
       runtime?.lastMutationAt = currentNow;
     }
 
+    onRefreshStarted();
     final revision = _revision;
-    return _flight = _runRefresh(revision, automatic: automatic).whenComplete(() {
-      if (isCurrent(revision)) _flight = null;
-    });
+    return _flight = _runRefresh(revision, automatic: automatic).whenComplete(
+      () {
+        if (isCurrent(revision)) _flight = null;
+      },
+    );
   }
 
   Future<void> _runRefresh(int revision, {required bool automatic}) async {

@@ -13,13 +13,43 @@ import 'package:xmu_rollcall/features/campus_card/campus_card_power_page.dart';
 import 'package:xmu_rollcall/features/campus_card/campus_card_cashier.dart';
 import 'package:xmu_rollcall/features/campus_card/electricity_provider.dart';
 
-class LifeServicesPage extends ConsumerWidget {
+class LifeServicesPage extends ConsumerStatefulWidget {
   const LifeServicesPage({super.key, this.embedded = false});
 
   final bool embedded;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LifeServicesPage> createState() => _LifeServicesPageState();
+}
+
+class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
+    with WidgetsBindingObserver {
+  void _ensureFresh() {
+    if (!mounted) return;
+    ref.read(campusCardInfoProvider.notifier).ensureFresh();
+    ref.read(electricityProvider.notifier).ensureFresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _ensureFresh();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureFresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final identity = ref.watch(browserIdentityProvider);
     final info = identity.userId == null
         ? null
@@ -340,7 +370,7 @@ class LifeServicesPage extends ConsumerWidget {
             ),
           );
 
-    if (embedded) return body;
+    if (widget.embedded) return body;
 
     return SubpageScaffold(
       title: '生活服务',

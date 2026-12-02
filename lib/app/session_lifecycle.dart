@@ -1,3 +1,8 @@
+import 'package:xmu_rollcall/features/finance/finance_providers.dart';
+import 'package:xmu_rollcall/features/student_affairs/student_affairs_providers.dart';
+import 'package:xmu_rollcall/features/courseware/courseware_providers.dart';
+import 'package:xmu_rollcall/features/notices/notice_providers.dart';
+import 'package:xmu_rollcall/features/ta_management/ta_management_providers.dart';
 import 'package:xmu_rollcall/features/lectures/lecture_requirement_provider.dart';
 import 'package:xmu_rollcall/features/lectures/lecture_provider.dart';
 import 'package:xmu_rollcall/features/classrooms/classroom_providers.dart';
@@ -24,6 +29,15 @@ import 'package:xmu_rollcall/features/ta_grading/ta_providers.dart';
 
 /// Auth transitions invalidate owner views without deleting disk snapshots.
 void invalidateOwnerRemoteMemory(Ref ref) {
+  ref.invalidate(logisticsProvider);
+  ref.read(examCacheRevisionProvider.notifier).state++;
+  ref.invalidate(financeProvider);
+  ref.invalidate(studentAffairsProvider);
+  ref.invalidate(coursewareContentProvider);
+  ref.invalidate(coursewareRepositoryProvider);
+  ref.invalidate(campusNoticesProvider);
+  ref.invalidate(taManagementProvider);
+  ref.invalidate(taTeachingClassesProvider);
   ref.invalidate(campusCardInfoProvider);
   ref.invalidate(classroomProvider);
   ref.invalidate(lectureProvider);
@@ -44,11 +58,18 @@ void invalidateOwnerRemoteMemory(Ref ref) {
 Future<void> clearRemoteCourseData(WidgetRef ref) async {
   await clearRemoteCourseCache();
   if (!ref.context.mounted) return;
-  ref.read(cacheInvalidationBusProvider).emit(
-    CacheInvalidationEvent.explicitClearAll(),
-  );
+  ref
+      .read(cacheInvalidationBusProvider)
+      .emit(CacheInvalidationEvent.explicitClearAll());
   ref.read(cacheTelemetryProvider).reset();
   ref.invalidate(logisticsProvider);
+  ref.invalidate(financeProvider);
+  ref.invalidate(studentAffairsProvider);
+  ref.invalidate(coursewareContentProvider);
+  ref.invalidate(coursewareRepositoryProvider);
+  ref.invalidate(campusNoticesProvider);
+  ref.invalidate(taManagementProvider);
+  ref.invalidate(taTeachingClassesProvider);
   ref.invalidate(campusCardInfoProvider);
   ref.invalidate(classroomProvider);
   ref.invalidate(lectureProvider);
@@ -68,6 +89,7 @@ Future<void> clearRemoteCourseData(WidgetRef ref) async {
   ref.invalidate(scopedSessionPriorProvider);
   ref.invalidate(importedSeenCourseIdsProvider);
   ref.read(seenInProgressCourseIdsProvider.notifier).state = {};
+  ref.read(examCacheRevisionProvider.notifier).state++;
   ref.read(academicRevisionProvider.notifier).state++;
   ref.read(homeworkCacheRevisionProvider.notifier).state++;
   ref.read(lectureCacheRevisionProvider.notifier).state++;

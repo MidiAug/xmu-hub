@@ -51,13 +51,32 @@ class StudentAffairsPage extends ConsumerStatefulWidget {
   ConsumerState<StudentAffairsPage> createState() => _StudentAffairsPageState();
 }
 
-class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage> {
+class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
+    with WidgetsBindingObserver {
+  void _ensureFresh() {
+    if (!mounted) return;
+    ref.read(studentAffairsProvider.notifier).ensureFresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _ensureFresh();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureFresh());
+  }
+
   final _searchController = TextEditingController();
   _StudentAffairsTab _tab = _StudentAffairsTab.applications;
   String _query = '';
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     super.dispose();
   }

@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -53,7 +54,108 @@ class _BodyClient extends CampusNoticeClient {
   }
 }
 
+class _DelayedNoticeClient extends CampusNoticeClient {
+  final gates = <String, Completer<List<CampusNoticeItem>>>{};
+  final calls = <String>[];
+  @override
+  Future<List<CampusNoticeItem>> fetchNoticeList(
+    NoticeSource source, {
+    int limit = 30,
+  }) {
+    calls.add(source.id);
+    return gates
+        .putIfAbsent(source.id, Completer<List<CampusNoticeItem>>.new)
+        .future;
+  }
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('latest generation publishes the shared source flight once', () async {
+    SharedPreferences.setMockInitialValues({});
+    final client = _DelayedNoticeClient();
+    final c = ProviderContainer(
+      overrides: [
+        campusNoticeClientProvider.overrideWithValue(client),
+        defaultNoticeSourcesProvider.overrideWithValue({'jwc'}),
+      ],
+    );
+    addTearDown(c.dispose);
+    final sub = c.listen(campusNoticesProvider, (_, _) {});
+    addTearDown(sub.close);
+    await Future<void>.delayed(Duration.zero);
+    final refresh = c
+        .read(campusNoticesProvider.notifier)
+        .refresh(manual: false);
+    await Future<void>.delayed(Duration.zero);
+    expect(client.calls, ['jwc']);
+    client.gates['jwc']!.complete([
+      const CampusNoticeItem(
+        id: 'current',
+        sourceId: 'jwc',
+        sourceTitle: '教务处',
+        title: 'current',
+        url: 'https://jwc.xmu.edu.cn/current',
+      ),
+    ]);
+    await refresh;
+    expect(c.read(campusNoticesProvider).items.single.id, 'current');
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      jsonDecode(
+        prefs.getString(noticeSourceCacheKey('jwc'))!,
+      )['items'][0]['id'],
+      'current',
+    );
+  });
+  test(
+    'source flights coalesce and unsubscribed late responses never enter cache',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final client = _DelayedNoticeClient();
+      final c = ProviderContainer(
+        overrides: [
+          campusNoticeClientProvider.overrideWithValue(client),
+          defaultNoticeSourcesProvider.overrideWithValue({'jwc'}),
+        ],
+      );
+      addTearDown(c.dispose);
+      final sub = c.listen(campusNoticesProvider, (_, _) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(Duration.zero);
+      final refresh = c
+          .read(campusNoticesProvider.notifier)
+          .refresh(manual: false);
+      await Future<void>.delayed(Duration.zero);
+      expect(client.calls, ['jwc']);
+      await c.read(noticeSubscribedSourcesProvider.notifier).setSources({'gs'});
+      await Future<void>.delayed(Duration.zero);
+      client.gates['jwc']!.complete([
+        const CampusNoticeItem(
+          id: 'old',
+          sourceId: 'jwc',
+          sourceTitle: '教务处',
+          title: 'obsolete',
+          url: 'https://jwc.xmu.edu.cn/old',
+        ),
+      ]);
+      client.gates['gs']!.complete([]);
+      await refresh;
+      await Future<void>.delayed(Duration.zero);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(noticeSourceCacheKey('jwc')), isNull);
+      expect(c.read(campusNoticesProvider).items, isEmpty);
+      // Re-subscribe: discarded in-memory source must require a new fetch.
+      client.gates['jwc'] = Completer<List<CampusNoticeItem>>();
+      await c.read(noticeSubscribedSourcesProvider.notifier).setSources({
+        'jwc',
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(client.calls.where((id) => id == 'jwc'), hasLength(2));
+      client.gates['jwc']!.complete([]);
+      await Future<void>.delayed(Duration.zero);
+    },
+  );
   group('notice resource boundaries', () {
     test('close and provider disposal close internally owned Dio', () async {
       final owned = CampusNoticeClient();

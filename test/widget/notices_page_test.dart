@@ -1,3 +1,7 @@
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:flutter/services.dart';
+import 'package:xmu_rollcall/app/chrome.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +18,7 @@ import 'package:xmu_rollcall/features/notices/notice_providers.dart';
 import 'package:xmu_rollcall/features/notices/notices_page.dart';
 
 import '../fixtures/preview_fonts.dart';
+import '../fixtures/desktop_ui_capture.dart';
 
 class _FakeNoticeClient extends CampusNoticeClient {
   @override
@@ -108,13 +113,114 @@ Widget _wrap({required Widget child, bool dark = false}) => ProviderScope(
     ),
   ],
   child: MaterialApp(
-    theme: dark ? AppTheme.dark() : AppTheme.light(),
-    home: AppDensityScope(child: child),
+    theme: desktopCaptureTheme(dark ? AppTheme.dark() : AppTheme.light()),
+    home: RepaintBoundary(
+      key: const ValueKey('desktop-ui-capture'),
+      child: AppDensityScope(child: child),
+    ),
   ),
 );
 
 void main() {
-  setUpAll(loadDesktopPreviewFonts);
+  initializeDesktopUiCapture();
+  setUpAll(() async {
+    await loadDesktopPreviewFonts();
+    await loadDesktopUiCaptureFonts();
+  });
+
+  testWidgets('list rows support Tab, Enter, Space and pointer cancellation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1180, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_wrap(child: const NoticesPage()));
+    await tester.pumpAndSettle();
+
+    Finder surface(String title) => find
+        .ancestor(
+          of: find.text(title).first,
+          matching: find.byType(AppHoverSurface),
+        )
+        .first;
+    BoxDecoration decoration(Finder row) =>
+        tester
+                .widget<AnimatedContainer>(
+                  find
+                      .descendant(
+                        of: row,
+                        matching: find.byType(AnimatedContainer),
+                      )
+                      .first,
+                )
+                .decoration!
+            as BoxDecoration;
+    final row = surface('关于2026年寒假离留校登记及医保报销截止的通知');
+    final idle = decoration(row).color;
+    final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await pointer.addPointer(location: Offset.zero);
+    await pointer.moveTo(tester.getCenter(row));
+    await tester.pumpAndSettle();
+    final hover = decoration(row).color;
+    expect(hover, isNot(idle));
+    await pointer.down(tester.getCenter(row));
+    await tester.pumpAndSettle();
+    expect(decoration(row).color, isNot(hover));
+    expect(decoration(row).border!.top.color.a, 0);
+    await pointer.moveTo(const Offset(1170, 810));
+    await pointer.up();
+    await tester.pumpAndSettle();
+    expect(decoration(row).color, idle);
+    expect(find.textContaining('教务处正文内容'), findsOneWidget);
+
+    Future<void> tabTo(Finder target) async {
+      final detector = tester.widget<FocusableActionDetector>(
+        find
+            .descendant(
+              of: target,
+              matching: find.byType(FocusableActionDetector),
+            )
+            .first,
+      );
+      // Start outside the row and traverse with real keyboard events.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      for (var i = 0; i < 40; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        if (detector.focusNode!.hasFocus) break;
+      }
+      expect(detector.focusNode!.hasFocus, isTrue);
+      expect(
+        decoration(target).border!.top.color,
+        AppPalette.of(tester.element(target)).focus,
+      );
+    }
+
+    await tabTo(row);
+    await captureDesktopUi(tester, 'slice-d-notices-keyboard-focus');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('学生处正文内容'), findsOneWidget);
+    await tabTo(surface('关于2026-2027学年春季学期选课与评教的通知'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('教务处正文内容'), findsOneWidget);
+
+    // Pointer activation keeps actual focus without a keyboard focus ring.
+    await pointer.moveTo(tester.getCenter(row));
+    await pointer.down(tester.getCenter(row));
+    await pointer.up();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('学生处正文内容'), findsOneWidget);
+    expect(decoration(row).border!.top.color.a, 0);
+    await captureDesktopUi(tester, 'slice-d-notices-pointer-selected');
+    await pointer.removePointer();
+    await tabTo(row);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});

@@ -1330,7 +1330,7 @@ class _CourseRail extends StatelessWidget {
   }
 }
 
-class _CourseRailRow extends StatefulWidget {
+class _CourseRailRow extends StatelessWidget {
   const _CourseRailRow({
     required this.title,
     required this.selected,
@@ -1342,46 +1342,27 @@ class _CourseRailRow extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_CourseRailRow> createState() => _CourseRailRowState();
-}
-
-class _CourseRailRowState extends State<_CourseRailRow> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final fill = widget.selected
-        ? p.accentSoft
-        : _hovered
-        ? (p.isDark
-              ? Colors.white.withValues(alpha: .05)
-              : Colors.black.withValues(alpha: .035))
-        : Colors.transparent;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : AppMotion.instant,
-          curve: AppMotion.instantCurve,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(AppRadii.control),
-          ),
-          child: AppTruncatedText(
-            widget.title,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w500,
-              color: widget.selected ? p.primary : p.ink,
-            ),
+    final hover = p.isDark
+        ? Colors.white.withValues(alpha: .05)
+        : Colors.black.withValues(alpha: .035);
+    return Semantics(
+      selected: selected,
+      child: AppHoverSurface(
+        onTap: onTap,
+        outlined: false,
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        backgroundColor: selected ? p.accentSoft : Colors.transparent,
+        hoverColor: selected ? p.accentSoft : hover,
+        pressedColor: selected ? p.accentSoft : p.controlPressed,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: AppTruncatedText(
+          title,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? p.primary : p.ink,
           ),
         ),
       ),

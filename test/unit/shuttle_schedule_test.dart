@@ -69,6 +69,56 @@ void main() {
       expect(formatShuttleCountdown(afterLast.remainingMinutes!), '8 小时 40 分');
     });
 
+    test('automatic Friday night uses Saturday first departure', () {
+      final now = DateTime(2026, 12, 4, 22);
+      final result = computeNextShuttle(eastToXiangan, now, null);
+      expect(result.endedToday, isTrue);
+      expect(result.nextTime, '07:30');
+      expect(result.remainingMinutes, 570);
+      expect(result.nextIndex, isNull);
+      final soonest = computeSoonestShuttle(
+        shuttleRoutesForDirection(ShuttleDirection.simingToXiangan),
+        now,
+        null,
+      )!;
+      expect(soonest.route.id, eastToXiangan.id);
+      expect(soonest.result.nextTime, '07:30');
+    });
+
+    test('automatic Sunday night uses Monday first departure', () {
+      final now = DateTime(2026, 12, 6, 22);
+      final result = computeNextShuttle(eastToXiangan, now, null);
+      expect(result.endedToday, isTrue);
+      expect(result.nextTime, '06:40');
+      expect(result.remainingMinutes, 520);
+      expect(result.nextIndex, isNull);
+      expect(
+        computeSoonestShuttle(
+          shuttleRoutesForDirection(ShuttleDirection.simingToXiangan),
+          now,
+          null,
+        )!.result.nextTime,
+        '06:40',
+      );
+    });
+
+    test('explicit preview keeps chosen day type across midnight', () {
+      final friday = computeNextShuttle(
+        eastToXiangan,
+        DateTime(2026, 12, 4, 22),
+        ShuttleDayType.weekday,
+      );
+      expect(friday.nextTime, '06:40');
+      expect(friday.remainingMinutes, 520);
+      final sunday = computeNextShuttle(
+        eastToXiangan,
+        DateTime(2026, 12, 6, 22),
+        ShuttleDayType.weekend,
+      );
+      expect(sunday.nextTime, '07:30');
+      expect(sunday.remainingMinutes, 570);
+    });
+
     test('respects weekday vs weekend schedule and opposite direction', () {
       final now = DateTime(2026, 11, 28, 7, 45);
       final weekendEast = computeNextShuttle(
@@ -137,32 +187,18 @@ void main() {
       );
     });
 
-    test('derives default day type from injected clock', () {
-      final weekdayContainer = ProviderContainer(
-        overrides: [
-          shuttleClockProvider.overrideWithValue(
-            () => DateTime(2026, 11, 30, 8, 0),
-          ),
-        ],
-      );
-      addTearDown(weekdayContainer.dispose);
-      expect(
-        weekdayContainer.read(shuttleDayTypeProvider),
-        ShuttleDayType.weekday,
-      );
-
-      final weekendContainer = ProviderContainer(
-        overrides: [
-          shuttleClockProvider.overrideWithValue(
-            () => DateTime(2026, 11, 29, 8, 0),
-          ),
-        ],
-      );
-      addTearDown(weekendContainer.dispose);
-      expect(
-        weekendContainer.read(shuttleDayTypeProvider),
-        ShuttleDayType.weekend,
-      );
-    });
+    test(
+      'defaults to automatic and supports an explicit preview and reset',
+      () {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        expect(container.read(shuttleDayTypeProvider), isNull);
+        container.read(shuttleDayTypeProvider.notifier).state =
+            ShuttleDayType.weekend;
+        expect(container.read(shuttleDayTypeProvider), ShuttleDayType.weekend);
+        container.read(shuttleDayTypeProvider.notifier).state = null;
+        expect(container.read(shuttleDayTypeProvider), isNull);
+      },
+    );
   });
 }

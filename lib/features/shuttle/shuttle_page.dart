@@ -39,10 +39,11 @@ class _ShuttlePageState extends ConsumerState<ShuttlePage> {
   @override
   Widget build(BuildContext context) {
     final direction = ref.watch(shuttleDirectionProvider);
-    final dayType = ref.watch(shuttleDayTypeProvider);
+    final previewDayType = ref.watch(shuttleDayTypeProvider);
     final now = ref.watch(shuttleClockProvider)();
+    final dayType = previewDayType ?? ShuttleDayType.fromDate(now);
     final routes = shuttleRoutesForDirection(direction);
-    final soonest = computeSoonestShuttle(routes, now, dayType);
+    final soonest = computeSoonestShuttle(routes, now, previewDayType);
     final pageX = AppSpace.pageXOf(context);
     final stackGap = AppSpace.stackOf(context);
 
@@ -62,7 +63,7 @@ class _ShuttlePageState extends ConsumerState<ShuttlePage> {
             children: [
               _FilterBar(
                 direction: direction,
-                dayType: dayType,
+                dayType: previewDayType,
                 compact: compactWidth,
                 onDirectionChanged: (value) => ref
                     .read(shuttleDirectionProvider.notifier)
@@ -75,6 +76,7 @@ class _ShuttlePageState extends ConsumerState<ShuttlePage> {
                 _NextShuttleHeroCard(
                   direction: direction,
                   dayType: dayType,
+                  preview: previewDayType != null,
                   route: soonest.route,
                   result: soonest.result,
                   compact: compactWidth,
@@ -84,7 +86,7 @@ class _ShuttlePageState extends ConsumerState<ShuttlePage> {
               _RouteScheduleGrid(
                 routes: routes,
                 now: now,
-                dayType: dayType,
+                dayType: previewDayType,
                 twoColumns: wideDesktop,
               ),
               SizedBox(height: stackGap),
@@ -104,10 +106,7 @@ class _ShuttlePageState extends ConsumerState<ShuttlePage> {
 
     if (widget.embedded) return body;
 
-    return SubpageScaffold(
-      title: '跨校区班车',
-      body: body,
-    );
+    return SubpageScaffold(title: '跨校区班车', body: body);
   }
 }
 
@@ -121,10 +120,10 @@ class _FilterBar extends StatelessWidget {
   });
 
   final ShuttleDirection direction;
-  final ShuttleDayType dayType;
+  final ShuttleDayType? dayType;
   final bool compact;
   final ValueChanged<ShuttleDirection> onDirectionChanged;
-  final ValueChanged<ShuttleDayType> onDayTypeChanged;
+  final ValueChanged<ShuttleDayType?> onDayTypeChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -134,23 +133,18 @@ class _FilterBar extends StatelessWidget {
       value: direction,
       onChanged: onDirectionChanged,
       segments: const [
-        AppSegment(
-          value: ShuttleDirection.simingToXiangan,
-          label: '思明去翔安',
-        ),
-        AppSegment(
-          value: ShuttleDirection.xianganToSiming,
-          label: '翔安回思明',
-        ),
+        AppSegment(value: ShuttleDirection.simingToXiangan, label: '思明去翔安'),
+        AppSegment(value: ShuttleDirection.xianganToSiming, label: '翔安回思明'),
       ],
     );
 
-    final dayTypeControl = AppSegmentedControl<ShuttleDayType>(
+    final dayTypeControl = AppSegmentedControl<ShuttleDayType?>(
       expanded: compact,
       trackOnTouch: true,
       value: dayType,
       onChanged: onDayTypeChanged,
       segments: const [
+        AppSegment(value: null, label: '自动'),
         AppSegment(value: ShuttleDayType.weekday, label: '工作日'),
         AppSegment(value: ShuttleDayType.weekend, label: '双休及节假日'),
       ],
@@ -180,6 +174,7 @@ class _FilterBar extends StatelessWidget {
 class _NextShuttleHeroCard extends StatelessWidget {
   const _NextShuttleHeroCard({
     required this.direction,
+    required this.preview,
     required this.dayType,
     required this.route,
     required this.result,
@@ -187,6 +182,7 @@ class _NextShuttleHeroCard extends StatelessWidget {
   });
 
   final ShuttleDirection direction;
+  final bool preview;
   final ShuttleDayType dayType;
   final ShuttleRoute route;
   final NextShuttleResult result;
@@ -198,11 +194,13 @@ class _NextShuttleHeroCard extends StatelessWidget {
     final ended = result.endedToday;
     final nextTimeText = result.nextTime ?? '--:--';
     final countdownText = ended
-        ? '今日已收班'
+        ? (preview ? '预览时刻已收班' : '今日已收班')
         : formatShuttleCountdown(result.remainingMinutes ?? 0);
 
     final nextTimeMetric = AppMetric(
-      label: ended ? '明日首班' : '最近一班发车',
+      label: ended
+          ? (preview ? '预览次日首班' : '明日首班')
+          : (preview ? '预览下一班' : '最近一班发车'),
       value: nextTimeText,
       valueSize: compact ? 24 : 28,
       valueColor: ended ? p.ink : p.primary,
@@ -210,7 +208,7 @@ class _NextShuttleHeroCard extends StatelessWidget {
     );
 
     final countdownMetric = AppMetric(
-      label: ended ? '今日班次状态' : '距离发车',
+      label: preview ? '预览班次状态' : (ended ? '今日班次状态' : '距离发车'),
       value: countdownText,
       valueSize: compact ? 20 : 24,
       valueColor: ended ? p.muted : p.ink,
@@ -218,7 +216,7 @@ class _NextShuttleHeroCard extends StatelessWidget {
     );
 
     final routeMetric = AppMetric(
-      label: ended ? '明日首班线路' : '最近发车线路',
+      label: preview ? '预览线路' : (ended ? '明日首班线路' : '最近发车线路'),
       value: route.name,
       valueSize: compact ? 18 : 22,
       valueColor: p.ink,
@@ -249,7 +247,11 @@ class _NextShuttleHeroCard extends StatelessWidget {
                 ],
               ),
               AppStatusBadge(
-                ended ? '今日已收班' : '${dayType.label}运行中',
+                preview
+                    ? '${dayType.label}预览'
+                    : ended
+                    ? '今日已收班'
+                    : '${dayType.label}运行中',
                 tone: ended ? AppStatusTone.neutral : AppStatusTone.accent,
               ),
             ],
@@ -284,7 +286,7 @@ class _NextShuttleHeroCard extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           Text(
             ended
-                ? '今日班次已全部发完，明日首班 ${route.name} $nextTimeText 自${route.stops.first}始发。'
+                ? '${preview ? '预览时刻已收班，所选日类型次日首班' : '今日班次已全部发完，明日首班'} ${route.name} $nextTimeText 自${route.stops.first}始发。'
                 : '始发站 ${route.stops.first} 发往 ${route.stops.last}，请按途经站序提前候车。',
             style: AppTypography.caption.copyWith(color: p.muted),
           ),
@@ -309,7 +311,7 @@ class _RouteScheduleGrid extends StatelessWidget {
 
   final List<ShuttleRoute> routes;
   final DateTime now;
-  final ShuttleDayType dayType;
+  final ShuttleDayType? dayType;
   final bool twoColumns;
 
   @override
@@ -323,7 +325,8 @@ class _RouteScheduleGrid extends StatelessWidget {
             _RouteCard(
               route: routes[i],
               result: computeNextShuttle(routes[i], now, dayType),
-              dayType: dayType,
+              dayType: dayType ?? ShuttleDayType.fromDate(now),
+              preview: dayType != null,
             ),
           ],
         ],
@@ -343,7 +346,8 @@ class _RouteScheduleGrid extends StatelessWidget {
               child: _RouteCard(
                 route: first,
                 result: computeNextShuttle(first, now, dayType),
-                dayType: dayType,
+                dayType: dayType ?? ShuttleDayType.fromDate(now),
+                preview: dayType != null,
               ),
             ),
             const SizedBox(width: AppSpace.md),
@@ -352,7 +356,8 @@ class _RouteScheduleGrid extends StatelessWidget {
                   ? _RouteCard(
                       route: second,
                       result: computeNextShuttle(second, now, dayType),
-                      dayType: dayType,
+                      dayType: dayType ?? ShuttleDayType.fromDate(now),
+                      preview: dayType != null,
                     )
                   : const SizedBox.shrink(),
             ),
@@ -372,11 +377,13 @@ class _RouteCard extends StatelessWidget {
     required this.route,
     required this.result,
     required this.dayType,
+    required this.preview,
   });
 
   final ShuttleRoute route;
   final NextShuttleResult result;
   final ShuttleDayType dayType;
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -385,7 +392,7 @@ class _RouteCard extends StatelessWidget {
     final nextIndex = result.nextIndex;
 
     final statusLabel = result.endedToday
-        ? '明日首班 ${result.nextTime ?? '--:--'}'
+        ? '${preview ? '预览次日首班' : '明日首班'} ${result.nextTime ?? '--:--'}'
         : '下一班 ${result.nextTime}';
 
     return Panel(

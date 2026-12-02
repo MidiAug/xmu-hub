@@ -477,7 +477,7 @@ class NoticeDetailPage extends StatelessWidget {
   }
 }
 
-class _NoticeListRow extends StatefulWidget {
+class _NoticeListRow extends StatelessWidget {
   const _NoticeListRow({
     required this.item,
     required this.selected,
@@ -491,98 +491,72 @@ class _NoticeListRow extends StatefulWidget {
   final bool showChevron;
 
   @override
-  State<_NoticeListRow> createState() => _NoticeListRowState();
-}
-
-class _NoticeListRowState extends State<_NoticeListRow> {
-  bool _hovered = false;
-  bool _focused = false;
-
-  @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final item = widget.item;
-    final bg = widget.selected
-        ? p.selected
-        : _hovered
-        ? p.hover
-        : Colors.transparent;
-
-    return Focus(
-      onFocusChange: (focused) => setState(() => _focused = focused),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: AppMotion.instant,
-            curve: AppMotion.instantCurve,
-            decoration: BoxDecoration(
-              color: bg,
-              border: _focused ? Border.all(color: p.focus, width: 1.5) : null,
-            ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.md,
-              vertical: AppSpace.sm,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    return Semantics(
+      selected: selected,
+      child: AppHoverSurface(
+        onTap: onTap,
+        outlined: false,
+        borderRadius: BorderRadius.zero,
+        backgroundColor: selected ? p.selected : Colors.transparent,
+        hoverColor: selected ? p.selected : p.hover,
+        pressedColor: selected ? p.selected : p.controlPressed,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.md,
+          vertical: AppSpace.sm,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppTruncatedText(
+                    item.title,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: p.ink,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Wrap(
+                    spacing: AppSpace.xs,
+                    runSpacing: AppSpace.xxs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      AppTruncatedText(
-                        item.title,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: widget.selected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: p.ink,
+                      AppStatusBadge(
+                        item.sourceTitle,
+                        tone: AppStatusTone.neutral,
+                      ),
+                      if (item.formattedDate.isNotEmpty)
+                        Text(
+                          item.formattedDate,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.copyWith(color: p.muted),
                         ),
-                      ),
-                      const SizedBox(height: AppSpace.xs),
-                      Wrap(
-                        spacing: AppSpace.xs,
-                        runSpacing: AppSpace.xxs,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          AppStatusBadge(
-                            item.sourceTitle,
-                            tone: AppStatusTone.neutral,
-                          ),
-                          if (item.formattedDate.isNotEmpty)
-                            Text(
-                              item.formattedDate,
-                              style: Theme.of(
-                                context,
-                              ).textTheme.bodySmall?.copyWith(color: p.muted),
-                            ),
-                          for (final tag in item.tags.take(3))
-                            AppStatusBadge(
-                              tag,
-                              tone: tag == '截止'
-                                  ? AppStatusTone.warning
-                                  : AppStatusTone.accent,
-                            ),
-                        ],
-                      ),
+                      for (final tag in item.tags.take(3))
+                        AppStatusBadge(
+                          tag,
+                          tone: tag == '截止'
+                              ? AppStatusTone.warning
+                              : AppStatusTone.accent,
+                        ),
                     ],
                   ),
-                ),
-                if (widget.showChevron) ...[
-                  const SizedBox(width: AppSpace.xs),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Icon(AppIcons.right, size: 16, color: p.subtle),
-                  ),
                 ],
-              ],
+              ),
             ),
-          ),
+            if (showChevron) ...[
+              const SizedBox(width: AppSpace.xs),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(AppIcons.right, size: 16, color: p.subtle),
+              ),
+            ],
+          ],
         ),
       ),
     );

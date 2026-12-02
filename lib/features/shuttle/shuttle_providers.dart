@@ -26,12 +26,14 @@ final shuttleClockProvider = Provider<DateTime Function()>(
 }
 
 /// Computes the next departure and remaining minutes for [route] at [now].
+/// Null [dayType] uses each date's actual type, including tomorrow after closing.
+/// An explicit type previews the same timetable on both days.
 NextShuttleResult computeNextShuttle(
   ShuttleRoute route,
   DateTime now,
-  ShuttleDayType dayType,
+  ShuttleDayType? dayType,
 ) {
-  final times = route.timesFor(dayType);
+  final times = route.timesFor(dayType ?? ShuttleDayType.fromDate(now));
   if (times.isEmpty) {
     return const NextShuttleResult(
       nextTime: null,
@@ -61,7 +63,13 @@ NextShuttleResult computeNextShuttle(
     }
   }
 
-  final firstParsed = _parseHourMinute(times.first);
+  final tomorrow = now.add(const Duration(days: 1));
+  final tomorrowTimes = route.timesFor(
+    dayType ?? ShuttleDayType.fromDate(tomorrow),
+  );
+  final firstParsed = tomorrowTimes.isEmpty
+      ? null
+      : _parseHourMinute(tomorrowTimes.first);
   if (firstParsed == null) {
     return const NextShuttleResult(
       nextTime: null,
@@ -78,7 +86,7 @@ NextShuttleResult computeNextShuttle(
   );
   final remaining = (tomorrowFirst.difference(now).inSeconds / 60).ceil();
   return NextShuttleResult(
-    nextTime: times.first,
+    nextTime: tomorrowTimes.first,
     remainingMinutes: remaining,
     endedToday: true,
   );
@@ -88,7 +96,7 @@ NextShuttleResult computeNextShuttle(
 ({ShuttleRoute route, NextShuttleResult result})? computeSoonestShuttle(
   List<ShuttleRoute> routes,
   DateTime now,
-  ShuttleDayType dayType,
+  ShuttleDayType? dayType,
 ) {
   ({ShuttleRoute route, NextShuttleResult result})? best;
   for (final route in routes) {
@@ -140,7 +148,5 @@ class ShuttleDirectionController extends StateNotifier<ShuttleDirection> {
   }
 }
 
-/// Active schedule day type, defaulting to today's weekday/weekend type.
-final shuttleDayTypeProvider = StateProvider<ShuttleDayType>(
-  (ref) => ShuttleDayType.fromDate(ref.read(shuttleClockProvider)()),
-);
+/// Null follows the current date; a value previews that timetable until reset.
+final shuttleDayTypeProvider = StateProvider<ShuttleDayType?>((ref) => null);

@@ -126,22 +126,105 @@ final studyRepoMetaProvider =
       (ref) => StudyRepoMetaController(ref),
     );
 
+// Public GitHub data deliberately has no academic-account dependency. The shared
+// session cache owns singleflight/LRU; the bus owns request generations.
+final _studySessionCacheProvider = Provider<FeatureSessionCache>((ref) {
+  final cache = FeatureSessionCache(
+    now: ref.watch(cacheClockProvider),
+    telemetry: ref.read(cacheTelemetryProvider),
+  );
+  final sub = ref
+      .read(cacheInvalidationBusProvider)
+      .streamFor(CacheDomain.studyResources)
+      .listen((_) {
+        cache.clear();
+        ref
+            .read(cacheTelemetryProvider)
+            .clearRuntimeStateFor(CacheDomain.studyResources);
+      });
+  ref.onDispose(() {
+    unawaited(sub.cancel());
+    cache.clear();
+  });
+  return cache;
+});
+
+CacheRuntimeState _studyRuntime(CacheTelemetry telemetry) => telemetry
+    .runtimeStateFor(CacheDomain.studyResources, ownerId: null, userId: null);
+
+/// Rate limits apply to both metadata and directory requests, including manual
+/// attempts. Automatic transport failures use the global failure policy.
+Future<T> _fetchStudyResource<T>({
+  required FeatureSessionCache cache,
+  required CacheTelemetry telemetry,
+  required DateTime Function() clock,
+  required String key,
+  required bool automatic,
+  required bool Function() isCurrent,
+  required Future<T> Function() fetch,
+}) => cache.getOrFetch<T>(
+  key,
+  ttl: Duration.zero,
+  fetch: () async {
+    if (!isCurrent()) throw _StudyCacheInvalidated();
+    final runtime = _studyRuntime(telemetry);
+    final until = runtime.backoffUntil;
+    if (until != null && clock().isBefore(until)) {
+      telemetry.recordBackoffSkip(CacheDomain.studyResources);
+      throw StudyRateLimitException(resetAt: until);
+    }
+    final started = clock();
+    try {
+      final result = await fetch();
+      if (!isCurrent()) throw _StudyCacheInvalidated();
+      runtime.resetBackoffAndStreak();
+      telemetry.recordFetchSuccess(
+        CacheDomain.studyResources,
+        at: clock(),
+        latencyMs: clock().difference(started).inMilliseconds.clamp(0, 1 << 31),
+      );
+      return result;
+    } catch (e) {
+      if (!isCurrent()) throw _StudyCacheInvalidated();
+      if (e is _StudyCacheInvalidated) rethrow;
+      if (e is StudyRateLimitException) {
+        runtime.backoffUntil =
+            e.resetAt ?? clock().add(const Duration(minutes: 15));
+      } else if (automatic) {
+        runtime.consecutiveAutoFailures++;
+        runtime.backoffUntil = clock().add(
+          CachePolicy.autoFailureBackoff(runtime.consecutiveAutoFailures),
+        );
+      }
+      telemetry.recordFetchFailure(
+        CacheDomain.studyResources,
+        at: clock(),
+        backoffUntil: runtime.backoffUntil,
+      );
+      rethrow;
+    }
+  },
+);
+
+class _StudyCacheInvalidated implements Exception {}
+
 class StudyRepoMetaController extends StateNotifier<StudyRepoMetaState> {
   StudyRepoMetaController(this._ref) : super(const StudyRepoMetaState()) {
-    _sub = _ref
-        .read(cacheInvalidationBusProvider)
-        .streamFor(CacheDomain.studyResources)
-        .listen((_) {
-          if (mounted) {
-            state = const StudyRepoMetaState();
-          }
-        });
-    unawaited(_loadFromDisk());
+    _cache = _ref.read(_studySessionCacheProvider);
+    _bus = _ref.read(cacheInvalidationBusProvider);
+    _sub = _bus.streamFor(CacheDomain.studyResources).listen((_) {
+      if (mounted) state = const StudyRepoMetaState();
+    });
+    _loaded = _loadFromDisk();
   }
 
   final Ref _ref;
+  late final FeatureSessionCache _cache;
+  late final CacheInvalidationBus _bus;
+  late final Future<void> _loaded;
   StreamSubscription<CacheInvalidationEvent>? _sub;
-  DateTime? _lastManualRefresh;
+  int get _revision => _bus.revisionFor(CacheDomain.studyResources);
+  bool _current(int revision) => mounted && revision == _revision;
 
   @override
   void dispose() {
@@ -150,6 +233,7 @@ class StudyRepoMetaController extends StateNotifier<StudyRepoMetaState> {
   }
 
   Future<void> _loadFromDisk() async {
+    final revision = _revision;
     final prefs = await SharedPreferences.getInstance();
     final loaded = <String, StudyRepoMeta>{};
     for (final item in studyResourceCatalog) {
@@ -165,97 +249,118 @@ class StudyRepoMetaController extends StateNotifier<StudyRepoMetaState> {
         }
       } catch (_) {}
     }
-    if (!mounted || loaded.isEmpty) return;
+    if (!_current(revision) || loaded.isEmpty) return;
     state = state.copyWith(items: {...loaded, ...state.items});
   }
 
-  /// Refreshes a single repository's metadata respecting TTL and rate limit.
   Future<StudyRepoMeta?> ensureRepoMeta(
     StudyResourceItem item, {
     bool force = false,
   }) async {
-    final now = _ref.read(cacheClockProvider)();
+    final revision = _revision;
+    await _loaded;
+    if (!_current(revision)) return null;
+    final clock = _ref.read(cacheClockProvider);
+    final telemetry = _ref.read(cacheTelemetryProvider);
     final existing = state.items[item.id];
     if (!force &&
         existing != null &&
-        now.difference(existing.fetchedAt) <
+        clock().difference(existing.fetchedAt) <
             CachePolicy.studyResourcesFreshFor) {
+      telemetry.recordHit(CacheDomain.studyResources);
       return existing;
     }
-    if (state.rateLimitedUntil != null &&
-        now.isBefore(state.rateLimitedUntil!)) {
-      return existing;
-    }
+    if (existing != null) telemetry.recordStaleHit(CacheDomain.studyResources);
     try {
-      final client = _ref.read(studyResourceGithubClientProvider);
-      final fetched = await client.fetchRepoMeta(
-        item.owner,
-        item.repo,
-        etag: existing?.etag,
+      return await _fetchStudyResource<StudyRepoMeta>(
+        cache: _cache,
+        telemetry: telemetry,
+        clock: clock,
+        key: 'meta:$revision:${item.id}',
+        automatic: !force,
+        isCurrent: () => _current(revision),
+        fetch: () async {
+          final fetched = await _ref
+              .read(studyResourceGithubClientProvider)
+              .fetchRepoMeta(item.owner, item.repo, etag: existing?.etag);
+          if (!_current(revision)) throw _StudyCacheInvalidated();
+          final resolved =
+              fetched ??
+              (existing == null
+                  ? null
+                  : StudyRepoMeta(
+                      stars: existing.stars,
+                      pushedAt: existing.pushedAt,
+                      defaultBranch: existing.defaultBranch,
+                      etag: existing.etag,
+                      fetchedAt: clock(),
+                    ));
+          if (resolved == null) throw StateError('无法读取仓库元数据');
+          final prefs = await SharedPreferences.getInstance();
+          if (!_current(revision)) throw _StudyCacheInvalidated();
+          await prefs.setString(
+            studyRepoMetaCacheKey(item.id),
+            jsonEncode(resolved.toJson()),
+          );
+          if (!_current(revision)) throw _StudyCacheInvalidated();
+          state = state.copyWith(
+            items: {...state.items, item.id: resolved},
+            clearRateLimit: true,
+          );
+          return resolved;
+        },
       );
-      final resolved =
-          fetched ??
-          (existing != null
-              ? StudyRepoMeta(
-                  stars: existing.stars,
-                  pushedAt: existing.pushedAt,
-                  defaultBranch: existing.defaultBranch,
-                  etag: existing.etag,
-                  fetchedAt: now,
-                )
-              : null);
-      if (resolved == null) return existing;
-      await _persist(item.id, resolved);
-      if (mounted) {
-        state = state.copyWith(
-          items: {...state.items, item.id: resolved},
-          clearRateLimit: true,
-        );
-      }
-      return resolved;
     } on StudyRateLimitException catch (e) {
-      if (mounted) {
-        state = state.copyWith(
-          rateLimitedUntil: e.resetAt ?? now.add(const Duration(minutes: 15)),
-        );
-      }
+      if (!_current(revision)) return null;
+      state = state.copyWith(
+        rateLimitedUntil: e.resetAt ?? _studyRuntime(telemetry).backoffUntil,
+      );
       return existing;
     } catch (_) {
-      return existing;
+      return _current(revision) ? existing : null;
     }
   }
 
-  /// Gently refreshes stale items when user taps manual refresh (15s throttle).
+  /// The explicit clear entry point also calls this before awaiting disk I/O.
+  void clearRemoteMemory() {
+    _cache.clear();
+    state = const StudyRepoMetaState();
+  }
+
+  Future<void> ensureFresh() => refreshCatalog();
+
   Future<void> refreshCatalog({bool manual = false}) async {
-    final now = _ref.read(cacheClockProvider)();
-    if (manual &&
-        _lastManualRefresh != null &&
-        now.difference(_lastManualRefresh!) < CachePolicy.manualThrottle) {
-      return;
-    }
-    if (state.refreshing) return;
-    if (manual) _lastManualRefresh = now;
-    state = state.copyWith(refreshing: true);
-    try {
-      for (final item in studyResourceCatalog) {
-        if (!mounted) break;
-        final curNow = _ref.read(cacheClockProvider)();
-        if (state.rateLimitedUntil != null &&
-            curNow.isBefore(state.rateLimitedUntil!)) {
-          break;
+    final revision = _revision;
+    await _loaded;
+    if (!_current(revision)) return;
+    await _cache.getOrFetch<bool>(
+      'catalog:$revision',
+      ttl: Duration.zero,
+      fetch: () async {
+        final telemetry = _ref.read(cacheTelemetryProvider);
+        const attemptKey = 'study:manual';
+        if (manual && _cache.isFresh(attemptKey, CachePolicy.manualThrottle)) {
+          telemetry.recordThrottled(CacheDomain.studyResources);
+          return false;
         }
-        await ensureRepoMeta(item, force: manual);
-      }
-    } finally {
-      if (mounted) {
-        state = state.copyWith(refreshing: false);
-      }
-    }
-  }
-
-  Future<void> _persist(String id, StudyRepoMeta meta) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(studyRepoMetaCacheKey(id), jsonEncode(meta.toJson()));
+        if (manual) _cache.put(attemptKey, true);
+        state = state.copyWith(refreshing: true);
+        try {
+          for (final item in studyResourceCatalog) {
+            if (!_current(revision)) break;
+            await ensureRepoMeta(item, force: manual);
+            final until = _studyRuntime(telemetry).backoffUntil;
+            if (until != null &&
+                _ref.read(cacheClockProvider)().isBefore(until)) {
+              break;
+            }
+          }
+        } finally {
+          if (_current(revision)) state = state.copyWith(refreshing: false);
+        }
+        return true;
+      },
+    );
   }
 }
 
@@ -308,20 +413,33 @@ Future<StudyDirectoryState> loadStudyDirectory(
   final clock = ref.read(cacheClockProvider);
   final now = clock();
   final cacheKey = studyDirectoryCacheKey(req.item.id, req.branch, req.path);
-  final sessionCache = ref.read(featureSessionCacheProvider);
+  final sessionCache = ref.read(_studySessionCacheProvider);
+  final bus = ref.read(cacheInvalidationBusProvider);
+  final revision = bus.revisionFor(CacheDomain.studyResources);
+  final telemetry = ref.read(cacheTelemetryProvider);
+  bool current() => bus.revisionFor(CacheDomain.studyResources) == revision;
+  void checkCurrent() {
+    if (!current()) throw _StudyCacheInvalidated();
+  }
+
   final disk = await _readDirectoryDisk(cacheKey);
+  checkCurrent();
 
   if (!forceRefresh &&
       disk != null &&
       now.difference(disk.fetchedAt) < CachePolicy.studyRepoTreeFreshFor) {
+    telemetry.recordHit(CacheDomain.studyResources);
     return StudyDirectoryState(listing: disk, fromCache: true);
   }
 
   try {
-    final listing = await sessionCache.getOrFetch<StudyDirectoryListing>(
-      cacheKey,
-      ttl: CachePolicy.studyRepoTreeFreshFor,
-      forceRefresh: forceRefresh,
+    final listing = await _fetchStudyResource<StudyDirectoryListing>(
+      cache: sessionCache,
+      telemetry: telemetry,
+      clock: clock,
+      key: "$cacheKey:$revision",
+      automatic: !forceRefresh,
+      isCurrent: current,
       fetch: () async {
         final client = ref.read(studyResourceGithubClientProvider);
         final fetched = await client.fetchDirectory(
@@ -331,22 +449,30 @@ Future<StudyDirectoryState> loadStudyDirectory(
           branch: req.branch,
           etag: disk?.etag,
         );
-        if (fetched == null && disk != null) {
-          return StudyDirectoryListing(
-            entries: disk.entries,
-            etag: disk.etag,
-            fetchedAt: clock(),
-          );
-        }
-        if (fetched == null) {
+        checkCurrent();
+        final resolved =
+            fetched ??
+            (disk == null
+                ? null
+                : StudyDirectoryListing(
+                    entries: disk.entries,
+                    etag: disk.etag,
+                    fetchedAt: clock(),
+                  ));
+        if (resolved == null) {
           throw StateError('无法读取目录内容');
         }
-        return fetched;
+        final prefs = await SharedPreferences.getInstance();
+        checkCurrent();
+        await prefs.setString(cacheKey, jsonEncode(resolved.toJson()));
+        checkCurrent();
+        return resolved;
       },
     );
-    await _writeDirectoryDisk(cacheKey, listing);
+    checkCurrent();
     return StudyDirectoryState(listing: listing);
   } on StudyRateLimitException catch (e) {
+    checkCurrent();
     if (disk != null) {
       return StudyDirectoryState(
         listing: disk,
@@ -357,6 +483,7 @@ Future<StudyDirectoryState> loadStudyDirectory(
     }
     rethrow;
   } catch (e) {
+    checkCurrent();
     if (disk != null) {
       return StudyDirectoryState(
         listing: disk,
@@ -379,12 +506,4 @@ Future<StudyDirectoryListing?> _readDirectoryDisk(String key) async {
     }
   } catch (_) {}
   return null;
-}
-
-Future<void> _writeDirectoryDisk(
-  String key,
-  StudyDirectoryListing listing,
-) async {
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setString(key, jsonEncode(listing.toJson()));
 }

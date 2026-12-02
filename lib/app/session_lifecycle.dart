@@ -1,3 +1,4 @@
+import 'package:xmu_rollcall/features/study_resources/study_resource_providers.dart';
 import 'package:xmu_rollcall/features/finance/finance_providers.dart';
 import 'package:xmu_rollcall/features/student_affairs/student_affairs_providers.dart';
 import 'package:xmu_rollcall/features/courseware/courseware_providers.dart';
@@ -56,6 +57,18 @@ void invalidateOwnerRemoteMemory(Ref ref) {
 
 /// The explicit clear action covers owner and imported accounts.
 Future<void> clearRemoteCourseData(WidgetRef ref) async {
+  // Fence public GitHub requests before disk deletion starts, so an old
+  // response cannot recreate a key already removed by the cleanup loop.
+  ref
+      .read(cacheInvalidationBusProvider)
+      .emit(
+        const CacheInvalidationEvent(
+          domains: {CacheDomain.studyResources},
+          refreshActive: false,
+          reason: 'explicit_clear_all',
+        ),
+      );
+  ref.read(studyRepoMetaProvider.notifier).clearRemoteMemory();
   await clearRemoteCourseCache();
   if (!ref.context.mounted) return;
   ref

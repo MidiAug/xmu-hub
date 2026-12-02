@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_rollcall/app/session_lifecycle.dart';
+import 'package:xmu_rollcall/core/cache/cache_registry.dart';
+import 'package:xmu_rollcall/features/study_resources/study_resource_catalog.dart';
 import 'package:xmu_rollcall/core/theme/app_theme.dart';
 import 'package:xmu_rollcall/core/theme/app_tokens.dart';
 import 'package:xmu_rollcall/features/academic/academic_student_profile_provider.dart';
@@ -16,6 +20,22 @@ import 'package:xmu_rollcall/features/study_resources/study_resources_page.dart'
 import '../fixtures/preview_fonts.dart';
 
 class _FakeGithubClient extends StudyResourceGithubClient {
+  _FakeGithubClient({DateTime Function()? now}) : clock = now ?? DateTime.now;
+  final DateTime Function() clock;
+  int metaCalls = 0;
+  int directoryCalls = 0;
+  Future<StudyDirectoryListing?> Function()? directoryResponse;
+
+  @override
+  Future<StudyRepoMeta?> fetchRepoMeta(
+    String owner,
+    String repo, {
+    String? etag,
+  }) async {
+    metaCalls++;
+    return StudyRepoMeta(stars: 12, fetchedAt: clock());
+  }
+
   @override
   Future<StudyDirectoryListing?> fetchDirectory(
     String owner,
@@ -24,15 +44,13 @@ class _FakeGithubClient extends StudyResourceGithubClient {
     String? branch,
     String? etag,
   }) async {
+    directoryCalls++;
+    if (directoryResponse != null) return directoryResponse!();
     if (path.isEmpty) {
       return StudyDirectoryListing(
-        fetchedAt: DateTime(2026, 11, 30),
+        fetchedAt: clock(),
         entries: const [
-          StudyRepoEntry(
-            name: '大二上',
-            path: '大二上',
-            isDirectory: true,
-          ),
+          StudyRepoEntry(name: '大二上', path: '大二上', isDirectory: true),
           StudyRepoEntry(
             name: 'README.md',
             path: 'README.md',
@@ -47,7 +65,7 @@ class _FakeGithubClient extends StudyResourceGithubClient {
       );
     }
     return StudyDirectoryListing(
-      fetchedAt: DateTime(2026, 11, 30),
+      fetchedAt: clock(),
       entries: const [
         StudyRepoEntry(
           name: '数据结构期末真题.pdf',
@@ -87,10 +105,18 @@ class _StubAuthController extends AuthController {
   }
 }
 
-Widget _wrap({required Widget child, bool dark = false}) => ProviderScope(
+Widget _wrap({
+  required Widget child,
+  bool dark = false,
+  _FakeGithubClient? client,
+  DateTime Function()? now,
+}) => ProviderScope(
   overrides: [
     authControllerProvider.overrideWith((ref) => _StubAuthController()),
-    studyResourceGithubClientProvider.overrideWithValue(_FakeGithubClient()),
+    studyResourceGithubClientProvider.overrideWithValue(
+      client ?? _FakeGithubClient(),
+    ),
+    if (now != null) cacheClockProvider.overrideWithValue(now),
     academicStudentProfileProvider.overrideWith(
       () => _StubStudentProfileNotifier(),
     ),
@@ -107,6 +133,166 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
+
+  testWidgets('page re-entry and foreground resume respect 24h metadata TTL', (
+    tester,
+  ) async {
+    var now = DateTime.utc(2026, 12, 3);
+    final client = _FakeGithubClient(now: () => now);
+    var visible = true;
+    late StateSetter changePage;
+    await tester.pumpWidget(
+      _wrap(
+        client: client,
+        now: () => now,
+        child: StatefulBuilder(
+          builder: (context, setState) {
+            changePage = setState;
+            return visible ? const StudyResourcesPage() : const SizedBox();
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(client.metaCalls, studyResourceCatalog.length);
+    changePage(() => visible = false);
+    await tester.pumpAndSettle();
+    changePage(() => visible = true);
+    await tester.pumpAndSettle();
+    expect(client.metaCalls, studyResourceCatalog.length);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(client.metaCalls, studyResourceCatalog.length);
+    now = now.add(const Duration(hours: 24));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(client.metaCalls, studyResourceCatalog.length * 2);
+  });
+
+  testWidgets(
+    'directory rate limit keeps stale disk data and shares backoff with metadata',
+    (tester) async {
+      var now = DateTime.utc(2026, 12, 3);
+      final client = _FakeGithubClient(now: () => now);
+      late WidgetRef pageRef;
+      await tester.pumpWidget(
+        _wrap(
+          client: client,
+          now: () => now,
+          child: Consumer(
+            builder: (context, ref, _) {
+              pageRef = ref;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      final request = StudyDirectoryRequest(
+        item: studyResourceCatalog.first,
+        branch: 'main',
+        path: '',
+      );
+      final first = await loadStudyDirectory(pageRef, request);
+      final prefs = await SharedPreferences.getInstance();
+      final key = studyDirectoryCacheKey(
+        request.item.id,
+        request.branch,
+        request.path,
+      );
+      final originalDisk = prefs.getString(key);
+      now = now.add(const Duration(hours: 24));
+      client.directoryResponse = () async => throw StudyRateLimitException(
+        resetAt: now.add(const Duration(hours: 1)),
+      );
+      final stale = await loadStudyDirectory(pageRef, request);
+      expect(stale.fromCache, isTrue);
+      expect(stale.rateLimited, isTrue);
+      expect(stale.listing.fetchedAt, first.listing.fetchedAt);
+      expect(prefs.getString(key), originalDisk);
+      await loadStudyDirectory(pageRef, request, forceRefresh: true);
+      expect(client.directoryCalls, 2);
+      await pageRef
+          .read(studyRepoMetaProvider.notifier)
+          .refreshCatalog(manual: true);
+      expect(client.metaCalls, 0);
+      now = now.add(const Duration(hours: 1));
+      client.directoryResponse = null;
+      await loadStudyDirectory(pageRef, request);
+      expect(client.directoryCalls, 3);
+    },
+  );
+
+  testWidgets(
+    'directory TTL, concurrent reuse, and production clear fence old flights',
+    (tester) async {
+      var now = DateTime.utc(2026, 12, 3);
+      final client = _FakeGithubClient(now: () => now);
+      late WidgetRef pageRef;
+      await tester.pumpWidget(
+        _wrap(
+          client: client,
+          now: () => now,
+          child: Consumer(
+            builder: (context, ref, _) {
+              pageRef = ref;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      final request = StudyDirectoryRequest(
+        item: studyResourceCatalog.first,
+        branch: 'main',
+        path: '',
+      );
+      final initial = await loadStudyDirectory(pageRef, request);
+      final cached = await loadStudyDirectory(pageRef, request);
+      expect(cached.fromCache, isTrue);
+      expect(client.directoryCalls, 1);
+      now = now.add(const Duration(hours: 24));
+      final pending = Completer<StudyDirectoryListing?>();
+      client.directoryResponse = () => pending.future;
+      final first = loadStudyDirectory(pageRef, request);
+      final second = loadStudyDirectory(pageRef, request);
+      await tester.pump();
+      expect(client.directoryCalls, 2);
+      final invalidatedFirst = expectLater(first, throwsA(isA<Exception>()));
+      final invalidatedSecond = expectLater(second, throwsA(isA<Exception>()));
+      final preferences = pageRef.read(studyResourcePrefsProvider.notifier);
+      await tester.pump();
+      await preferences.toggleFavorite('saved');
+      await preferences.setMirrorMode(StudyMirrorMode.direct);
+      final meta = pageRef.read(studyRepoMetaProvider.notifier);
+      await meta.ensureRepoMeta(studyResourceCatalog.first);
+      expect(meta.state.items, isNotEmpty);
+      final clearing = clearRemoteCourseData(pageRef);
+      // The production entry clears visible memory before its first await.
+      expect(meta.state.items, isEmpty);
+      await clearing;
+      pending.complete(initial.listing);
+      await invalidatedFirst;
+      await invalidatedSecond;
+      await tester.pump();
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getKeys().where(
+          (key) => key.startsWith(studyResourceCachePrefix),
+        ),
+        isEmpty,
+      );
+      expect(preferences.state.favoriteIds, contains('saved'));
+      expect(
+        prefs.getString('${studyResourcePrefsPrefix}mirror_mode'),
+        'direct',
+      );
+      client.directoryResponse = null;
+      await loadStudyDirectory(pageRef, request);
+      expect(client.directoryCalls, 3);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('filters, favorites, and prioritizes college-matched repos', (
     tester,

@@ -36,7 +36,19 @@ class StudyResourcesPage extends ConsumerStatefulWidget {
   ConsumerState<StudyResourcesPage> createState() => _StudyResourcesPageState();
 }
 
-class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage> {
+class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage>
+    with WidgetsBindingObserver {
+  void _ensureFresh() {
+    if (mounted) {
+      unawaited(ref.read(studyRepoMetaProvider.notifier).ensureFresh());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _ensureFresh();
+  }
+
   late final TextEditingController _query;
   StudyResourceCategory _category = StudyResourceCategory.all;
 
@@ -44,10 +56,13 @@ class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage> {
   void initState() {
     super.initState();
     _query = TextEditingController(text: widget.initialQuery);
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureFresh());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _query.dispose();
     super.dispose();
   }

@@ -1,7 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_rollcall/core/cache/cache_invalidation.dart';
+import 'package:xmu_rollcall/core/cache/cache_policy.dart';
+import 'package:xmu_rollcall/core/cache/remote_course_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_rollcall/core/cache/cache_registry.dart';
@@ -46,7 +51,221 @@ ResponseBody _jsonBody(
   },
 );
 
+Map<String, Object> _metadataDisk(DateTime stamp) => {
+  for (final item in studyResourceCatalog)
+    studyRepoMetaCacheKey(item.id): jsonEncode(
+      StudyRepoMeta(stars: 12, etag: 'old-etag', fetchedAt: stamp).toJson(),
+    ),
+};
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  group('public study resource cache integration', () {
+    late DateTime now;
+    late _StubAdapter adapter;
+    late ProviderContainer container;
+    late StudyRepoMetaController controller;
+    Future<ResponseBody> Function(RequestOptions)? respond;
+
+    setUp(() {
+      now = DateTime.utc(2026, 12, 3, 12);
+      respond = null;
+      SharedPreferences.setMockInitialValues(_metadataDisk(now));
+      adapter = _StubAdapter(
+        (options) async => respond == null
+            ? _jsonBody({'stargazers_count': 99})
+            : await respond!(options),
+      );
+      final dio = Dio(BaseOptions(validateStatus: (s) => s != null && s < 500))
+        ..httpClientAdapter = adapter;
+      container = ProviderContainer(
+        overrides: [
+          cacheClockProvider.overrideWithValue(() => now),
+          studyResourceGithubClientProvider.overrideWithValue(
+            StudyResourceGithubClient(dio: dio, now: () => now),
+          ),
+        ],
+      );
+      controller = container.read(studyRepoMetaProvider.notifier);
+      addTearDown(() {
+        container.dispose();
+        dio.close();
+      });
+    });
+
+    test('anonymous 24h cache hit and exact TTL expiry', () async {
+      await controller.ensureFresh();
+      now = now.add(const Duration(hours: 23, minutes: 59));
+      await controller.ensureFresh();
+      expect(adapter.requests, isEmpty);
+      expect(
+        container
+            .read(cacheTelemetryProvider)
+            .statsFor(CacheDomain.studyResources)
+            .cacheHits,
+        studyResourceCatalog.length * 2,
+      );
+      now = now.add(const Duration(minutes: 1));
+      await controller.ensureFresh();
+      expect(adapter.requests.length, studyResourceCatalog.length);
+      expect(controller.state.items.values.every((m) => m.stars == 99), isTrue);
+    });
+
+    test('concurrent metadata calls share one ETag revalidation', () async {
+      final response = Completer<ResponseBody>();
+      final started = Completer<void>();
+      respond = (options) {
+        started.complete();
+        return response.future;
+      };
+      final item = studyResourceCatalog.first;
+      final first = controller.ensureRepoMeta(item, force: true);
+      final second = controller.ensureRepoMeta(item, force: true);
+      await started.future;
+      now = now.add(const Duration(seconds: 1));
+      response.complete(_jsonBody('', statusCode: 304));
+      final results = await Future.wait([first, second]);
+      expect(adapter.requests.length, 1);
+      expect(adapter.requests.single.headers['If-None-Match'], 'old-etag');
+      expect(results.first!.stars, 12);
+      expect(results.first!.fetchedAt, now);
+      expect(identical(results.first, results.last), isTrue);
+      expect(
+        container
+            .read(cacheTelemetryProvider)
+            .statsFor(CacheDomain.subpageSession)
+            .coalescedHits,
+        1,
+      );
+    });
+
+    test(
+      'clear discards old flight and keeps favorites and mirror settings',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setStringList('${studyResourcePrefsPrefix}favorites', [
+          'saved',
+        ]);
+        await prefs.setString(
+          '${studyResourcePrefsPrefix}mirror_mode',
+          'custom',
+        );
+        await prefs.setString(
+          '${studyResourcePrefsPrefix}custom_mirror',
+          'https://mirror.example/',
+        );
+        final preferences = container.read(studyResourcePrefsProvider.notifier);
+        final response = Completer<ResponseBody>();
+        final started = Completer<void>();
+        respond = (_) {
+          started.complete();
+          return response.future;
+        };
+        final item = studyResourceCatalog.first;
+        final flight = controller.ensureRepoMeta(item, force: true);
+        await started.future;
+        await clearRemoteCourseCache();
+        container
+            .read(cacheInvalidationBusProvider)
+            .emit(CacheInvalidationEvent.explicitClearAll());
+        await Future<void>.delayed(Duration.zero);
+        expect(controller.state.items, isEmpty);
+        respond = (_) async => _jsonBody({'stargazers_count': 88});
+        final replacement = await controller.ensureRepoMeta(item, force: true);
+        response.complete(_jsonBody({'stargazers_count': 7}));
+        expect(await flight, isNull);
+        expect(replacement!.stars, 88);
+        expect(controller.state.items[item.id]!.stars, 88);
+        expect(
+          jsonDecode(prefs.getString(studyRepoMetaCacheKey(item.id))!)['stars'],
+          88,
+        );
+        expect(preferences.state.favoriteIds, contains('saved'));
+        expect(preferences.state.mirrorMode, StudyMirrorMode.custom);
+        expect(preferences.state.customMirrorPrefix, 'https://mirror.example/');
+        expect(prefs.getStringList('${studyResourcePrefsPrefix}favorites'), [
+          'saved',
+        ]);
+      },
+    );
+
+    test(
+      'failed manual refresh throttles attempts and retains values and timestamps',
+      () async {
+        final original = now;
+        now = now.add(const Duration(days: 2));
+        respond = (_) async => _jsonBody({}, statusCode: 500);
+        await controller.refreshCatalog(manual: true);
+        final count = adapter.requests.length;
+        expect(count, studyResourceCatalog.length);
+        await controller.refreshCatalog(manual: true);
+        expect(adapter.requests.length, count);
+        expect(
+          controller.state.items.values.every(
+            (m) => m.stars == 12 && m.fetchedAt == original,
+          ),
+          isTrue,
+        );
+        expect(
+          container
+              .read(cacheTelemetryProvider)
+              .statsFor(CacheDomain.studyResources)
+              .throttledSkips,
+          1,
+        );
+        now = now.add(CachePolicy.manualThrottle);
+        await controller.refreshCatalog(manual: true);
+        expect(adapter.requests.length, count * 2);
+        final prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getString(studyRepoMetaCacheKey(studyResourceCatalog.first.id)),
+          _metadataDisk(original)[studyRepoMetaCacheKey(
+            studyResourceCatalog.first.id,
+          )],
+        );
+      },
+    );
+
+    test(
+      'automatic failures use global backoff and GitHub reset blocks manual fetch',
+      () async {
+        now = now.add(const Duration(days: 2));
+        respond = (_) async => _jsonBody({}, statusCode: 500);
+        await controller.ensureFresh();
+        await controller.ensureFresh();
+        expect(adapter.requests.length, 1);
+        now = now.add(const Duration(minutes: 5));
+        final reset = now.add(const Duration(hours: 1));
+        respond = (_) async => _jsonBody(
+          {},
+          statusCode: 429,
+          headers: {
+            'x-ratelimit-reset': ['${reset.millisecondsSinceEpoch ~/ 1000}'],
+          },
+        );
+        await controller.ensureFresh();
+        expect(adapter.requests.length, 2);
+        await controller.refreshCatalog(manual: true);
+        expect(adapter.requests.length, 2);
+        expect(
+          controller.state.rateLimitedUntil!.isAtSameMomentAs(reset),
+          isTrue,
+        );
+        expect(
+          container
+              .read(cacheTelemetryProvider)
+              .statsFor(CacheDomain.studyResources)
+              .backoffSkips,
+          greaterThanOrEqualTo(2),
+        );
+        now = reset;
+        respond = (_) async => _jsonBody({'stargazers_count': 99});
+        await controller.ensureFresh();
+        expect(adapter.requests.length, 2 + studyResourceCatalog.length);
+      },
+    );
+  });
+
   group('study resource client lifecycle', () {
     test('close and provider disposal close internally owned Dio', () async {
       final owned = StudyResourceGithubClient();

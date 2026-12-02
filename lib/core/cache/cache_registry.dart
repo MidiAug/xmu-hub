@@ -16,6 +16,7 @@ enum CacheDomain {
   lectureRequirement,
   homework,
   taGrading,
+  taManagement,
   courses,
   schedule,
   grades,
@@ -171,6 +172,12 @@ abstract final class CacheRegistry {
       domain: CacheDomain.taGrading,
       id: 'ta_grading',
       label: '助教批改',
+    ),
+    CacheDomainDescriptor(
+      domain: CacheDomain.taManagement,
+      id: 'ta_management',
+      label: '助教管理',
+      diskKeyPrefixes: ['ta_management_v1_'],
     ),
     CacheDomainDescriptor(
       domain: CacheDomain.courses,

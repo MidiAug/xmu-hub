@@ -99,6 +99,10 @@ abstract final class CachePolicy {
   static const campusNoticesFreshFor = Duration(minutes: 30);
   static const coursewareFreshFor = Duration(minutes: 20);
   static const financeFreshFor = Duration(minutes: 30);
+  static Duration taManagementFreshFor({required bool hasActiveBatch}) =>
+      hasActiveBatch
+      ? const Duration(minutes: 10)
+      : const Duration(minutes: 30);
 
   /// Adaptive freshness for XMUXG student affairs processes and todos:
   /// active applications or pending todos re-check every 5m; idle accounts relax to 20m.

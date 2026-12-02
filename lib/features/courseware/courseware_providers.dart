@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_rollcall/app/providers.dart';
 import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
+import 'package:xmu_rollcall/core/cache/cache_policy.dart';
 import 'package:xmu_rollcall/core/session/session_key.dart';
 import 'package:xmu_rollcall/features/assist/assist_controller.dart';
 import 'package:xmu_rollcall/features/auth/auth_controller.dart';
@@ -77,14 +78,14 @@ class CoursewareContentState {
     this.loading = false,
     this.refreshing = false,
     this.error,
-    this.lastManualRefreshAt,
+    this.lastManualAttemptAt,
   });
 
   final CourseContentSnapshot? snapshot;
   final bool loading;
   final bool refreshing;
   final Object? error;
-  final DateTime? lastManualRefreshAt;
+  final DateTime? lastManualAttemptAt;
 
   CoursewareContentState copyWith({
     CourseContentSnapshot? snapshot,
@@ -93,17 +94,17 @@ class CoursewareContentState {
     bool? refreshing,
     Object? error,
     bool clearError = false,
-    DateTime? lastManualRefreshAt,
-    bool clearLastManualRefreshAt = false,
+    DateTime? lastManualAttemptAt,
+    bool clearLastManualAttemptAt = false,
   }) {
     return CoursewareContentState(
       snapshot: clearSnapshot ? null : (snapshot ?? this.snapshot),
       loading: loading ?? this.loading,
       refreshing: refreshing ?? this.refreshing,
       error: clearError ? null : (error ?? this.error),
-      lastManualRefreshAt: clearLastManualRefreshAt
+      lastManualAttemptAt: clearLastManualAttemptAt
           ? null
-          : (lastManualRefreshAt ?? this.lastManualRefreshAt),
+          : (lastManualAttemptAt ?? this.lastManualAttemptAt),
     );
   }
 }
@@ -203,7 +204,7 @@ class CoursewareContentNotifier extends StateNotifier<CoursewareContentState> {
        super(const CoursewareContentState());
 
   static const Duration freshFor = Duration(minutes: 20);
-  static const Duration manualThrottle = Duration(seconds: 15);
+  static const Duration manualThrottle = CachePolicy.manualThrottle;
 
   final Ref ref;
   final int courseId;
@@ -243,7 +244,7 @@ class CoursewareContentNotifier extends StateNotifier<CoursewareContentState> {
         clearError: true,
       );
       final age = _now().difference(cached.fetchedAt);
-      if (!age.isNegative && age < freshFor) {
+      if (cached.partialErrors.isEmpty && !age.isNegative && age < freshFor) {
         return;
       }
     }
@@ -265,7 +266,7 @@ class CoursewareContentNotifier extends StateNotifier<CoursewareContentState> {
 
     final revision = revisionOverride ?? _revision;
     if (manual) {
-      final lastManual = state.lastManualRefreshAt;
+      final lastManual = state.lastManualAttemptAt;
       if (lastManual != null) {
         final elapsed = _now().difference(lastManual);
         if (!elapsed.isNegative && elapsed < manualThrottle) {
@@ -297,6 +298,7 @@ class CoursewareContentNotifier extends StateNotifier<CoursewareContentState> {
       loading: !hadSnapshot,
       refreshing: hadSnapshot || manual,
       clearError: true,
+      lastManualAttemptAt: manual ? _now() : null,
     );
 
     try {
@@ -304,7 +306,10 @@ class CoursewareContentNotifier extends StateNotifier<CoursewareContentState> {
       if (!_isActive(revision)) return CoursewareRefreshOutcome.signedOut;
 
       final repo = ref.read(coursewareRepositoryProvider);
-      final fetched = await repo.fetchCourseContent(courseId);
+      final fetched = mergeCourseContentSnapshot(
+        await repo.fetchCourseContent(courseId),
+        state.snapshot,
+      );
       if (!_isActive(revision)) return CoursewareRefreshOutcome.signedOut;
 
       await CoursewareDiskCache.write(
@@ -319,17 +324,12 @@ class CoursewareContentNotifier extends StateNotifier<CoursewareContentState> {
         loading: false,
         refreshing: false,
         clearError: true,
-        lastManualRefreshAt: manual ? _now() : state.lastManualRefreshAt,
       );
       return CoursewareRefreshOutcome.updated;
     } catch (error) {
       if (!_isActive(revision)) return CoursewareRefreshOutcome.failed;
       // Preserve previous cached snapshot; never overwrite disk or advance fetchedAt.
-      state = state.copyWith(
-        loading: false,
-        refreshing: false,
-        error: error,
-      );
+      state = state.copyWith(loading: false, refreshing: false, error: error);
       return CoursewareRefreshOutcome.failed;
     }
   }

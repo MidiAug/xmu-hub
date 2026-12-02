@@ -25,6 +25,122 @@ final studentAffairsProvider =
 
 class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
   StudentAffairsClient? _client;
+  DateTime? _previousSuccessAt;
+  int _listGeneration = 0;
+  int _applicationsPage = 1;
+  int _todosPage = 1;
+  bool loadingMoreApplications = false;
+  bool loadingMoreTodos = false;
+  String? applicationsError;
+  String? todosError;
+
+  void _resetPaginationFlights() {
+    _listGeneration++;
+    loadingMoreApplications = false;
+    loadingMoreTodos = false;
+    applicationsError = null;
+    todosError = null;
+  }
+
+  Future<void> loadMoreApplications() => _loadMore(applications: true);
+  Future<void> loadMoreTodos() => _loadMore(applications: false);
+
+  Future<void> _loadMore({required bool applications}) async {
+    final previous = state.valueOrNull;
+    if (previous == null ||
+        updating ||
+        (loadingMoreApplications || loadingMoreTodos)) {
+      return;
+    }
+    final count = applications
+        ? previous.processes.length
+        : previous.todos.length;
+    final total = applications ? previous.processTotal : previous.todoTotal;
+    if (count >= total) return;
+    final revision = currentRevision;
+    final generation = _listGeneration;
+    bool active() => isCurrent(revision) && generation == _listGeneration;
+    if (applications) {
+      loadingMoreApplications = true;
+      applicationsError = null;
+    } else {
+      loadingMoreTodos = true;
+      todosError = null;
+    }
+    state = AsyncData(previous);
+    try {
+      final client = await _connected(revision);
+      if (!active()) return;
+      final page = (applications ? _applicationsPage : _todosPage) + 1;
+      final processes = applications
+          ? await client.fetchApplicationsPage(page: page)
+          : null;
+      final todos = applications
+          ? null
+          : await client.fetchTodosPage(page: page);
+      if (!active()) return;
+      // Use the current snapshot after the request has passed both guards.
+      final current = state.requireValue;
+      final next = StudentAffairsSnapshot(
+        processes: processes == null
+            ? current.processes
+            : [
+                ...{
+                  for (final item in [...current.processes, ...processes.items])
+                    item.id: item,
+                }.values,
+              ],
+        processTotal: processes?.total ?? current.processTotal,
+        todos: todos == null
+            ? current.todos
+            : [
+                ...{
+                  for (final item in [...current.todos, ...todos.items])
+                    item.id: item,
+                }.values,
+              ],
+        todoTotal: todos?.total ?? current.todoTotal,
+        menus: current.menus,
+        partialWarnings: current.partialWarnings,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      if (!active()) return;
+      // Pagination does not certify the other sections or advance the success time.
+      await prefs.setString(
+        studentAffairsCacheKey(identity),
+        jsonEncode({
+          'snapshot': next.toJson(),
+          'applicationsPage': applications ? page : _applicationsPage,
+          'todosPage': applications ? _todosPage : page,
+          'fetchedAt': (fetchedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+              .toIso8601String(),
+        }),
+      );
+      if (!active()) return;
+      if (applications) {
+        _applicationsPage = page;
+      } else {
+        _todosPage = page;
+      }
+      state = AsyncData(next);
+    } catch (error) {
+      if (!active()) return;
+      if (applications) {
+        applicationsError = formatError(error);
+      } else {
+        todosError = formatError(error);
+      }
+    } finally {
+      if (active()) {
+        if (applications) {
+          loadingMoreApplications = false;
+        } else {
+          loadingMoreTodos = false;
+        }
+        state = AsyncData(state.requireValue);
+      }
+    }
+  }
 
   @override
   CacheDomain get domain => CacheDomain.studentAffairs;
@@ -35,12 +151,20 @@ class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
 
   @override
   void onIdentityReset(BrowserIdentity next) {
+    _resetPaginationFlights();
+    _previousSuccessAt = null;
+    _applicationsPage = 1;
+    _todosPage = 1;
     _client?.close();
     _client = null;
   }
 
   @override
   void onDisposeResources() {
+    _resetPaginationFlights();
+    _previousSuccessAt = null;
+    _applicationsPage = 1;
+    _todosPage = 1;
     _client?.close();
     _client = null;
   }
@@ -57,6 +181,12 @@ class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
       final snapshot = StudentAffairsSnapshot.fromJson(
         studentAffairsMap(v['snapshot']),
       );
+      _applicationsPage =
+          v['applicationsPage'] as int? ??
+          (snapshot.processes.length + 19) ~/ 20;
+      _todosPage = v['todosPage'] as int? ?? (snapshot.todos.length + 19) ~/ 20;
+      if (_applicationsPage < 1) _applicationsPage = 1;
+      if (_todosPage < 1) _todosPage = 1;
       final stamp = DateTime.parse(v['fetchedAt'] as String);
       return ScopedCacheHit(value: snapshot, fetchedAt: stamp);
     } on FormatException {
@@ -68,19 +198,36 @@ class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
 
   @override
   Duration freshFor(StudentAffairsSnapshot value, DateTime now) =>
-      CachePolicy.studentAffairsFreshFor(hasActiveItems: value.hasActiveItems);
+      value.partialWarnings.isNotEmpty
+      ? Duration.zero
+      : CachePolicy.studentAffairsFreshFor(
+          hasActiveItems: value.hasActiveItems,
+        );
 
   @override
   String? computeContentHash(StudentAffairsSnapshot value) =>
-      jsonEncode(value.toJson());
+      value.partialWarnings.isNotEmpty ? null : jsonEncode(value.toJson());
 
   @override
   Future<StudentAffairsSnapshot> fetchRemote(
     int revision,
     BrowserIdentity identity,
   ) async {
+    _resetPaginationFlights();
     final c = await _connected(revision);
-    return c.fetchSnapshot();
+    final previous = state.valueOrNull;
+    _previousSuccessAt = fetchedAt;
+    final next = await c.fetchSnapshot();
+    if (!isCurrent(revision)) throw StateError('账号已切换');
+    if (next is! StudentAffairsFetchResult ||
+        next.sectionSuccess['processes'] == true) {
+      _applicationsPage = 1;
+    }
+    if (next is! StudentAffairsFetchResult ||
+        next.sectionSuccess['todos'] == true) {
+      _todosPage = 1;
+    }
+    return mergeStudentAffairsSnapshot(next, previous);
   }
 
   @override
@@ -96,9 +243,26 @@ class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
       studentAffairsCacheKey(identity),
       jsonEncode({
         'snapshot': value.toJson(),
-        'fetchedAt': fetchedAt.toIso8601String(),
+        'applicationsPage': _applicationsPage,
+        'todosPage': _todosPage,
+        'fetchedAt': _successStamp(value, fetchedAt).toIso8601String(),
       }),
     );
+  }
+
+  DateTime _successStamp(StudentAffairsSnapshot value, DateTime stamp) =>
+      value.partialWarnings.isEmpty
+      ? stamp
+      : _previousSuccessAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void onCacheWritten(
+    BrowserIdentity identity,
+    StudentAffairsSnapshot value,
+    DateTime fetchedAt,
+  ) {
+    // The shared base stamps a completed fetch; partial data is not a complete success.
+    this.fetchedAt = _successStamp(value, fetchedAt);
   }
 
   Future<StudentAffairsClient> _connected(int revision) async {

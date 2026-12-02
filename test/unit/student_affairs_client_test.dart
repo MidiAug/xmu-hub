@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -186,6 +187,18 @@ class _FakeStudentAffairsClient extends StudentAffairsClient {
 
   final Future<StudentAffairsSnapshot> Function() onFetch;
   int fetchCalls = 0;
+  Future<({List<XmuxgProcessInstance> items, int total})> Function(int)?
+  applications;
+  Future<({List<XmuxgTodoTask> items, int total})> Function(int)? todos;
+
+  @override
+  Future<({List<XmuxgProcessInstance> items, int total})>
+  fetchApplicationsPage({int page = 1, int size = 20}) => applications!(page);
+  @override
+  Future<({List<XmuxgTodoTask> items, int total})> fetchTodosPage({
+    int page = 1,
+    int size = 20,
+  }) => todos!(page);
 
   @override
   Future<void> connect({
@@ -459,6 +472,38 @@ void main() {
       expect(snapshot.partialWarnings, isNotEmpty);
     });
 
+    test(
+      'page APIs transmit page and size and expose totals over twenty',
+      () async {
+        wire.reply = (o) {
+          final items = List.generate(
+            15,
+            (i) => {'id': 'page2-$i', 'appName': '记录$i'},
+          );
+          return o.path.contains('/tasks/')
+              ? {
+                  'state': true,
+                  'data': {'content': items, 'totalElements': 35},
+                }
+              : {'state': true, 'total': 35, 'data': items};
+        };
+        await client.connect(username: '20260000000001');
+        final applications = await client.fetchApplicationsPage(page: 2);
+        final todos = await client.fetchTodosPage(page: 2, size: 10);
+        expect(applications.items, hasLength(15));
+        expect(applications.total, 35);
+        expect(todos.total, 35);
+        expect(wire.calls[wire.calls.length - 2].uri.queryParameters, {
+          'page': '2',
+          'size': '20',
+        });
+        expect(wire.calls.last.uri.queryParameters, {
+          'page': '2',
+          'size': '10',
+        });
+      },
+    );
+
     test('rejects redirects outside allowlisted hosts', () async {
       wire.casRedirect = 'https://evil.example.com/phish';
       await expectLater(
@@ -466,6 +511,213 @@ void main() {
         throwsA(isA<FormatException>()),
       );
     });
+  });
+
+  for (final failed in ['processes', 'todos', 'menus']) {
+    test('partial student affairs preserves $failed while successful empty lists replace old data', () {
+      const old = StudentAffairsSnapshot(
+        processes: [XmuxgProcessInstance(id: 'old-p', status: 'RUNNING')], processTotal: 35,
+        todos: [XmuxgTodoTask(id: 'old-t')], todoTotal: 36,
+        menus: [XmuxgMenuItem(id: 'old-m', code: 'OLD', name: '旧服务')],
+      );
+      final next = StudentAffairsFetchResult(const StudentAffairsSnapshot(partialWarnings: ['部分读取失败']), {
+        'processes': failed != 'processes', 'todos': failed != 'todos', 'menus': failed != 'menus',
+      });
+      final merged = mergeStudentAffairsSnapshot(next, old);
+      expect(merged.toJson()[failed], old.toJson()[failed]);
+      expect(merged.processes.length + merged.todos.length + merged.menus.length, 1);
+      expect(merged.processTotal, failed == 'processes' ? 35 : 0);
+      expect(merged.todoTotal, failed == 'todos' ? 36 : 0);
+    });
+  }
+
+  group('snapshot merge and pagination', () {
+    const identity = (ownerId: 1, userId: 42, assistId: null);
+    final identitySource = StateProvider<BrowserIdentity>((ref) => identity);
+    final stamp = DateTime(2026, 12, 3, 9);
+    StudentAffairsSnapshot initial() => StudentAffairsSnapshot(
+      processes: List.generate(
+        20,
+        (i) => XmuxgProcessInstance(id: 'p$i', status: 'RUNNING'),
+      ),
+      processTotal: 35,
+      todos: List.generate(20, (i) => XmuxgTodoTask(id: 't$i')),
+      todoTotal: 35,
+    );
+    Future<ProviderContainer> setup(_FakeStudentAffairsClient client) async {
+      SharedPreferences.setMockInitialValues({
+        studentAffairsCacheKey(identity): jsonEncode({
+          'snapshot': initial().toJson(),
+          'fetchedAt': stamp.toIso8601String(),
+        }),
+      });
+      final container = ProviderContainer(
+        overrides: [
+          browserIdentityProvider.overrideWith(
+            (ref) => ref.watch(identitySource),
+          ),
+          cacheClockProvider.overrideWithValue(() => stamp),
+          studentAffairsClientFactoryProvider.overrideWithValue(() => client),
+          academicIdentityResolverProvider.overrideWithValue(
+            (uid) async =>
+                AcademicIdentity(username: 'test', isCurrent: () async => true),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(studentAffairsProvider.future);
+      return container;
+    }
+
+    test(
+      'partial response preserves failed lists, totals, success time and disk',
+      () async {
+        final client = _FakeStudentAffairsClient(
+          onFetch: () async => StudentAffairsFetchResult(
+            const StudentAffairsSnapshot(
+              partialWarnings: ['申请读取失败', '待办读取失败'],
+              menus: [XmuxgMenuItem(id: 'new', code: 'NEW', name: '新服务')],
+            ),
+            {'processes': false, 'todos': false, 'menus': true},
+          ),
+        );
+        final container = await setup(client);
+        final notifier = container.read(studentAffairsProvider.notifier);
+        await notifier.refresh();
+        final value = container.read(studentAffairsProvider).requireValue;
+        expect(value.processes, hasLength(20));
+        expect(value.todos, hasLength(20));
+        expect(value.processTotal, 35);
+        expect(value.todoTotal, 35);
+        expect(value.menus.single.id, 'new');
+        expect(value.hasActiveItems, isTrue);
+        expect(notifier.fetchedAt, stamp);
+        final prefs = await SharedPreferences.getInstance();
+        final disk =
+            jsonDecode(prefs.getString(studentAffairsCacheKey(identity))!)
+                as Map;
+        expect(disk['fetchedAt'], stamp.toIso8601String());
+        final saved = StudentAffairsSnapshot.fromJson(
+          Map<String, dynamic>.from(disk['snapshot'] as Map),
+        );
+        expect(saved.todos, hasLength(20));
+        expect(saved.partialWarnings, isNotEmpty);
+      await notifier.ensureFresh();
+      expect(client.fetchCalls, 2); // Partial results never acquire the idle 20m TTL.
+      },
+    );
+
+    test(
+      'appends both second pages, preserves success time and handles retry',
+      () async {
+        final client = _FakeStudentAffairsClient(
+          onFetch: () async => initial(),
+        );
+        var fail = true;
+        client.applications = (page) async {
+          expect(page, 2);
+          if (fail) throw const FormatException('分页失败');
+          return (
+            items: List.generate(
+              15,
+              (i) => XmuxgProcessInstance(id: 'p${i + 20}'),
+            ),
+            total: 35,
+          );
+        };
+        client.todos = (page) async {
+          expect(page, 2);
+          return (
+            items: List.generate(15, (i) => XmuxgTodoTask(id: 't${i + 20}')),
+            total: 35,
+          );
+        };
+        final container = await setup(client);
+        final notifier = container.read(studentAffairsProvider.notifier);
+        await notifier.loadMoreApplications();
+        expect(notifier.applicationsError, '分页失败');
+        expect(
+          container.read(studentAffairsProvider).requireValue.processes,
+          hasLength(20),
+        );
+        fail = false;
+        await notifier.loadMoreApplications();
+        await notifier.loadMoreTodos();
+        final next = container.read(studentAffairsProvider).requireValue;
+        expect(next.processes, hasLength(35));
+        expect(next.todos, hasLength(35));
+        expect(notifier.applicationsError, isNull);
+        expect(notifier.fetchedAt, stamp);
+        final prefs = await SharedPreferences.getInstance();
+        final saved =
+            jsonDecode(prefs.getString(studentAffairsCacheKey(identity))!)
+                as Map;
+        expect((saved['snapshot'] as Map)['processes'], hasLength(35));
+        expect(saved['fetchedAt'], stamp.toIso8601String());
+      },
+    );
+
+    for (final switchAccount in [false, true]) {
+      for (final applications in [true, false]) {
+        test(
+          '${switchAccount ? 'switch' : 'refresh'} discards late ${applications ? 'application' : 'todo'} page before disk write',
+          () async {
+            final page =
+                Completer<({List<XmuxgProcessInstance> items, int total})>();
+            final todoPage =
+                Completer<({List<XmuxgTodoTask> items, int total})>();
+            final started = Completer<void>();
+            final client = _FakeStudentAffairsClient(
+              onFetch: () async => const StudentAffairsSnapshot(),
+            );
+            client.applications = (_) {
+              started.complete();
+              return page.future;
+            };
+            client.todos = (_) {
+              started.complete();
+              return todoPage.future;
+            };
+            final container = await setup(client);
+            final notifier = container.read(studentAffairsProvider.notifier);
+            final flight = applications
+                ? notifier.loadMoreApplications()
+                : notifier.loadMoreTodos();
+            await started.future;
+            if (switchAccount) {
+              container.read(identitySource.notifier).state = (
+                ownerId: 1,
+                userId: 99,
+                assistId: null,
+              );
+              await container.read(studentAffairsProvider.future);
+            } else {
+              await notifier.refresh();
+            }
+            if (applications) {
+              page.complete((
+                items: const [XmuxgProcessInstance(id: 'late')],
+                total: 35,
+              ));
+            } else {
+              todoPage.complete((
+                items: const [XmuxgTodoTask(id: 'late')],
+                total: 35,
+              ));
+            }
+            await flight;
+            final next = container.read(studentAffairsProvider).requireValue;
+            expect(next.processes, isEmpty);
+            expect(next.todos, isEmpty);
+            final prefs = await SharedPreferences.getInstance();
+            expect(
+              prefs.getString(studentAffairsCacheKey(identity)),
+              isNot(contains('late')),
+            );
+          },
+        );
+      }
+    }
   });
 
   group('StudentAffairsNotifier SWR behavior', () {

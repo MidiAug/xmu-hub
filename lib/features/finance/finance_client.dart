@@ -484,13 +484,15 @@ class FinanceClient {
     var receipts = const <FinanceReceiptRecord>[];
     var bankOrders = const <FinanceBankOrder>[];
     final warnings = <String>[];
+    final sectionSuccess = <String, bool>{};
     var successes = 0;
     Object? lastError;
 
     try {
       final html = await _fetchReadOnlyPage(currentFeesUrl);
       currentFees = parseFinanceCurrentFeesHtml(html);
-      successes++;
+      sectionSuccess['currentFees'] = true;
+      successes += 1;
     } on StateError {
       rethrow;
     } catch (error) {
@@ -501,7 +503,8 @@ class FinanceClient {
     try {
       final html = await _fetchReadOnlyPage(receiptsUrl);
       receipts = parseFinanceReceiptsHtml(html, baseUri: receiptsUrl);
-      successes++;
+      sectionSuccess['receipts'] = true;
+      successes += 1;
     } on StateError {
       rethrow;
     } catch (error) {
@@ -512,7 +515,8 @@ class FinanceClient {
     try {
       final html = await _fetchReadOnlyPage(bankOrdersUrl);
       bankOrders = parseFinanceOrdersHtml(html);
-      successes++;
+      sectionSuccess['bankOrders'] = true;
+      successes += 1;
     } on StateError {
       rethrow;
     } catch (error) {
@@ -525,12 +529,18 @@ class FinanceClient {
       throw const FormatException('财务缴费信息读取失败，请稍后重试');
     }
 
-    return FinanceSnapshot(
-      currentFees: currentFees,
-      receipts: receipts,
-      bankOrders: bankOrders,
-      partialWarnings: warnings,
-      fetchedAt: DateTime.now(),
+    return FinanceFetchResult(
+      FinanceSnapshot(
+        currentFees: currentFees,
+        receipts: receipts,
+        bankOrders: bankOrders,
+        partialWarnings: warnings,
+        fetchedAt: DateTime.now(),
+      ),
+      {
+        for (final field in const ['currentFees', 'receipts', 'bankOrders'])
+          field: sectionSuccess[field] == true,
+      },
     );
   }
 
@@ -538,4 +548,37 @@ class FinanceClient {
     _connected = false;
     dio.close();
   }
+}
+
+/// Records transport success independently of empty, successful lists.
+class FinanceFetchResult extends FinanceSnapshot {
+  FinanceFetchResult(FinanceSnapshot snapshot, Map<String, bool> success)
+    : sectionSuccess = Map.unmodifiable(success),
+      super(
+        currentFees: snapshot.currentFees,
+        receipts: snapshot.receipts,
+        bankOrders: snapshot.bankOrders,
+        partialWarnings: snapshot.partialWarnings,
+        fetchedAt: snapshot.fetchedAt,
+      );
+  final Map<String, bool> sectionSuccess;
+}
+
+FinanceSnapshot mergeFinanceSnapshot(
+  FinanceSnapshot next,
+  FinanceSnapshot? previous,
+) {
+  if (next.partialWarnings.isEmpty) return next;
+  final success = next is FinanceFetchResult
+      ? next.sectionSuccess
+      : const <String, bool>{};
+  final json = next.toJson();
+  final old = previous?.toJson();
+  for (final field in const ['currentFees', 'receipts', 'bankOrders']) {
+    if (success[field] != true && old != null) json[field] = old[field];
+  }
+  json['fetchedAt'] =
+      (previous?.fetchedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+          .toIso8601String();
+  return FinanceSnapshot.fromJson(json);
 }

@@ -259,6 +259,8 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage> {
                         data,
                       ),
                     },
+                    if (_tab != _StudentAffairsTab.services)
+                      _buildPagination(context, data, notifier),
                   ],
                 ),
               ),
@@ -274,6 +276,52 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage> {
       title: '学工办事',
       actions: actionControls,
       body: body,
+    );
+  }
+
+  Widget _buildPagination(
+    BuildContext context,
+    StudentAffairsSnapshot data,
+    StudentAffairsNotifier notifier,
+  ) {
+    final applications = _tab == _StudentAffairsTab.applications;
+    final loaded = applications ? data.processes.length : data.todos.length;
+    final total = applications ? data.processTotal : data.todoTotal;
+    final busy = applications
+        ? notifier.loadingMoreApplications
+        : notifier.loadingMoreTodos;
+    final error = applications
+        ? notifier.applicationsError
+        : notifier.todosError;
+    if (loaded >= total) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '已加载 $loaded / $total 条',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (_query.isNotEmpty)
+            Text('当前仅在已加载记录中筛选', style: Theme.of(context).textTheme.bodySmall),
+          if (error != null) Text(error),
+          const SizedBox(height: AppSpace.xs),
+          AppButton(
+            label: busy ? '正在加载' : '加载更多',
+            kind: AppButtonKind.secondary,
+            compact: true,
+            onPressed:
+                notifier.loadingMoreApplications ||
+                    notifier.loadingMoreTodos ||
+                    notifier.updating
+                ? null
+                : () => applications
+                      ? notifier.loadMoreApplications()
+                      : notifier.loadMoreTodos(),
+          ),
+        ],
+      ),
     );
   }
 

@@ -2,6 +2,10 @@ import 'dart:convert';
 
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_rollcall/features/auth/auth_controller.dart';
+import 'package:xmu_rollcall/features/auth/auth_models.dart';
+import 'package:xmu_rollcall/features/auth/auth_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_rollcall/core/network/rate_limiter.dart';
@@ -50,10 +54,120 @@ CoursewareRepository _buildRepo(_RouteAdapter adapter) => CoursewareRepository(
   requestGap: Duration.zero,
 );
 
+class _AuthRepository extends Fake implements AuthRepository {}
+
+class _SignedIn extends AuthController {
+  _SignedIn() : super(_AuthRepository()) {
+    state = const AuthState(
+      status: AuthStatus.signedIn,
+      profile: UserProfile(id: 42, name: '测试'),
+    );
+  }
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
+
+  test(
+    'partial refresh merges disk snapshot and failed attempts are throttled',
+    () async {
+      var now = DateTime(2026, 12, 3, 9);
+      final old = CourseContentSnapshot(
+        courseId: 600,
+        fetchedAt: now,
+        modules: const [CourseModule(id: 99, name: '旧章节', sort: 1)],
+        bulletins: const [CourseBulletin(id: 9, title: '旧公告', content: '')],
+      );
+      await CoursewareDiskCache.write(ownerId: 42, userId: 42, snapshot: old);
+      var failAll = false;
+      final wire = _RouteAdapter((o) async {
+        if (failAll || o.path.endsWith('/modules')) {
+          return _jsonResponse({}, statusCode: 400);
+        }
+        if (o.path.endsWith('/bulletins')) {
+          return _jsonResponse({
+            'bulletins': [
+              {'id': 10, 'title': '新公告', 'content': ''},
+            ],
+          });
+        }
+        return _jsonResponse({'activities': []});
+      });
+      final holder = Provider<CoursewareContentNotifier>(
+        (ref) => CoursewareContentNotifier(
+          ref: ref,
+          courseId: 600,
+          now: () => now,
+          identity: const CoursewareIdentity(
+            signedIn: true,
+            ownerId: 42,
+            userId: 42,
+            assistScope: null,
+          ),
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith((ref) => _SignedIn()),
+          coursewareRepositoryProvider.overrideWithValue(_buildRepo(wire)),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(holder);
+      addTearDown(notifier.dispose);
+      await notifier.loadInitial();
+      now = now.add(const Duration(minutes: 1));
+      expect(await notifier.refresh(), CoursewareRefreshOutcome.updated);
+      final merged = await CoursewareDiskCache.read(
+        ownerId: 42,
+        userId: 42,
+        courseId: 600,
+      );
+      expect(merged!.modules.single.id, 99);
+      expect(merged.bulletins.single.id, 10);
+      expect(merged.fetchedAt, old.fetchedAt);
+      expect(merged.partialErrors, isNotEmpty);
+      failAll = true;
+      now = now.add(CoursewareContentNotifier.manualThrottle);
+      expect(await notifier.refresh(), CoursewareRefreshOutcome.failed);
+      final calls = wire.requests.length;
+      expect(await notifier.refresh(), CoursewareRefreshOutcome.throttled);
+      expect(wire.requests.length, calls);
+      expect(notifier.state.snapshot!.fetchedAt, old.fetchedAt);
+      expect(notifier.state.snapshot!.modules.single.id, 99);
+      expect(
+        (await CoursewareDiskCache.read(
+          ownerId: 42,
+          userId: 42,
+          courseId: 600,
+        ))!.toJson(),
+        merged.toJson(),
+      );
+      now = now.add(CoursewareContentNotifier.manualThrottle);
+      expect(await notifier.refresh(), CoursewareRefreshOutcome.failed);
+      expect(wire.requests.length, calls + 3);
+    },
+  );
+
+  for (final failed in ['bulletins', 'modules', 'activities']) {
+    test('partial courseware preserves $failed while successful empty lists replace old data', () async {
+      final old = CourseContentSnapshot.fromJson({
+        'course_id': 600, 'fetched_at': '2026-12-03T08:00:00Z',
+        'bulletins': [{'id': 1, 'title': '旧公告'}],
+        'modules': [{'id': 2, 'name': '旧章节'}],
+        'activities': [{'id': 3, 'course_id': 600, 'type': 'material', 'title': '旧课件'}],
+      });
+      final wire = _RouteAdapter((o) async => o.path.endsWith('/$failed')
+        ? _jsonResponse({}, statusCode: 400)
+        : _jsonResponse({o.path.split('/').last: []}));
+      final merged = mergeCourseContentSnapshot(await _buildRepo(wire).fetchCourseContent(600), old);
+      expect(merged.toJson()[failed], old.toJson()[failed]);
+      expect(merged.bulletins.length + merged.modules.length + merged.activities.length, 1);
+      expect(merged.fetchedAt, old.fetchedAt);
+    });
+  }
 
   group('Courseware models & helpers', () {
     test('formatFileSize formats bytes, KB, MB, and GB accurately', () {

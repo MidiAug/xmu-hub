@@ -46,9 +46,13 @@ class CoursewareRepository {
     Object? firstError;
     StackTrace? firstStack;
     var succeeded = 0;
+    var bulletinsSucceeded = false;
+    var modulesSucceeded = false;
+    var activitiesSucceeded = false;
 
     try {
       bulletins = await _fetchBulletins(courseId, cancelToken: cancelToken);
+      bulletinsSucceeded = true;
       succeeded++;
     } catch (error, stack) {
       if (_isCancelled(error)) rethrow;
@@ -61,6 +65,7 @@ class CoursewareRepository {
 
     try {
       modules = await _fetchModules(courseId, cancelToken: cancelToken);
+      modulesSucceeded = true;
       succeeded++;
     } catch (error, stack) {
       if (_isCancelled(error)) rethrow;
@@ -73,6 +78,7 @@ class CoursewareRepository {
 
     try {
       activities = await _fetchActivities(courseId, cancelToken: cancelToken);
+      activitiesSucceeded = true;
       succeeded++;
     } catch (error, stack) {
       if (_isCancelled(error)) rethrow;
@@ -85,13 +91,20 @@ class CoursewareRepository {
       Error.throwWithStackTrace(firstError, firstStack ?? StackTrace.current);
     }
 
-    return CourseContentSnapshot(
-      courseId: courseId,
-      fetchedAt: DateTime.now(),
-      bulletins: bulletins,
-      modules: modules,
-      activities: activities,
-      partialErrors: partialErrors,
+    return CourseContentFetchResult(
+      CourseContentSnapshot(
+        courseId: courseId,
+        fetchedAt: DateTime.now(),
+        bulletins: bulletins,
+        modules: modules,
+        activities: activities,
+        partialErrors: partialErrors,
+      ),
+      {
+        'bulletins': bulletinsSucceeded,
+        'modules': modulesSucceeded,
+        'activities': activitiesSucceeded,
+      },
     );
   }
 
@@ -135,8 +148,7 @@ class CoursewareRepository {
     final list = _extractList(response.data, const ['bulletins', 'data']);
     return [
       for (final raw in list)
-        if (raw is Map)
-          CourseBulletin.fromJson(Map<String, dynamic>.from(raw)),
+        if (raw is Map) CourseBulletin.fromJson(Map<String, dynamic>.from(raw)),
     ];
   }
 
@@ -205,4 +217,39 @@ class CoursewareRepository {
     }
     throw const FormatException('课程内容响应格式不支持');
   }
+}
+
+class CourseContentFetchResult extends CourseContentSnapshot {
+  CourseContentFetchResult(
+    CourseContentSnapshot snapshot,
+    Map<String, bool> success,
+  ) : sectionSuccess = Map.unmodifiable(success),
+      super(
+        courseId: snapshot.courseId,
+        fetchedAt: snapshot.fetchedAt,
+        bulletins: snapshot.bulletins,
+        modules: snapshot.modules,
+        activities: snapshot.activities,
+        partialErrors: snapshot.partialErrors,
+      );
+  final Map<String, bool> sectionSuccess;
+}
+
+CourseContentSnapshot mergeCourseContentSnapshot(
+  CourseContentSnapshot next,
+  CourseContentSnapshot? previous,
+) {
+  if (next.partialErrors.isEmpty) return next;
+  final success = next is CourseContentFetchResult
+      ? next.sectionSuccess
+      : const <String, bool>{};
+  final json = next.toJson();
+  final old = previous?.toJson();
+  for (final field in const ['bulletins', 'modules', 'activities']) {
+    if (success[field] != true && old != null) json[field] = old[field];
+  }
+  json['fetched_at'] =
+      (previous?.fetchedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+          .toIso8601String();
+  return CourseContentSnapshot.fromJson(json);
 }

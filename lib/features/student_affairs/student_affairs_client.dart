@@ -221,6 +221,30 @@ class StudentAffairsClient {
     return response.data;
   }
 
+  Future<({List<XmuxgProcessInstance> items, int total})>
+  fetchApplicationsPage({int page = 1, int size = 20}) async {
+    if (page < 1 || size < 1) throw ArgumentError('Invalid page or size');
+    return parseXmuxgProcesses(
+      await _getJson(
+        '/table-data/processEngine/myProcessInstances',
+        query: {'page': '$page', 'size': '$size'},
+      ),
+    );
+  }
+
+  Future<({List<XmuxgTodoTask> items, int total})> fetchTodosPage({
+    int page = 1,
+    int size = 20,
+  }) async {
+    if (page < 1 || size < 1) throw ArgumentError('Invalid page or size');
+    return parseXmuxgTodos(
+      await _getJson(
+        '/api/processEngine/tasks/todo/transfer/page',
+        query: {'page': '$page', 'size': '$size'},
+      ),
+    );
+  }
+
   Future<StudentAffairsSnapshot> fetchSnapshot() async {
     var processes = const <XmuxgProcessInstance>[];
     var processTotal = 0;
@@ -228,18 +252,16 @@ class StudentAffairsClient {
     var todoTotal = 0;
     var menus = const <XmuxgMenuItem>[];
     final warnings = <String>[];
+    final sectionSuccess = <String, bool>{};
     Object? firstError;
     var succeeded = 0;
 
     try {
-      final raw = await _getJson(
-        '/table-data/processEngine/myProcessInstances',
-        query: const {'page': '1', 'size': '20'},
-      );
-      final parsed = parseXmuxgProcesses(raw);
+      final parsed = await fetchApplicationsPage();
       processes = parsed.items;
       processTotal = parsed.total;
-      succeeded++;
+      sectionSuccess['processes'] = true;
+      succeeded += 1;
     } on StateError {
       rethrow;
     } catch (e) {
@@ -248,14 +270,11 @@ class StudentAffairsClient {
     }
 
     try {
-      final raw = await _getJson(
-        '/api/processEngine/tasks/todo/transfer/page',
-        query: const {'page': '1', 'size': '20'},
-      );
-      final parsed = parseXmuxgTodos(raw);
+      final parsed = await fetchTodosPage();
       todos = parsed.items;
       todoTotal = parsed.total;
-      succeeded++;
+      sectionSuccess['todos'] = true;
+      succeeded += 1;
     } on StateError {
       rethrow;
     } catch (e) {
@@ -266,7 +285,8 @@ class StudentAffairsClient {
     try {
       final raw = await _getJson('/api/currentUser/menus');
       menus = parseXmuxgMenus(raw);
-      succeeded++;
+      sectionSuccess['menus'] = true;
+      succeeded += 1;
     } on StateError {
       rethrow;
     } catch (e) {
@@ -278,17 +298,58 @@ class StudentAffairsClient {
       throw firstError;
     }
 
-    return StudentAffairsSnapshot(
-      processes: processes,
-      processTotal: processTotal,
-      todos: todos,
-      todoTotal: todoTotal,
-      menus: menus,
-      partialWarnings: warnings,
+    return StudentAffairsFetchResult(
+      StudentAffairsSnapshot(
+        processes: processes,
+        processTotal: processTotal,
+        todos: todos,
+        todoTotal: todoTotal,
+        menus: menus,
+        partialWarnings: warnings,
+      ),
+      {
+        for (final field in const ['processes', 'todos', 'menus'])
+          field: sectionSuccess[field] == true,
+      },
     );
   }
 
   void close() {
     dio.close();
   }
+}
+
+/// Records transport success independently of empty, successful lists.
+class StudentAffairsFetchResult extends StudentAffairsSnapshot {
+  StudentAffairsFetchResult(
+    StudentAffairsSnapshot snapshot,
+    Map<String, bool> success,
+  ) : sectionSuccess = Map.unmodifiable(success),
+      super(
+        processes: snapshot.processes,
+        todos: snapshot.todos,
+        menus: snapshot.menus,
+        processTotal: snapshot.processTotal,
+        todoTotal: snapshot.todoTotal,
+        partialWarnings: snapshot.partialWarnings,
+      );
+  final Map<String, bool> sectionSuccess;
+}
+
+StudentAffairsSnapshot mergeStudentAffairsSnapshot(
+  StudentAffairsSnapshot next,
+  StudentAffairsSnapshot? previous,
+) {
+  if (previous == null || next.partialWarnings.isEmpty) return next;
+  final success = next is StudentAffairsFetchResult
+      ? next.sectionSuccess
+      : const <String, bool>{};
+  final json = next.toJson();
+  final old = previous.toJson();
+  for (final field in const ['processes', 'todos', 'menus']) {
+    if (success[field] != true) json[field] = old[field];
+  }
+  if (success['processes'] != true) json['processTotal'] = old['processTotal'];
+  if (success['todos'] != true) json['todoTotal'] = old['todoTotal'];
+  return StudentAffairsSnapshot.fromJson(json);
 }

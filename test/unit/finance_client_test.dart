@@ -372,6 +372,25 @@ void main() {
     });
   });
 
+  for (final failed in ['currentFees', 'receipts', 'bankOrders']) {
+    test('partial finance preserves $failed while successful empty lists replace old data', () {
+      final old = FinanceSnapshot.fromJson({
+        'fetchedAt': '2026-12-03T08:00:00Z',
+        'currentFees': [{'name': '旧费用', 'arrearsAmount': 100}],
+        'receipts': [{'name': '旧票据'}],
+        'bankOrders': [{'orderNo': 'old-order'}],
+      });
+      final next = FinanceFetchResult(FinanceSnapshot(fetchedAt: DateTime(2026, 12, 3, 9),
+        partialWarnings: const ['部分读取失败']), {
+        'currentFees': failed != 'currentFees', 'receipts': failed != 'receipts', 'bankOrders': failed != 'bankOrders',
+      });
+      final merged = mergeFinanceSnapshot(next, old);
+      expect(merged.toJson()[failed], old.toJson()[failed]);
+      expect(merged.currentFees.length + merged.receipts.length + merged.bankOrders.length, 1);
+      expect(merged.fetchedAt, old.fetchedAt);
+    });
+  }
+
   group('FinanceNotifier SWR behavior', () {
     const identity = (ownerId: 1, userId: 42, assistId: null);
 
@@ -403,11 +422,21 @@ void main() {
       });
 
       var shouldFail = false;
+      var partial = false;
       var now = DateTime(2026, 12, 1, 9, 10); // Fresh (within 30m window)
       final stub = _StubFinanceClient(
         onFetch: () async {
           if (shouldFail) {
             throw const FormatException('财务系统维护中');
+          }
+          if (partial) {
+            return FinanceFetchResult(
+              FinanceSnapshot(
+                fetchedAt: now,
+                partialWarnings: const ['fees failed'],
+              ),
+              {'currentFees': false, 'receipts': true, 'bankOrders': true},
+            );
           }
           return FinanceSnapshot(
             currentFees: const [],
@@ -448,6 +477,27 @@ void main() {
       final initial = await container.read(financeProvider.future);
       expect(initial.totalArrears, 5000.0);
       expect(stub.fetchCalls, 0);
+
+      partial = true;
+      await container.read(financeProvider.notifier).refresh();
+      expect(container.read(financeProvider).requireValue.totalArrears, 5000);
+      expect(container.read(financeProvider.notifier).fetchedAt, cachedAt);
+      final prefs = await SharedPreferences.getInstance();
+      final saved =
+          jsonDecode(prefs.getString(financeCacheKey(identity))!) as Map;
+      expect(saved['fetchedAt'], cachedAt.toIso8601String());
+      expect(
+        FinanceSnapshot.fromJson(
+          Map<String, dynamic>.from(saved['snapshot'] as Map),
+        ).totalArrears,
+        5000,
+      );
+      expect(
+        container.read(financeProvider).requireValue.partialWarnings,
+        isNotEmpty,
+      );
+      partial = false;
+      now = now.add(const Duration(seconds: 20));
 
       // Manual refresh fails -> cached snapshot is preserved and warning is set.
       shouldFail = true;

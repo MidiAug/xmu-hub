@@ -25,6 +25,7 @@ final financeProvider =
 
 class FinanceNotifier extends ScopedSwrNotifier<FinanceSnapshot> {
   FinanceClient? _client;
+  DateTime? _previousSuccessAt;
 
   @override
   CacheDomain get domain => CacheDomain.finance;
@@ -35,12 +36,14 @@ class FinanceNotifier extends ScopedSwrNotifier<FinanceSnapshot> {
 
   @override
   void onIdentityReset(BrowserIdentity next) {
+    _previousSuccessAt = null;
     _client?.close();
     _client = null;
   }
 
   @override
   void onDisposeResources() {
+    _previousSuccessAt = null;
     _client?.close();
     _client = null;
   }
@@ -73,15 +76,20 @@ class FinanceNotifier extends ScopedSwrNotifier<FinanceSnapshot> {
 
   @override
   Duration freshFor(FinanceSnapshot value, DateTime now) =>
-      CachePolicy.financeFreshFor;
+      value.partialWarnings.isEmpty
+      ? CachePolicy.financeFreshFor
+      : Duration.zero;
 
   @override
-  String? computeContentHash(FinanceSnapshot value) => jsonEncode({
-    'currentFees': value.currentFees.map((e) => e.toJson()).toList(),
-    'receipts': value.receipts.map((e) => e.toJson()).toList(),
-    'bankOrders': value.bankOrders.map((e) => e.toJson()).toList(),
-    'partialWarnings': value.partialWarnings,
-  });
+  String? computeContentHash(FinanceSnapshot value) =>
+      value.partialWarnings.isNotEmpty
+      ? null
+      : jsonEncode({
+          'currentFees': value.currentFees.map((e) => e.toJson()).toList(),
+          'receipts': value.receipts.map((e) => e.toJson()).toList(),
+          'bankOrders': value.bankOrders.map((e) => e.toJson()).toList(),
+          'partialWarnings': value.partialWarnings,
+        });
 
   @override
   Future<FinanceSnapshot> fetchRemote(
@@ -89,7 +97,11 @@ class FinanceNotifier extends ScopedSwrNotifier<FinanceSnapshot> {
     BrowserIdentity identity,
   ) async {
     final client = await _connected(revision);
-    return client.fetchSnapshot();
+    _previousSuccessAt = fetchedAt;
+    return mergeFinanceSnapshot(
+      await client.fetchSnapshot(),
+      state.valueOrNull,
+    );
   }
 
   @override
@@ -105,9 +117,24 @@ class FinanceNotifier extends ScopedSwrNotifier<FinanceSnapshot> {
       financeCacheKey(identity),
       jsonEncode({
         'snapshot': value.toJson(),
-        'fetchedAt': fetchedAt.toIso8601String(),
+        'fetchedAt': _successStamp(value, fetchedAt).toIso8601String(),
       }),
     );
+  }
+
+  DateTime _successStamp(FinanceSnapshot value, DateTime stamp) =>
+      value.partialWarnings.isEmpty
+      ? stamp
+      : _previousSuccessAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void onCacheWritten(
+    BrowserIdentity identity,
+    FinanceSnapshot value,
+    DateTime fetchedAt,
+  ) {
+    // The shared base stamps a completed fetch; partial data is not a complete success.
+    this.fetchedAt = _successStamp(value, fetchedAt);
   }
 
   Future<FinanceClient> _connected(int revision) async {

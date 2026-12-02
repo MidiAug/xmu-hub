@@ -17,36 +17,36 @@ import 'ta_widgets.dart';
 export 'ta_assignment_page.dart';
 
 class TaGradingPage extends ConsumerWidget {
-  const TaGradingPage({super.key});
+  const TaGradingPage({super.key, this.embedded = false});
+  final bool embedded;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repository = ref.watch(taRepositoryProvider);
     final courses = ref.watch(currentTeachingCoursesProvider);
-    return SubpageScaffold(
-      title: taIsMobile(context) ? '助教作业' : '修改作业',
-      body: repository.when(
-        skipLoadingOnReload: repository.hasValue,
-        skipLoadingOnRefresh: repository.hasValue,
+    final body = repository.when(
+      skipLoadingOnReload: repository.hasValue,
+      skipLoadingOnRefresh: repository.hasValue,
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => TaFailureView(
+        error: e,
+        retry: () => ref.invalidate(taRepositoryProvider),
+      ),
+      data: (repo) => courses.when(
+        skipLoadingOnReload: courses.hasValue,
+        skipLoadingOnRefresh: courses.hasValue,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => TaFailureView(
           error: e,
-          retry: () => ref.invalidate(taRepositoryProvider),
+          retry: () => ref.invalidate(currentTeachingCoursesProvider),
         ),
-        data: (repo) => courses.when(
-          skipLoadingOnReload: courses.hasValue,
-          skipLoadingOnRefresh: courses.hasValue,
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => TaFailureView(
-            error: e,
-            retry: () => ref.invalidate(currentTeachingCoursesProvider),
-          ),
-          data: (items) => _TaCourses(
-            key: ObjectKey(repo),
-            repository: repo,
-            courses: items,
-          ),
-        ),
+        data: (items) =>
+            _TaCourses(key: ObjectKey(repo), repository: repo, courses: items),
       ),
+    );
+    if (embedded) return body;
+    return SubpageScaffold(
+      title: taIsMobile(context) ? '助教作业' : '修改作业',
+      body: body,
     );
   }
 }
@@ -261,9 +261,7 @@ class _TaCoursesState extends State<_TaCourses> {
                               ? p.selected
                               : p.controlPressed,
                           borderColor: p.borderStrong,
-                          borderRadius: BorderRadius.circular(
-                            AppRadii.control,
-                          ),
+                          borderRadius: BorderRadius.circular(AppRadii.control),
                           padding: const EdgeInsets.all(12),
                           onTap: () {
                             final id = int.tryParse(c.id);
@@ -278,9 +276,7 @@ class _TaCoursesState extends State<_TaCourses> {
                                     ? AppIcons.checkCircle
                                     : AppIcons.person,
                                 size: 16,
-                                color: c.id == '$_course'
-                                    ? p.primary
-                                    : p.muted,
+                                color: c.id == '$_course' ? p.primary : p.muted,
                               ),
                               const SizedBox(width: 8),
                               Expanded(child: AppTruncatedText(c.title)),

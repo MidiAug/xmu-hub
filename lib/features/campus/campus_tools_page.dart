@@ -19,8 +19,7 @@ import 'package:xmu_rollcall/features/location/account_campus_atlas_page.dart';
 import 'package:xmu_rollcall/features/logistics/logistics_page.dart';
 import 'package:xmu_rollcall/features/shuttle/shuttle_page.dart';
 import 'package:xmu_rollcall/features/student_affairs/student_affairs_page.dart';
-import 'package:xmu_rollcall/features/ta_grading/ta_grading_page.dart';
-import 'package:xmu_rollcall/features/ta_grading/ta_widgets.dart';
+import 'package:xmu_rollcall/features/ta_management/ta_center_page.dart';
 import 'campus_guides_page.dart';
 import 'hubs/campus_academic_hub_page.dart';
 import 'hubs/campus_notices_hub_page.dart';
@@ -164,12 +163,12 @@ List<CampusTool> get campusTools => <CampusTool>[
   ),
   CampusTool(
     id: 'ta-grading',
-    title: '修改作业',
-    description: '助教查看作业进度、打包下载与 CSV 批量评分',
+    title: '助教中心',
+    description: '作业批改、助教申请、考核与教学班检索',
     icon: AppIcons.serviceGrading,
     group: CampusToolGroup.teaching,
     tone: AppServiceTone.amber,
-    page: (_) => const TaGradingPage(),
+    page: (_) => const TaCenterPage(),
   ),
 ];
 
@@ -241,15 +240,8 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                     Widget buildTile(CampusTool tool, {double? width}) {
                       final tile = AppServiceTile(
                         key: ValueKey('tool-${tool.id}'),
-                        title:
-                            tool.id == 'ta-grading' && taIsMobile(context)
-                            ? '助教作业'
-                            : tool.title,
-                        description: tool.id == 'ta-grading'
-                            ? taIsMobile(context)
-                                  ? '提交情况与批改进度'
-                                  : '作业打包下载与批量评分'
-                            : tool.description,
+                        title: tool.title,
+                        description: tool.description,
                         icon: tool.icon,
                         tone: tool.tone,
                         trailing: tool.trailing,
@@ -331,9 +323,7 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                       return SettingsRow(
                         key: ValueKey('tool-${tool.id}'),
                         leading: AppSettingsGlyph(mobileGlyphFor(tool.id)),
-                        title: tool.id == 'ta-grading' && taIsMobile(context)
-                            ? '助教作业'
-                            : tool.title,
+                        title: tool.title,
                         trailing: trailingWidget,
                         onTap: () =>
                             AppPageRoutes.push(context, tool.page(context)),
@@ -450,7 +440,9 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                               tools.where(
                                 (t) => t.group == CampusToolGroup.campus,
                               ),
-                              featuredFullWidth: touch ? lifeServicesTool : null,
+                              featuredFullWidth: touch
+                                  ? lifeServicesTool
+                                  : null,
                             ),
                             if (hasTaCourses) ...[
                               const SizedBox(height: AppSpace.md),

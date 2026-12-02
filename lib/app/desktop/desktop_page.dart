@@ -132,6 +132,16 @@ class DesktopPageHeader extends StatelessWidget {
                       child: headerCenter!,
                     ),
                   ],
+                  if (subtitleWidget != null) ...[
+                    const SizedBox(height: 8),
+                    subtitleWidget!,
+                  ] else if (subtitle != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      subtitle!,
+                      style: TextStyle(fontSize: 13, color: p.muted),
+                    ),
+                  ],
                 ],
               ),
             ),

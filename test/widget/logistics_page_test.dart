@@ -133,7 +133,7 @@ void main() {
   }
   testWidgets('tool directory opens the real logistics module', (tester) async {
     await pump(tester, directory: true);
-    final tile = find.byKey(const ValueKey('tool-affairs-hub'));
+    final tile = find.byKey(const ValueKey('tool-logistics'));
     await tester.ensureVisible(tile);
     await tester.tap(tile);
     await tester.pumpAndSettle();
@@ -151,7 +151,7 @@ void main() {
     expect(find.byType(LogisticsRepairForm), findsOneWidget);
     expect(find.text('故障描述'), findsOneWidget);
     await captureDesktopUi(tester, 'logistics-repair-form');
-    await tester.tap(find.byTooltip('返回'));
+    await tester.tap(find.byTooltip('关闭'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('意见反馈'));
     await tester.pumpAndSettle();
@@ -195,6 +195,7 @@ void main() {
       );
     }
     await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
     await tester.tap(target);
     await tester.pumpAndSettle();
   }

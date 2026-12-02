@@ -595,6 +595,10 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
       );
     }
     final p = AppPalette.of(context);
+    // Narrow chrome reserves space for navigation and actions. Keep the
+    // assignment summary on the full content width so dates remain readable.
+    final narrowHeader =
+        MediaQuery.sizeOf(context).width < AppLayout.shellBreakpoint;
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) {
@@ -606,153 +610,175 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
       child: PageScaffold(
         onBack: () => Navigator.of(context).maybePop(),
         title: widget.assignment.title,
-        subtitleWidget: TaAssignmentSummaryBar(assignment: _summary),
+        subtitleWidget: narrowHeader
+            ? null
+            : TaAssignmentSummaryBar(assignment: _summary),
         child: Material(
           color: p.canvas,
-          child: FutureBuilder<void>(
-            future: _loading,
-            builder: (context, snapshot) {
-              if (snapshot.hasError && !_rosterReady) {
-                return TaFailureView(
-                  error: snapshot.error!,
-                  retry: () => setState(() {
-                    _loading = _load();
-                  }),
-                );
-              }
-              if (!_rosterReady) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final visible = _students
-                  .where(
-                    (s) =>
-                        '${s.number} ${s.name}'.contains(_search) &&
-                        (_submissionFilter == 0 ||
-                            (_submissionFilter == 1
-                                ? s.submitted
-                                : !s.submitted)),
-                  )
-                  .toList();
-              final blocked =
-                  _batch.running ||
-                  _importing ||
-                  _zipBusy ||
-                  _savingStudent != null;
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(24, 6, 24, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_building || _zipMessage != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          children: [
-                            if (_building)
-                              const Padding(
-                                padding: EdgeInsets.only(right: 8),
-                                child: SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              ),
-                            Expanded(
-                              child: Text(
-                                _zipMessage ?? '正在打包',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _zipBusy || _zipCoolingDown
-                                  ? null
-                                  : _checkZip,
-                              child: const Text('检查状态'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    Expanded(
-                      child: Card(
-                        key: const ValueKey('ta-roster-workspace'),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (narrowHeader)
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: AppSpace.pageXOf(context),
+                    vertical: AppSpace.xs,
+                  ),
+                  child: TaAssignmentSummaryBar(assignment: _summary),
+                ),
+              Expanded(
+                child: FutureBuilder<void>(
+                  future: _loading,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError && !_rosterReady) {
+                      return TaFailureView(
+                        error: snapshot.error!,
+                        retry: () => setState(() {
+                          _loading = _load();
+                        }),
+                      );
+                    }
+                    if (!_rosterReady) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final visible = _students
+                        .where(
+                          (s) =>
+                              '${s.number} ${s.name}'.contains(_search) &&
+                              (_submissionFilter == 0 ||
+                                  (_submissionFilter == 1
+                                      ? s.submitted
+                                      : !s.submitted)),
+                        )
+                        .toList();
+                    final blocked =
+                        _batch.running ||
+                        _importing ||
+                        _zipBusy ||
+                        _savingStudent != null;
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 6, 24, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_building || _zipMessage != null)
                             Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: _studentToolbar(blocked),
-                            ),
-                            Divider(height: 1, color: p.border),
-                            Expanded(
-                              child: LayoutBuilder(
-                                builder: (context, bounds) {
-                                  final table = Column(
-                                    children: [
-                                      _studentTableRow(
-                                        null,
-                                        visible,
-                                        heading: true,
-                                        blocked: blocked,
-                                      ),
-                                      Expanded(
-                                        child: ListView.builder(
-                                          key: const ValueKey(
-                                            'ta-assignment-scroll',
-                                          ),
-                                          // Rows are single-line. Known extents avoid
-                                          // measuring preceding rows during scrolling.
-                                          // Grow with accessibility text, not row data.
-                                          itemExtent:
-                                              48 *
-                                              (MediaQuery.textScalerOf(
-                                                        context,
-                                                      ).scale(14) /
-                                                      14)
-                                                  .clamp(1.0, double.infinity),
-                                          itemCount: visible.length,
-                                          itemBuilder: (_, i) =>
-                                              _studentTableRow(
-                                                visible[i],
-                                                visible,
-                                                blocked: blocked,
-                                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Row(
+                                children: [
+                                  if (_building)
+                                    const Padding(
+                                      padding: EdgeInsets.only(right: 8),
+                                      child: SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
                                         ),
                                       ),
-                                    ],
-                                  );
-                                  if (bounds.maxWidth >= 760) {
-                                    return table;
-                                  }
-                                  // Desktop ScrollView already provides a themed scrollbar
-                                  // attached to its own horizontal position.
-                                  return SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: SizedBox(
-                                      width: 760,
-                                      height: bounds.maxHeight,
-                                      child: table,
                                     ),
-                                  );
-                                },
+                                  Expanded(
+                                    child: Text(
+                                      _zipMessage ?? '正在打包',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodySmall,
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: _zipBusy || _zipCoolingDown
+                                        ? null
+                                        : _checkZip,
+                                    child: const Text('检查状态'),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
+                          Expanded(
+                            child: Card(
+                              key: const ValueKey('ta-roster-workspace'),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: _studentToolbar(blocked),
+                                  ),
+                                  Divider(height: 1, color: p.border),
+                                  Expanded(
+                                    child: LayoutBuilder(
+                                      builder: (context, bounds) {
+                                        final table = Column(
+                                          children: [
+                                            _studentTableRow(
+                                              null,
+                                              visible,
+                                              heading: true,
+                                              blocked: blocked,
+                                            ),
+                                            Expanded(
+                                              child: ListView.builder(
+                                                key: const ValueKey(
+                                                  'ta-assignment-scroll',
+                                                ),
+                                                // Rows are single-line. Known extents avoid
+                                                // measuring preceding rows during scrolling.
+                                                // Grow with accessibility text, not row data.
+                                                itemExtent:
+                                                    48 *
+                                                    (MediaQuery.textScalerOf(
+                                                              context,
+                                                            ).scale(14) /
+                                                            14)
+                                                        .clamp(
+                                                          1.0,
+                                                          double.infinity,
+                                                        ),
+                                                itemCount: visible.length,
+                                                itemBuilder: (_, i) =>
+                                                    _studentTableRow(
+                                                      visible[i],
+                                                      visible,
+                                                      blocked: blocked,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        );
+                                        if (bounds.maxWidth >= 760) {
+                                          return table;
+                                        }
+                                        // Desktop ScrollView already provides a themed scrollbar
+                                        // attached to its own horizontal position.
+                                        return SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: SizedBox(
+                                            width: 760,
+                                            height: bounds.maxHeight,
+                                            child: table,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '显示 ${visible.length} 人',
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodySmall?.copyWith(color: p.muted),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '显示 ${visible.length} 人',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: p.muted),
-                    ),
-                  ],
+                    );
+                  },
                 ),
-              );
-            },
+              ),
+            ],
           ),
         ),
       ),
@@ -900,9 +926,17 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
       builder: (context, bounds) {
         final filterWidth = (112 * MediaQuery.textScalerOf(context).scale(1))
             .clamp(0.0, bounds.maxWidth);
-        final controlsWidth = 230 + filterWidth + extent * 2 + AppSpace.xs * 3;
         final operationsWidth =
             packWidth + importWidth + selectionWidth + AppSpace.xs * 2;
+        final fixedControlsWidth = filterWidth + extent * 2 + AppSpace.xs * 3;
+        // Let search use the remaining space before moving actions to a new row.
+        final searchWidth =
+            (bounds.maxWidth -
+                    operationsWidth -
+                    AppSpace.md -
+                    fixedControlsWidth)
+                .clamp(120.0, 230.0);
+        final controlsWidth = searchWidth + fixedControlsWidth;
         return Wrap(
           key: const ValueKey('ta-roster-toolbar'),
           spacing: AppSpace.md,
@@ -918,7 +952,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   SizedBox(
-                    width: bounds.maxWidth.clamp(0.0, 230.0),
+                    width: searchWidth.clamp(0.0, bounds.maxWidth),
                     child: AppSearchField(
                       controller: _searchController,
                       compact: true,

@@ -463,6 +463,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                                     if (snapshot.repairs.length > 1)
                                       AppSegmentedControl<_RepairFilter>(
                                         compact: true,
+                                        expanded: narrow,
                                         trackOnTouch: true,
                                         value: _filter,
                                         onChanged: (next) =>

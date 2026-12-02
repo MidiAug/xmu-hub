@@ -112,6 +112,27 @@ class TaAssignmentCountChips extends StatelessWidget {
     final p = AppPalette.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final baseStyle = Theme.of(context).textTheme.bodySmall ?? const TextStyle();
+    final countStyle = baseStyle.copyWith(
+      fontSize: 12,
+      height: 1.2,
+      fontWeight: FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    // Reserve the roster's digit count using the actual font, including when
+    // only part of the roster has submitted or received a grade.
+    final largestCount = [
+      assignment.expected,
+      assignment.submitted,
+      assignment.graded,
+    ].reduce((a, b) => a > b ? a : b);
+    final digits = List.filled(largestCount.toString().length, '8').join();
+    final painter = TextPainter(
+      text: TextSpan(text: '已提交 $digits', style: countStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final countWidth = (painter.width + 18).ceilToDouble();
+    painter.dispose();
     final metrics = [
       (
         '已提交',
@@ -154,7 +175,7 @@ class TaAssignmentCountChips extends StatelessWidget {
         for (final metric in metrics)
           Container(
             constraints: BoxConstraints(
-              minWidth: 80.0 * scale,
+              minWidth: countWidth > 80 * scale ? countWidth : 80 * scale,
             ),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
@@ -169,12 +190,9 @@ class TaAssignmentCountChips extends StatelessWidget {
                 '${metric.$1} ${metric.$2}',
                 maxLines: 1,
                 softWrap: false,
-                style: baseStyle.copyWith(
-                  fontSize: 12,
-                  height: 1.2,
+                style: countStyle.copyWith(
                   color: metric.$5,
                   fontWeight: metric.$6,
-                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
@@ -275,7 +293,7 @@ class TaAssignmentSummaryBar extends StatelessWidget {
           );
         }
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             TaAssignmentCountChips(assignment: assignment),

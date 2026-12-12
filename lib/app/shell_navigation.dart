@@ -21,11 +21,16 @@ class ShellNavigation {
   }
 
   void open(AppDestination destination, {bool popToRoot = true}) {
-    _select?.call(destination, popToRoot: popToRoot);
+    _select?.call(
+      destination == AppDestination.rollcall
+          ? AppDestination.campusTools
+          : destination,
+      popToRoot: popToRoot,
+    );
   }
 
-  /// Show the rollcall hub list (pop nested routes).
+  /// Legacy notification entry for classroom rollcall in Campus.
   void openRollcall({bool popToRoot = true}) {
-    _select?.call(AppDestination.rollcall, popToRoot: popToRoot);
+    open(AppDestination.rollcall, popToRoot: popToRoot);
   }
 }

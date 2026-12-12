@@ -42,7 +42,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             bottomNavigationBar: AppMobileNav(
-              current: AppDestination.rollcall,
+              current: AppDestination.today,
               onSelect: (_) {},
             ),
           ),
@@ -50,10 +50,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       final nav = find.byType(AppMobileNav);
-      expect(tester.getSize(nav).height, 64 + 16 + 22);
+      expect(tester.getSize(nav).height, 64 + 18 + 8 + 22);
       tester.view.viewInsets = const FakeViewPadding(bottom: 200);
       await tester.pumpAndSettle();
-      expect(tester.getSize(nav).height, 64 + 16 + 22);
+      expect(tester.getSize(nav).height, 64 + 18 + 8 + 22);
       expect(tester.takeException(), isNull);
     },
   );
@@ -109,6 +109,7 @@ void main() {
                             current: AppDestination.settings,
                             onSelect: (_) {},
                             hasUpdate: value.update,
+                            hasPendingPlace: value.pending,
                           ),
                   ),
                 ),
@@ -125,7 +126,10 @@ void main() {
           final position = tester.getRect(myTab);
           final badge = desktop
               ? find.byKey(const ValueKey('desktop-notice-settings'))
-              : find.descendant(of: nav, matching: find.byType(Badge));
+              : find.descendant(
+                  of: find.byTooltip('有新版本可更新'),
+                  matching: find.byType(Badge),
+                );
           hints.value = (pending: false, update: true);
           await tester.pumpAndSettle();
           expect(badge, findsOneWidget);
@@ -195,6 +199,14 @@ void main() {
               tester.getRect(tip).contains(tester.getCenter(find.text('课表'))),
               isTrue,
             );
+          } else {
+            expect(
+              find.descendant(
+                of: find.byTooltip('有上课地点未定位，请在地图上标记'),
+                matching: find.byIcon(AppIcons.calendarSelected),
+              ),
+              findsOneWidget,
+            );
           }
           expect(badge, findsOneWidget);
           expect(find.byTooltip('有新版本可更新'), findsOneWidget);
@@ -207,6 +219,9 @@ void main() {
           expect(badge, findsNothing);
           expect(tester.takeException(), isNull);
         },
+        variant: TargetPlatformVariant.only(
+          desktop ? TargetPlatform.windows : TargetPlatform.android,
+        ),
       );
     }
   }

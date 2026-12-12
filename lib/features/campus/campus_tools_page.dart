@@ -7,6 +7,7 @@ import 'package:xmu_rollcall/app/app_settings_glyph.dart';
 import 'package:xmu_rollcall/app/chrome.dart';
 import 'package:xmu_rollcall/app/destinations.dart';
 import 'package:xmu_rollcall/app/shell_tab_scope.dart';
+import 'package:xmu_rollcall/app/shell_destination_scope.dart';
 import 'package:xmu_rollcall/core/theme/app_tokens.dart';
 import 'package:xmu_rollcall/features/academic/academic_progress_page.dart';
 import 'package:xmu_rollcall/features/agenda/agenda_nudge_bar.dart';
@@ -59,6 +60,24 @@ class CampusTool {
   final Widget? trailing;
 }
 
+/// The hub still uses its original tab identity to suspend work when hidden.
+Widget classroomRollcallPage(BuildContext context) {
+  final host = ShellTabDestination.maybeOf(context);
+  if (host == null) return const RollcallHubPage();
+  return Builder(
+    builder: (context) {
+      final shell = ShellTabScope.of(context);
+      return ShellTabScope(
+        current: shell.isActive(host) ? AppDestination.rollcall : shell.current,
+        hasGlobalIdentityControl: shell.hasGlobalIdentityControl,
+        retapEpoch: shell.retapEpoch,
+        retapDestination: null,
+        child: const RollcallHubPage(),
+      );
+    },
+  );
+}
+
 // A getter lets hot reload pick up newly added built-in tools as well.
 List<CampusTool> get campusTools => <CampusTool>[
   CampusTool(
@@ -104,7 +123,7 @@ List<CampusTool> get campusTools => <CampusTool>[
     description: '本人课堂数字、二维码与雷达签到',
     icon: AppIcons.rollcallSelected,
     group: CampusToolGroup.academic,
-    page: (_) => const RollcallHubPage(),
+    page: classroomRollcallPage,
   ),
   CampusTool(
     id: 'life-services',

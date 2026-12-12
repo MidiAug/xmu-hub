@@ -90,7 +90,7 @@ void main() {
   );
 
   test(
-    'test click restores current page; discovery click opens rollcall root',
+    'test click restores current page; discovery click opens campus root',
     () async {
       final destinations = <AppDestination>[];
       void select(AppDestination destination, {bool popToRoot = false}) {
@@ -112,7 +112,7 @@ void main() {
         DesktopShell.discoveryNotificationId,
       );
       expect(calls, containsAllInOrder(['show', 'focus']));
-      expect(destinations, [AppDestination.rollcall]);
+      expect(destinations, [AppDestination.campusTools]);
     },
   );
 

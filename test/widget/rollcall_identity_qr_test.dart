@@ -4,6 +4,7 @@ import 'package:xmu_rollcall/features/monitor/detection_window_setting.dart';
 import 'dart:ui' show PointerDeviceKind;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -262,7 +263,15 @@ class _StartMonitor extends MonitorController {
   }
 }
 
+Future<void> openClassroomRollcall(WidgetTester tester) async {
+  final shortcut = find.byKey(const ValueKey('today-action-rollcall'));
+  await tester.ensureVisible(shortcut);
+  await tester.tap(shortcut);
+  await tester.pumpAndSettle();
+}
+
 Future<void> openHistory(WidgetTester tester) async {
+  await openClassroomRollcall(tester);
   if (find.byTooltip('签到记录').evaluate().isNotEmpty) {
     await tester.tap(find.byTooltip('签到记录'));
   } else {
@@ -306,6 +315,9 @@ void main() {
       ProviderScope(
         overrides: [
           secureStoreProvider.overrideWithValue(store),
+          appCapabilitiesProvider.overrideWithValue(
+            const AppCapabilities.internalFull(),
+          ),
           homeworkTodosProvider.overrideWith(_Todos.new),
           courseHistoryProvider.overrideWith(_History.new),
           homeworkOverviewProvider.overrideWith(_AccountHomework.new),
@@ -431,6 +443,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('主号'), findsOneWidget);
+    await openClassroomRollcall(tester);
     await captureDesktopUi(tester, 'sidebar-rollcall');
     Navigator.of(tester.element(find.byType(RollcallHubPage))).push(
       MaterialPageRoute<void>(
@@ -442,10 +455,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('未签同学').last);
     await tester.pumpAndSettle();
+    await openClassroomRollcall(tester);
     expect(find.text('协助课程'), findsOneWidget);
     expect(find.text('旧账号签到详情'), findsNothing);
     expect(service.sessions, contains(2));
-    await tester.tap(find.text('作业').first);
+    await tester.tap(
+      find.descendant(of: find.byType(AppSidebar), matching: find.text('待办')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('未签同学'), findsOneWidget);
     expect(find.text('协助作业'), findsOneWidget);
@@ -481,10 +497,14 @@ void main() {
     expect(find.text('旧账号作业详情'), findsNothing);
     expect(refresh, findsOneWidget);
     expect(find.text('主号'), findsOneWidget);
-    await tester.tap(find.text('签到').first);
+    await tester.tap(
+      find.descendant(of: find.byType(AppSidebar), matching: find.text('今日')),
+    );
     await tester.pumpAndSettle();
     expect(refresh, findsNothing);
-    await tester.tap(find.text('作业').first);
+    await tester.tap(
+      find.descendant(of: find.byType(AppSidebar), matching: find.text('待办')),
+    );
     await tester.pumpAndSettle();
     final container = ProviderScope.containerOf(
       tester.element(find.byType(HomeworkHubPage)),
@@ -500,7 +520,7 @@ void main() {
     testWidgets(
       'tab changes reset routes, filters and scroll at $width',
       (tester) async {
-        tester.view.physicalSize = Size(width, 640);
+        tester.view.physicalSize = Size(width, 480);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
@@ -580,6 +600,13 @@ void main() {
         ShellNavigation.instance.open(AppDestination.homework);
         await tester.pumpAndSettle();
         expect(find.byType(AppMenuOption), findsNothing);
+        if (width >= 600) {
+          // Desktop preserves nested stacks until the active tab is reselected.
+          expect(oldHistory.mounted, isTrue);
+          await select('今日');
+          await select('今日');
+          await select('待办');
+        }
         expect(find.byType(HistoryPage, skipOffstage: false), findsNothing);
         expect(oldHistory.mounted, isFalse);
         expect(find.byTooltip('返回'), findsNothing);
@@ -592,7 +619,7 @@ void main() {
           container.read(activeRollcallsProvider(null).notifier),
           same(cached),
         );
-        await select('签到');
+        await select('今日');
         expect(find.byType(HistoryPage), findsNothing);
         await openHistory(tester);
         await tester.pumpAndSettle();
@@ -612,7 +639,7 @@ void main() {
         list.controller!.jumpTo(80);
         await tester.pumpAndSettle();
         expect(list.controller!.offset, greaterThan(0));
-        await select('作业');
+        await select('待办');
         Future<void> selectMyWithoutScrollFrame() async {
           double? paintedOffset;
           bool? paintedScrolling;
@@ -652,8 +679,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byTooltip('返回'), findsNothing);
         await select(width < 600 ? '我的' : '设置');
+        if (width >= 600) {
+          expect(find.text('设置详情内容'), findsOneWidget);
+          await select('设置');
+        }
         expect(find.text('设置详情内容', skipOffstage: false), findsNothing);
-        await select('作业');
+        await select('待办');
         Navigator.of(tester.element(find.byType(HomeworkHubPage))).push(
           MaterialPageRoute<void>(
             builder: (_) =>
@@ -661,7 +692,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await select('作业');
+        await select('待办');
         expect(find.text('作业详情内容', skipOffstage: false), findsNothing);
         // Repeated fast selections must not leave a stale title-bar claim.
         await tester.tap(
@@ -671,8 +702,11 @@ void main() {
           ),
         );
         await tester.pump();
-        await tester.tap(find.descendant(of: nav, matching: find.text('签到')));
-        await tester.pumpAndSettle();
+        await select('今日');
+        if (width >= 600) {
+          expect(find.byType(HistoryPage), findsOneWidget);
+          await select('今日');
+        }
         expect(find.byTooltip('返回'), findsNothing);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
@@ -716,7 +750,7 @@ void main() {
           find.byKey(const ValueKey('location-note-input')),
           '未保存的教室',
         );
-        await select('作业');
+        await select('待办');
         expect(find.text('放弃未保存的修改？'), findsOneWidget);
         await tester.tap(find.text('继续编辑'));
         await tester.pumpAndSettle();
@@ -736,9 +770,13 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await select('作业');
+        await select('待办');
         expect(find.text('放弃未保存的修改？'), findsNothing);
-        expect(find.byType(MapPickPanel, skipOffstage: false), findsNothing);
+        expect(find.byType(MapPickPanel), findsNothing);
+        expect(
+          find.byType(MapPickPanel, skipOffstage: false),
+          width < 600 ? findsNothing : findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },
@@ -755,6 +793,7 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         await show(tester, const AdaptiveShell());
+        await openClassroomRollcall(tester);
         var busy = true;
         final nav = find.byType(width < 600 ? AppMobileNav : AppSidebar);
         Navigator.of(tester.element(find.byType(RollcallHubPage))).push(
@@ -771,7 +810,7 @@ void main() {
           expect(nav, findsNothing);
           ShellNavigation.instance.open(AppDestination.homework);
         } else {
-          await tester.tap(find.descendant(of: nav, matching: find.text('作业')));
+          await tester.tap(find.descendant(of: nav, matching: find.text('待办')));
         }
         await tester.pumpAndSettle();
         expect(find.text('正在保存'), findsOneWidget);
@@ -781,10 +820,14 @@ void main() {
         if (width < 600) {
           ShellNavigation.instance.open(AppDestination.homework);
         } else {
-          await tester.tap(find.descendant(of: nav, matching: find.text('作业')));
+          await tester.tap(find.descendant(of: nav, matching: find.text('待办')));
         }
         await tester.pumpAndSettle();
-        expect(find.text('正在保存', skipOffstage: false), findsNothing);
+        expect(find.text('正在保存'), findsNothing);
+        expect(
+          find.text('正在保存', skipOffstage: false),
+          width < 600 ? findsNothing : findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },

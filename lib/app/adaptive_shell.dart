@@ -36,8 +36,8 @@ class AdaptiveShell extends StatefulWidget {
 }
 
 class _AdaptiveShellState extends State<AdaptiveShell> {
-  AppDestination _current = AppDestination.rollcall;
-  final _visited = <AppDestination>{AppDestination.rollcall};
+  AppDestination _current = AppDestination.today;
+  final _visited = <AppDestination>{AppDestination.today};
   int _retapEpoch = 0;
   AppDestination? _retapDestination;
 
@@ -140,6 +140,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
       builder: (context, ref, _) => AppMobileNav(
         current: current,
         onSelect: _onSelect,
+        hasPendingPlace: ref.watch(
+          unmatchedRoomsProvider.select((rooms) => rooms.isNotEmpty),
+        ),
         homeworkCount: Theme.of(context).platform == TargetPlatform.android
             ? ref
                       .watch(homeworkBadgeCountProvider)
@@ -302,7 +305,8 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                                     onChanged: (value) {
                                       // Detail routes are bound to the identity they opened with.
                                       for (final d in [
-                                        AppDestination.rollcall,
+                                        AppDestination.today,
+                                        AppDestination.campusTools,
                                         AppDestination.homework,
                                       ]) {
                                         _navKeys[d]?.currentState?.popUntil(

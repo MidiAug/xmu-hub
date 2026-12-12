@@ -1,3 +1,5 @@
+import 'package:xmu_rollcall/app/shell_navigation.dart';
+import 'package:xmu_rollcall/features/campus/today_home_page.dart';
 import 'package:xmu_rollcall/features/campus/campus_tools_page.dart';
 import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
 import 'package:xmu_rollcall/features/location/place_providers.dart';
@@ -155,7 +157,6 @@ void main() {
           }),
         ],
       );
-      addTearDown(scope.dispose);
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: scope,
@@ -179,6 +180,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(scope.read(unmatchedRoomsProvider), isEmpty);
       expect(hint, findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      scope.dispose();
       expect(tester.takeException(), isNull);
     },
   );
@@ -288,7 +291,7 @@ void main() {
             : tester.widget<AppSidebar>(nav).current,
         AppDestination.settings,
       );
-      await tester.tap(find.descendant(of: nav, matching: find.text('签到')));
+      await tester.tap(find.descendant(of: nav, matching: find.text('今日')));
       await tester.pumpAndSettle();
       expect(badges, findsOneWidget);
       expect(service.checks, 2); // Switching tabs does not check again.
@@ -338,13 +341,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AppMobileNav), findsOneWidget);
-    expect(find.text('签到'), findsWidgets);
-    expect(find.text('作业'), findsWidgets);
-    expect(find.text('我的'), findsWidgets);
     final nav = find.byType(AppMobileNav);
-    expect(find.descendant(of: nav, matching: find.text('工具')), findsOneWidget);
+    expect(tester.widget<AppMobileNav>(nav).current, AppDestination.today);
+    expect(find.byType(TodayHomePage), findsOneWidget);
+    expect(mobileDestinations.map((d) => d.label), [
+      '今日',
+      '课表',
+      '待办',
+      '校园',
+      '我的',
+    ]);
+    for (final d in mobileDestinations) {
+      expect(
+        find.descendant(of: nav, matching: find.text(d.label)),
+        findsOneWidget,
+      );
+    }
     expect(find.byType(CampusToolsPage), findsNothing);
-    await tester.tap(find.descendant(of: nav, matching: find.text('工具')));
+    await tester.tap(find.descendant(of: nav, matching: find.text('校园')));
     await tester.pumpAndSettle();
     expect(find.byType(CampusToolsPage), findsOneWidget);
     expect(find.text('学业档案'), findsOneWidget);
@@ -353,7 +367,7 @@ void main() {
       AppDestination.campusTools,
     );
     expect(find.text('校园工具'), findsNothing);
-    await tester.tap(find.descendant(of: nav, matching: find.text('签到')));
+    await tester.tap(find.descendant(of: nav, matching: find.text('今日')));
     await tester.pumpAndSettle();
     expect(find.byType(CampusToolsPage), findsNothing);
     expect(tester.takeException(), isNull);
@@ -376,9 +390,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AppSidebar), findsOneWidget);
-    expect(find.text('签到'), findsWidgets);
-    expect(find.text('作业'), findsWidgets);
-    expect(find.text(PlatformHooks.isDesktop ? '设置' : '我的'), findsWidgets);
+    final nav = find.byType(AppSidebar);
+    expect(tester.widget<AppSidebar>(nav).current, AppDestination.today);
+    expect(find.byType(TodayHomePage), findsOneWidget);
+    expect(desktopDestinations, mobileDestinations);
+    for (final d in desktopDestinations) {
+      expect(
+        find.descendant(of: nav, matching: find.text(d.desktopLabel)),
+        findsOneWidget,
+      );
+    }
+    ShellNavigation.instance.open(AppDestination.rollcall);
+    await tester.pumpAndSettle();
+    expect(tester.widget<AppSidebar>(nav).current, AppDestination.campusTools);
+    expect(find.byType(CampusToolsPage), findsOneWidget);
     expect(find.text('XMU TronClass'), findsNothing);
   });
 
@@ -411,11 +436,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('厦大签到'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('签到记录'));
+      await tester.tap(
+        find.descendant(of: find.byType(AppSidebar), matching: find.text('设置')),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('数据与诊断'));
+      await tester.tap(find.text('数据与诊断'));
       await tester.pumpAndSettle();
 
-      expect(find.text('签到记录'), findsWidgets);
+      expect(find.text('数据与诊断'), findsWidgets);
       expect(find.byTooltip('返回'), findsOneWidget);
       expect(find.text('厦大签到'), findsOneWidget);
       expect(
@@ -442,7 +471,7 @@ void main() {
       expect(find.text('厦大签到'), findsOneWidget);
       oldBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('签到记录'));
+      await tester.tap(find.text('数据与诊断'));
       await tester.pumpAndSettle();
       await mouseBack(tester);
       expect(find.byTooltip('返回'), findsNothing);

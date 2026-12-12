@@ -179,12 +179,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       final selected = find.ancestor(
-        of: find.text('工具'),
+        of: find.text('校园'),
         matching: find.byType(TextButton),
       );
       final rect = tester.getRect(selected);
       final firstItem = find.ancestor(
-        of: find.text('签到'),
+        of: find.text('今日'),
         matching: find.byType(TextButton),
       );
       expect(
@@ -226,7 +226,7 @@ void main() {
       await mouse.up();
       await tester.pumpAndSettle();
       expect(await pixel(tester, capture, sample), idle);
-      final other = find.widgetWithText(TextButton, '作业');
+      final other = find.widgetWithText(TextButton, '待办');
       final otherRect = tester.getRect(other);
       final otherSample = Offset(otherRect.right - 20, otherRect.center.dy);
       await mouse.moveTo(const Offset(600, 500));

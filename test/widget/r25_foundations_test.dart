@@ -64,7 +64,7 @@ void main() {
             addTearDown(tester.view.resetPhysicalSize);
             addTearDown(tester.view.resetDevicePixelRatio);
             final capture = GlobalKey();
-            var current = AppDestination.rollcall;
+            var current = AppDestination.today;
             var searches = 0;
             await tester.pumpWidget(
               MaterialApp(
@@ -88,7 +88,7 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(find.byType(AppGlassSurface), findsNWidgets(2));
-            await tester.tap(find.text('工具'));
+            await tester.tap(find.text('校园'));
             await tester.pumpAndSettle();
             expect(current, AppDestination.campusTools);
             await tester.tap(

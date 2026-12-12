@@ -314,6 +314,7 @@ class AppMobileNav extends StatelessWidget {
     required this.current,
     required this.onSelect,
     this.hasUpdate = false,
+    this.hasPendingPlace = false,
     this.homeworkCount = 0,
     this.onSearch,
   });
@@ -321,6 +322,7 @@ class AppMobileNav extends StatelessWidget {
   final AppDestination current;
   final ValueChanged<AppDestination> onSelect;
   final bool hasUpdate;
+  final bool hasPendingPlace;
   final int homeworkCount;
   final VoidCallback? onSearch;
 
@@ -364,7 +366,7 @@ class AppMobileNav extends StatelessWidget {
                   LayoutBuilder(
                     builder: (context, bounds) {
                       final slot = bounds.maxWidth / mobileDestinations.length;
-                      const inset = 5.0;
+                      final inset = slot < 64 ? 3.0 : 5.0;
                       final highlightHeight = bounds.maxHeight - inset * 2;
                       final index = mobileDestinations.indexOf(current);
                       return Stack(
@@ -407,6 +409,9 @@ class AppMobileNav extends StatelessWidget {
                                     hasUpdate:
                                         hasUpdate &&
                                         d == AppDestination.settings,
+                                    hasPendingPlace:
+                                        hasPendingPlace &&
+                                        d == AppDestination.timetable,
                                     count: d == AppDestination.homework
                                         ? homeworkCount
                                         : 0,
@@ -451,6 +456,7 @@ class _MobileItem extends StatefulWidget {
     required this.selected,
     required this.onTap,
     required this.hasUpdate,
+    required this.hasPendingPlace,
     this.count = 0,
     this.floating = false,
   });
@@ -459,6 +465,7 @@ class _MobileItem extends StatefulWidget {
   final bool selected;
   final VoidCallback onTap;
   final bool hasUpdate;
+  final bool hasPendingPlace;
   final int count;
   final bool floating;
 
@@ -483,7 +490,8 @@ class _MobileItemState extends State<_MobileItem> {
           : widget.destination.selectedIcon,
       size: 25,
       color: color,
-      hasUpdate: widget.hasUpdate,
+      hasUpdate: widget.hasUpdate || widget.hasPendingPlace,
+      hint: widget.hasPendingPlace ? '有上课地点未定位，请在地图上标记' : '有新版本可更新',
       dotSize: 5,
     );
     return Semantics(
@@ -517,7 +525,7 @@ class _MobileItemState extends State<_MobileItem> {
                 if (widget.count > 0)
                   Badge(
                     key: const ValueKey('mobile-nav-count'),
-                    offset: const Offset(8, -4),
+                    offset: const Offset(2, -4),
                     isLabelVisible: widget.count > 0,
                     label: Text(widget.count > 99 ? '99+' : '${widget.count}'),
                     backgroundColor: p.danger,

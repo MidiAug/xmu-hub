@@ -1,7 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_hub_page.dart';
+import 'package:xmu_rollcall/app/app_page_routes.dart';
+import 'package:xmu_rollcall/features/campus/today_home_page.dart';
 import 'package:xmu_rollcall/features/homework/homework_hub_page.dart';
 import 'package:xmu_rollcall/features/settings/settings_page.dart';
 import 'package:xmu_rollcall/features/settings/courses_page.dart';
@@ -18,8 +19,11 @@ class AppModule {
 /// Single registry owns each module's page and its stable navigation identity.
 final appModules = <AppModule>[
   AppModule(
-    destination: AppDestination.rollcall,
-    page: (_) => const RollcallHubPage(),
+    destination: AppDestination.today,
+    page: (context) => TodayHomePage(
+      onRollcall: () =>
+          AppPageRoutes.push(context, classroomRollcallPage(context)),
+    ),
   ),
   AppModule(
     destination: AppDestination.homework,

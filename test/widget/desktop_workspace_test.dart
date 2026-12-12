@@ -487,6 +487,10 @@ void main() {
         );
         await tester.pumpAndSettle();
         final sidebar = find.byType(AppSidebar);
+        final shortcut = find.byKey(const ValueKey('today-action-rollcall'));
+        await tester.ensureVisible(shortcut);
+        await tester.tap(shortcut);
+        await tester.pumpAndSettle();
         expect(
           find.descendant(of: sidebar, matching: find.byType(BrandMark)),
           findsNothing,
@@ -613,11 +617,11 @@ void main() {
         final loads = attendance.loads;
         final countState = tester.state(find.byType(AttendanceCountRow));
         await tester.tap(
-          find.descendant(of: sidebar, matching: find.text('作业')),
+          find.descendant(of: sidebar, matching: find.text('待办')),
         );
         await tester.pumpAndSettle();
         await tester.tap(
-          find.descendant(of: sidebar, matching: find.text('签到')),
+          find.descendant(of: sidebar, matching: find.text('今日')),
         );
         await tester.pumpAndSettle();
         expect(tester.state(find.byType(AttendanceCountRow)), same(countState));
@@ -802,7 +806,7 @@ void main() {
             lessThan(tester.getSize(workspace).width),
           );
         }
-        for (final label in ['作业', '课表', '工具', '设置']) {
+        for (final label in ['待办', '课表', '校园', '设置']) {
           await tester.tap(
             find.descendant(of: sidebar, matching: find.text(label)),
           );
@@ -826,7 +830,7 @@ void main() {
             ),
             findsNothing,
           );
-          if (label == '作业') {
+          if (label == '待办') {
             final filters = find.descendant(
               of: find.byType(HomeworkHubPage),
               matching: find.byWidgetPredicate((w) => w is AppSegmentedControl),
@@ -866,7 +870,7 @@ void main() {
           }
         }
         await tester.tap(
-          find.descendant(of: sidebar, matching: find.text('签到')),
+          find.descendant(of: sidebar, matching: find.text('今日')),
         );
         await tester.pumpAndSettle();
         expect(find.text('6428'), findsOneWidget);

@@ -14,22 +14,34 @@ void main() {
       await loadDesktopPreviewFonts();
     }
   });
-  for (final reduced in [false, true]) {
-    testWidgets('mobile highlight travels across tabs, reduced=$reduced', (
+  for (final (width, reduced) in [
+    for (final width in [320.0, 360.0, 390.0])
+      for (final reduced in [false, true]) (width, reduced),
+  ]) {
+    testWidgets('mobile highlight at $width, reduced=$reduced', (
       tester,
     ) async {
-      tester.view.physicalSize = const Size(390, 844);
+      tester.view.physicalSize = Size(width, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      var current = AppDestination.rollcall;
+      var current = AppDestination.today;
       final capture = GlobalKey();
+      final theme = AppTheme.light();
+      final preview = Platform.environment['CAPTURE_NAV_MOTION'] == '1';
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light().copyWith(platform: TargetPlatform.android),
+          theme: theme.copyWith(
+            platform: TargetPlatform.android,
+            textTheme: preview
+                ? theme.textTheme.apply(fontFamily: 'Microsoft YaHei UI')
+                : theme.textTheme,
+          ),
           home: StatefulBuilder(
             builder: (context, setState) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+              data: MediaQuery.of(
+                context,
+              ).copyWith(disableAnimations: reduced),
               child: RepaintBoundary(
                 key: capture,
                 child: Scaffold(
@@ -56,7 +68,7 @@ void main() {
         final during = tester.getCenter(highlight);
         expect(during.dx, greaterThan(initial.dx));
         expect(during.dx, lessThan(tester.getCenter(find.text('我的')).dx));
-        if (Platform.environment['CAPTURE_NAV_MOTION'] == '1') {
+        if (preview) {
           await tester.runAsync(() async {
             final boundary =
                 capture.currentContext!.findRenderObject()!
@@ -67,27 +79,30 @@ void main() {
             );
             await Directory('build/nav-motion').create(recursive: true);
             await File(
-              'build/nav-motion/in-flight.png',
+              'build/nav-motion/in-flight-${width.toInt()}.png',
             ).writeAsBytes(bytes!.buffer.asUint8List());
             image.dispose();
           });
         }
         // A second tap redirects the same moving highlight from its current position.
-        await tester.tap(find.text('作业'));
+        await tester.tap(find.text('待办'));
         await tester.pump();
         expect(tester.getCenter(highlight).dx, closeTo(during.dx, .01));
       }
       await tester.pumpAndSettle();
-      final selected = reduced ? '我的' : '作业';
+      final selected = reduced ? '我的' : '待办';
       expect(
         tester.getCenter(highlight).dx,
         closeTo(tester.getCenter(find.text(selected)).dx, .01),
       );
-      expect(
-        tester.getSize(highlight).width,
-        greaterThan(tester.getSize(highlight).height),
-      );
+      final slot = tester.getCenter(find.text('课表')).dx - initial.dx;
+      expect(slot, greaterThanOrEqualTo(44));
+      expect(tester.getSize(highlight).width, inInclusiveRange(32, slot));
       expect(find.text('12'), findsOneWidget);
+      expect(
+        tester.getCenter(find.byKey(const ValueKey('mobile-nav-count'))).dx,
+        closeTo(tester.getCenter(find.text('待办')).dx, .01),
+      );
       expect(tester.takeException(), isNull);
     });
   }

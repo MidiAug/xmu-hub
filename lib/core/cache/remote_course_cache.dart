@@ -7,9 +7,10 @@ Future<void> clearRemoteCourseCache() async {
   await JsonDiskCache.clearAll();
   final prefs = await SharedPreferences.getInstance();
   final prefixes = CacheRegistry.allRemoteDiskPrefixes;
-  for (final key in prefs.getKeys().where(
-    (key) => prefixes.any(key.startsWith),
-  )) {
+  final keys =
+      prefs.getKeys().where((key) => prefixes.any(key.startsWith)).toList()
+        ..sort();
+  for (final key in keys) {
     await prefs.remove(key);
   }
 }

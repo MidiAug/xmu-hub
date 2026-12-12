@@ -30,6 +30,29 @@ import 'package:xmu_rollcall/features/ta_grading/ta_providers.dart';
 
 /// Auth transitions invalidate owner views without deleting disk snapshots.
 void invalidateOwnerRemoteMemory(Ref ref) {
+  // Advance the fence synchronously before disposing providers. Late responses
+  // must not publish or persist data from the previous authentication session.
+  ref
+      .read(cacheInvalidationBusProvider)
+      .emit(
+        CacheInvalidationEvent(
+          domains: CacheDomain.values.toSet(),
+          refreshActive: false,
+          reason: 'auth_transition',
+        ),
+      );
+  ref.read(studyRepoMetaProvider.notifier).clearRemoteMemory();
+  ref.read(academicRevisionProvider.notifier).state++;
+  ref.read(homeworkCacheRevisionProvider.notifier).state++;
+  ref.read(lectureCacheRevisionProvider.notifier).state++;
+  ref.read(academicProgressCacheRevisionProvider.notifier).state++;
+  ref.invalidate(campusCachedDataProvider);
+  ref.invalidate(homeworkOverviewProvider);
+  ref.invalidate(homeworkSubmissionProvider);
+  ref.invalidate(gradeSnapshotProvider);
+  ref.invalidate(examSnapshotProvider);
+  ref.invalidate(academicProgressProvider);
+  ref.invalidate(taRepositoryProvider);
   ref.invalidate(logisticsProvider);
   ref.read(examCacheRevisionProvider.notifier).state++;
   ref.invalidate(financeProvider);

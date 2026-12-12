@@ -8,6 +8,8 @@ import 'package:xmu_rollcall/core/cache/cache_policy.dart';
 import 'package:xmu_rollcall/core/cache/cache_registry.dart';
 import 'package:xmu_rollcall/core/cache/feature_session_cache.dart';
 import 'package:xmu_rollcall/core/cache/scoped_swr_notifier.dart';
+import 'package:xmu_rollcall/core/cache/remote_course_cache.dart';
+import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
 import 'package:xmu_rollcall/features/browser/browser_session.dart';
 
 class _TestSwrNotifier extends ScopedSwrNotifier<String> {
@@ -64,6 +66,44 @@ class _TestHarness {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'explicit cleanup deletes only remote mirrors and is repeatable',
+    () async {
+      final preserved = <String, Object>{
+        'study_resources_prefs_v1_favs': <String>['repo'],
+        'campus_notices_prefs_v1_subs': <String>['school'],
+        'classrooms_prefs_v1_fav': <String>['room'],
+        'announcements_prefs_v1_seen': 'revision',
+        'local_course_meetings_1': 'hand-entered meeting',
+        'term_start_v1_1': '2026-09-01',
+        'saved_locations_1': 'saved place',
+        'custom_timetable': 'custom schedule',
+        'app_theme': 'dark',
+        'auth_remember_password': true,
+        'auth_last_username': 'test-user',
+        'unregistered_remote_v1_1': 'outside registry',
+        'prefix_swr_v1_1': 'not a mirror',
+      };
+      final remote = <String, Object>{
+        for (final prefix in CacheRegistry.allRemoteDiskPrefixes)
+          for (final account in ['owner', 'imported'])
+            '$prefix$account': 'snapshot',
+        '${JsonDiskCache.keyPrefix}owner': 'mirror',
+        '${JsonDiskCache.keyPrefix}imported': 'mirror',
+      };
+      SharedPreferences.setMockInitialValues({...preserved, ...remote});
+      final prefs = await SharedPreferences.getInstance();
+      for (var pass = 0; pass < 2; pass++) {
+        await clearRemoteCourseCache();
+        await prefs.reload();
+        expect(prefs.getKeys(), unorderedEquals(preserved.keys));
+        for (final entry in preserved.entries) {
+          expect(prefs.get(entry.key), entry.value, reason: entry.key);
+        }
+      }
+    },
+  );
 
   group('CacheRegistry', () {
     test('registers all remote prefixes and excludes user-entered keys', () {

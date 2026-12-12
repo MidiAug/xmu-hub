@@ -15,8 +15,32 @@ import 'package:xmu_rollcall/features/campus/campus_calendar_page.dart';
 import 'package:xmu_rollcall/features/campus/campus_search_page.dart';
 import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
 import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
+import 'package:xmu_rollcall/features/rollcall/rollcall_hub_page.dart';
 
 void main() {
+  test('public campus search matches student requests', () {
+    final entries = campusSearchFeatures(
+      null,
+      capabilities: const AppCapabilities.publicCampus(),
+    );
+    for (final (query, title) in [
+      ('课堂签到', '课堂签到'),
+      ('扫码签到', '课堂签到'),
+      ('打印成绩单', '学业档案'),
+      ('找空教室', '厦大教室'),
+      ('缴费', '财务缴费'),
+      ('往年卷', '学习资料'),
+      ('补办校园卡', '生活服务'),
+    ]) {
+      final entry = entries.singleWhere((e) => e.title == title);
+      expect(campusSearchMatches(query, entry.keywords), isTrue, reason: query);
+    }
+    expect(
+      campusSearchGuides.where((e) => campusSearchMatches('打印成绩单', e.keywords)),
+      isNotEmpty,
+    );
+  });
+
   test('search gates monitor and assist entries by edition', () {
     final public = campusSearchFeatures(
       null,
@@ -121,6 +145,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CampusCalendarPage), findsOneWidget);
     expect(find.byKey(const ValueKey('calendar-summary-card')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('campus-search-field')),
+      '扫码签到',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('课堂签到'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RollcallHubPage), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.enterText(

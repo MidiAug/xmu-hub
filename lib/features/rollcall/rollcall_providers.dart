@@ -985,7 +985,8 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
       },
     );
 
-    for (final c in eligible) {
+    for (var i = 0; i < eligible.length; i++) {
+      final c = eligible[i];
       if (revision != _revision) return;
       await _fetchOne(uid, c.courseId, c.courseTitle, revision);
       handled.add(c.courseId);
@@ -993,7 +994,9 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
       // A later course can wait in the rate-limit queue for a long time. Publish
       // each completed course so it cannot hold back already confirmed results.
       state = AsyncData(_flatten());
-      await Future<void>.delayed(CachePolicy.courseFetchGap);
+      if (i + 1 < eligible.length) {
+        await Future<void>.delayed(CachePolicy.courseFetchGap);
+      }
     }
     if (revision == _revision) {
       state = AsyncData(_flatten());

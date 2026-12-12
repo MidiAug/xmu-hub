@@ -17,6 +17,7 @@ import 'package:xmu_rollcall/features/homework/homework_providers.dart';
 import 'package:xmu_rollcall/features/lifestyle/life_services_page.dart';
 import 'package:xmu_rollcall/features/location/account_campus_atlas_page.dart';
 import 'package:xmu_rollcall/features/logistics/logistics_page.dart';
+import 'package:xmu_rollcall/features/rollcall/rollcall_hub_page.dart';
 import 'package:xmu_rollcall/features/shuttle/shuttle_page.dart';
 import 'package:xmu_rollcall/features/student_affairs/student_affairs_page.dart';
 import 'package:xmu_rollcall/features/ta_management/ta_center_page.dart';
@@ -96,6 +97,14 @@ List<CampusTool> get campusTools => <CampusTool>[
     group: CampusToolGroup.academic,
     tone: AppServiceTone.amber,
     page: (_) => const CampusNoticesHubPage(),
+  ),
+  CampusTool(
+    id: 'classroom-rollcall',
+    title: '课堂签到',
+    description: '本人课堂数字、二维码与雷达签到',
+    icon: AppIcons.rollcallSelected,
+    group: CampusToolGroup.academic,
+    page: (_) => const RollcallHubPage(),
   ),
   CampusTool(
     id: 'life-services',
@@ -299,6 +308,8 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                           'academic-hub' => AppSettingsGlyphKind.chartBar,
                           'study-hub' => AppSettingsGlyphKind.folder,
                           'notices-hub' => AppSettingsGlyphKind.bell,
+                          'classroom-rollcall' =>
+                            AppSettingsGlyphKind.shieldCheck,
                           'classrooms' => AppSettingsGlyphKind.building,
                           'shuttle' => AppSettingsGlyphKind.bus,
                           'campus-atlas' => AppSettingsGlyphKind.mapPin,

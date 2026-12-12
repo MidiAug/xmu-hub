@@ -15,6 +15,7 @@ import 'package:xmu_rollcall/core/theme/app_tokens.dart';
 import 'package:xmu_rollcall/features/campus/campus_tools_page.dart';
 import 'package:xmu_rollcall/features/campus/campus_calendar_page.dart';
 import 'package:xmu_rollcall/features/homework/homework_providers.dart';
+import 'package:xmu_rollcall/features/rollcall/rollcall_hub_page.dart';
 import '../fixtures/desktop_ui_capture.dart';
 import '../fixtures/preview_fonts.dart';
 
@@ -186,6 +187,15 @@ void main() {
           );
           expect(tester.getRect(pageScroll).right, closeTo(width, .1));
           expect(find.text('学业与日程'), findsOneWidget);
+          final rollcall = campusTools.singleWhere(
+            (tool) => tool.id == 'classroom-rollcall',
+          );
+          expect(rollcall.group, CampusToolGroup.academic);
+          expect(find.text('课堂签到'), findsOneWidget);
+          expect(
+            rollcall.page(tester.element(find.text('课堂签到'))),
+            isA<RollcallHubPage>(),
+          );
           expect(find.text('助教'), findsOneWidget);
           if (width == 320) {
             expect(find.byType(AppServiceTile), findsOneWidget);
@@ -266,6 +276,7 @@ void main() {
                 'academic-hub',
                 'study-hub',
                 'notices-hub',
+                'classroom-rollcall',
                 'life-services',
                 'finance',
                 'shuttle',

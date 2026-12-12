@@ -17,6 +17,7 @@ import 'package:xmu_rollcall/features/homework/homework_hub_page.dart';
 import 'package:xmu_rollcall/features/location/saved_locations_page.dart';
 import 'package:xmu_rollcall/features/location/account_campus_atlas_page.dart';
 import 'package:xmu_rollcall/features/monitor/monitor_page.dart';
+import 'package:xmu_rollcall/features/rollcall/rollcall_hub_page.dart';
 import 'package:xmu_rollcall/features/settings/courses_page.dart';
 import 'package:xmu_rollcall/features/settings/notification_settings_page.dart';
 import 'package:xmu_rollcall/features/settings/settings_assist_page.dart';
@@ -67,7 +68,7 @@ List<CampusSearchEntry> campusSearchFeatures(
   CampusSearchEntry(
     '学业档案',
     '成绩 GPA、培养进度与学术讲座',
-    '学业档案 GPA 绩点 成绩 培养进度 学分 学术讲座',
+    '学业档案 GPA 绩点 成绩 打印成绩单 培养进度 学分 学术讲座',
     AppIcons.serviceProgress,
     page: (_) => const CampusAcademicHubPage(),
   ),
@@ -86,16 +87,23 @@ List<CampusSearchEntry> campusSearchFeatures(
     page: (_) => const CampusNoticesHubPage(),
   ),
   CampusSearchEntry(
+    '课堂签到',
+    '本人课堂数字、二维码与雷达签到',
+    '课堂签到 上课签到 数字签到 二维码签到 扫码签到 雷达签到',
+    AppIcons.rollcallSelected,
+    page: (_) => const RollcallHubPage(),
+  ),
+  CampusSearchEntry(
     '厦大教室',
     '预约、自习、讲座与教室服务',
-    '厦大教室 座位预约 研讨室预约 自习 空教室 讲座 楼层 教室介绍 失物招领 意见建议',
+    '厦大教室 座位预约 研讨室预约 自习 找空教室 讲座 楼层 教室介绍 失物招领 意见建议',
     AppIcons.building,
     page: (_) => const ClassroomsPage(),
   ),
   CampusSearchEntry(
     '生活服务',
     '校园卡、账单与宿舍电费',
-    '小灵龙 生活服务 校园卡 余额 充值 使用记录 流水 账单 免费米饭 电费 宿舍电费 挂失 查询密码',
+    '小灵龙 生活服务 校园卡 补办校园卡 余额 充值 使用记录 流水 账单 免费米饭 电费 宿舍电费 挂失 查询密码',
     AppIcons.serviceCard,
     page: (_) => const LifeServicesPage(),
   ),
@@ -109,7 +117,7 @@ List<CampusSearchEntry> campusSearchFeatures(
   CampusSearchEntry(
     '财务缴费',
     '学宿费待缴、已缴记录与银行交易流水',
-    '财务 缴费 学费 住宿费 欠费 账单 电子票据 银行交易 cwcxsjf',
+    '财务 缴费 交学费 交住宿费 欠费 账单 电子票据 银行交易 cwcxsjf',
     AppIcons.serviceFinance,
     page: (_) => const FinancePage(),
     help: '只读查询当前应缴费用、历史已交费记录与银行交易流水；实际缴费与电子票据查看跳转官方缴费平台。',
@@ -140,7 +148,7 @@ List<CampusSearchEntry> campusSearchFeatures(
   CampusSearchEntry(
     '学习资料',
     '开源课程笔记、历年真题与论文模板',
-    '学习资料 开源 课程资料 往年卷 试卷 笔记 课件 软工 计科 XMU_SeLearning XMU-Helper LaTeX 模板',
+    '学习资料 开源 课程资料 往年卷 历年真题 试卷 笔记 课件 软工 计科 XMU_SeLearning XMU-Helper LaTeX 模板',
     AppIcons.serviceStudyResources,
     page: (_) => const StudyResourcesPage(),
     help: '汇集厦大社区维护的开源学习资料仓库，支持按学院/专业优先推荐、内置目录树浏览与加速打开下载。',
@@ -299,7 +307,9 @@ List<CampusSearchEntry> get campusSearchGuides => [
     CampusSearchEntry(
       guide.title,
       guide.summary,
-      guide.searchText,
+      guide.id == 'academic-undergraduate-proof'
+          ? '打印成绩单 ${guide.searchText}'
+          : guide.searchText,
       AppIcons.document,
       page: (_) => CampusGuidePage(guide: guide),
     ),

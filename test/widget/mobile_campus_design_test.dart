@@ -545,9 +545,14 @@ void main() {
                 'Refresh must not replace the running stop control with a spinner',
           );
         }
-        expect(find.text('待办事项'), findsNothing);
+        expect(find.text('待办事项'), findsOneWidget);
+        final todo = find.byKey(const ValueKey('mobile-todo-title'));
+        await tester.ensureVisible(todo);
+        await tester.pumpAndSettle();
+        await tester.tap(todo);
+        await tester.pumpAndSettle();
         expect(find.textContaining('上次签到'), findsNothing);
-        expect(opened, 0);
+        expect(opened, 1);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       });

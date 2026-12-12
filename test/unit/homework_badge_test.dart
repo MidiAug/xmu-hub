@@ -26,6 +26,43 @@ class _Auth extends AuthController {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  test('classifier handles strict deadline boundaries and eligibility', () {
+    final now = DateTime(2026, 12, 12, 12);
+    const item = HomeworkItem(id: 1, title: '作业');
+    expect(classifyHomeworkTodo(item, now), HomeworkTodoKind.undated);
+    for (final entry in [
+      (const Duration(seconds: 1), HomeworkTodoKind.active),
+      (Duration.zero, HomeworkTodoKind.recentlyOverdue),
+      (
+        const Duration(hours: -6, microseconds: 1),
+        HomeworkTodoKind.recentlyOverdue,
+      ),
+      (const Duration(hours: -6), HomeworkTodoKind.excluded),
+      (const Duration(hours: -7), HomeworkTodoKind.excluded),
+    ]) {
+      final task = item.copyWith(dueAt: now.add(entry.$1));
+      expect(classifyHomeworkTodo(task, now), entry.$2);
+      expect(
+        isUnfinishedActiveHomework(task, now),
+        entry.$2 == HomeworkTodoKind.active,
+      );
+    }
+    for (final excluded in [
+      item.copyWith(closed: true),
+      item.copyWith(type: 'notice'),
+      for (final status in ['submitted', 'graded', 'completed'])
+        item.copyWith(status: status),
+    ]) {
+      expect(classifyHomeworkTodo(excluded, now), HomeworkTodoKind.excluded);
+      expect(
+        classifyHomeworkTodo(
+          excluded.copyWith(dueAt: now.add(const Duration(days: 1))),
+          now,
+        ),
+        HomeworkTodoKind.excluded,
+      );
+    }
+  });
   test(
     'campus cache includes unscheduled current-course tasks without fetching',
     () async {

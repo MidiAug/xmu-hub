@@ -6,6 +6,8 @@ import 'package:xmu_rollcall/features/auth/auth_controller.dart';
 import 'package:xmu_rollcall/features/campus/campus_summary.dart';
 import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
 import 'package:xmu_rollcall/features/homework/homework_models.dart';
+import 'package:xmu_rollcall/features/homework/homework_badge.dart';
+import 'package:xmu_rollcall/features/homework/homework_cache.dart';
 import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
 import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
 
@@ -75,14 +77,20 @@ class CampusContextView extends StatelessWidget {
         : selectCampusCourses(data.schedule!, now);
     final showCourses =
         loading || data.schedule == null || summary.visible.isNotEmpty;
-    final pending = [...data.homework]
-      ..sort((a, b) {
-        final aDue = a.dueAt, bDue = b.dueAt;
-        if (aDue == null) return bDue == null ? a.id.compareTo(b.id) : 1;
-        if (bDue == null) return -1;
-        final cmp = aDue.compareTo(bDue);
-        return cmp != 0 ? cmp : a.id.compareTo(b.id);
-      });
+    final pending =
+        data.homework
+            .where(
+              (item) =>
+                  classifyHomeworkTodo(item, now) != HomeworkTodoKind.excluded,
+            )
+            .toList()
+          ..sort((a, b) {
+            final aDue = a.dueAt, bDue = b.dueAt;
+            if (aDue == null) return bDue == null ? a.id.compareTo(b.id) : 1;
+            if (bDue == null) return -1;
+            final cmp = aDue.compareTo(bDue);
+            return cmp != 0 ? cmp : a.id.compareTo(b.id);
+          });
     Widget heading(String title, String action, VoidCallback onTap) => Row(
       children: [
         Expanded(
@@ -147,10 +155,11 @@ class CampusContextView extends StatelessWidget {
                 if (loading)
                   const _CampusSummarySkeleton(course: false)
                 else if (pending.isEmpty)
-                  Text(
-                    data.hasHomeworkCache ? '暂无待办事项' : '打开作业查看待办',
-                    style: AppTypography.body.copyWith(color: p.muted),
-                  )
+                  Text(switch (data.homeworkCoverage) {
+                    HomeworkCacheCoverage.complete => '暂无待办事项',
+                    HomeworkCacheCoverage.partial => '部分课程尚未同步',
+                    HomeworkCacheCoverage.unknown => '打开作业查看待办',
+                  }, style: AppTypography.body.copyWith(color: p.muted))
                 else if (mobile)
                   _MobileTodoRow(
                     item: pending.first,
@@ -164,6 +173,17 @@ class CampusContextView extends StatelessWidget {
                     overdue: pending.first.dueAt?.isBefore(now) == true,
                     onTap: () => onOpenHomework(pending.first),
                   ),
+                if (!loading &&
+                    pending.isNotEmpty &&
+                    data.homeworkCoverage == HomeworkCacheCoverage.partial) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    data.homeworkTotalCourses > 0
+                        ? '部分课程尚未同步（已同步 ${data.homeworkCachedCourses}/${data.homeworkTotalCourses} 门）'
+                        : '部分课程尚未同步',
+                    style: AppTypography.body.copyWith(color: p.muted),
+                  ),
+                ],
               ],
             ),
           ),

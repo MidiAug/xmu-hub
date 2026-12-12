@@ -9,15 +9,147 @@ import 'package:xmu_rollcall/core/theme/app_tokens.dart';
 import 'package:xmu_rollcall/features/campus/campus_context_panel.dart';
 import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
 import 'package:xmu_rollcall/features/homework/homework_models.dart';
+import 'package:xmu_rollcall/features/homework/homework_cache.dart';
 import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
 import '../fixtures/preview_fonts.dart';
+import '../fixtures/layout_test_fonts.dart';
 
 void main() {
   setUpAll(() async {
     if (Platform.environment['CAPTURE_TODO_UI'] == '1') {
       await loadDesktopPreviewFonts();
+      await loadLayoutTestFonts();
     }
   });
+  for (final mobile in [false, true]) {
+    for (final coverage in HomeworkCacheCoverage.values) {
+      for (final hasPending in [false, true]) {
+        testWidgets(
+          'trustworthy todo $coverage pending=$hasPending mobile=$mobile',
+          (tester) async {
+            tester.view.physicalSize = const Size(390, 844);
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+            final now = DateTime(2026, 12, 12, 12);
+            var opened = 0;
+            var lists = 0;
+            final capture = GlobalKey();
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: AppTheme.light(),
+                home: Scaffold(
+                  body: RepaintBoundary(
+                    key: capture,
+                    child: CampusContextView(
+                      data: CampusCachedData(
+                        homeworkCoverage: coverage,
+                        homeworkCachedCourses: 1,
+                        homeworkTotalCourses: 5,
+                        homework: [
+                          if (hasPending)
+                            const HomeworkItem(
+                              id: 1,
+                              title: '待提交作业',
+                              courseName: '课程一',
+                            ),
+                          HomeworkItem(
+                            id: 2,
+                            title: '已过期',
+                            dueAt: now.subtract(const Duration(hours: 6)),
+                          ),
+                          const HomeworkItem(
+                            id: 3,
+                            title: '已提交',
+                            status: 'submitted',
+                          ),
+                          const HomeworkItem(id: 4, title: '已关闭', closed: true),
+                          const HomeworkItem(
+                            id: 5,
+                            title: '非作业',
+                            type: 'notice',
+                          ),
+                        ],
+                      ),
+                      now: now,
+                      mobile: mobile,
+                      onTimetable: () {},
+                      onHomework: () => lists++,
+                      onOpenHomework: (item) {
+                        expect(item.id, 1);
+                        opened++;
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            final emptyText = switch (coverage) {
+              HomeworkCacheCoverage.complete => '暂无待办事项',
+              HomeworkCacheCoverage.partial => '部分课程尚未同步',
+              HomeworkCacheCoverage.unknown => '打开作业查看待办',
+            };
+            expect(
+              find.text(emptyText),
+              hasPending ? findsNothing : findsOneWidget,
+            );
+            expect(
+              find.text('部分课程尚未同步（已同步 1/5 门）'),
+              hasPending && coverage == HomeworkCacheCoverage.partial
+                  ? findsOneWidget
+                  : findsNothing,
+            );
+            if (hasPending) {
+              await tester.tap(find.text('待提交作业'));
+              await tester.pumpAndSettle();
+              expect(opened, 1);
+            }
+            await tester.tap(find.text('查看全部'));
+            await tester.pumpAndSettle();
+            expect(lists, 1);
+            expect(tester.takeException(), isNull);
+            if (Platform.environment['CAPTURE_TODO_UI'] == '1' &&
+                coverage == HomeworkCacheCoverage.partial) {
+              await tester.runAsync(() async {
+                final image = await tester
+                    .renderObject<RenderRepaintBoundary>(find.byKey(capture))
+                    .toImage();
+                final bytes = await image.toByteData(
+                  format: ui.ImageByteFormat.png,
+                );
+                await Directory('build/todo-ui-review').create(recursive: true);
+                await File(
+                  'build/todo-ui-review/coverage-$mobile-$hasPending.png',
+                ).writeAsBytes(bytes!.buffer.asUint8List());
+                image.dispose();
+              });
+            }
+          },
+        );
+      }
+    }
+  }
+  test(
+    'legacy cache flag infers completeness while explicit coverage wins',
+    () {
+      expect(
+        const CampusCachedData(hasHomeworkCache: true).homeworkCoverage,
+        HomeworkCacheCoverage.complete,
+      );
+      expect(
+        const CampusCachedData().homeworkCoverage,
+        HomeworkCacheCoverage.unknown,
+      );
+      expect(
+        const CampusCachedData(
+          hasHomeworkCache: true,
+          homeworkCoverage: HomeworkCacheCoverage.unknown,
+        ).hasHomeworkCache,
+        isFalse,
+      );
+    },
+  );
   for (final dark in [false, true]) {
     for (final scale in [1.0, 1.3]) {
       testWidgets(

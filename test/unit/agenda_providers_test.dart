@@ -12,6 +12,7 @@ import 'package:xmu_rollcall/features/auth/auth_repository.dart';
 import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
 import 'package:xmu_rollcall/features/exams/exam_cache.dart';
 import 'package:xmu_rollcall/features/exams/exam_models.dart';
+import 'package:xmu_rollcall/features/homework/homework_models.dart';
 import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
 
 class _Repo extends Fake implements AuthRepository {}
@@ -27,6 +28,46 @@ class _Auth extends AuthController {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('homework uses shared eligibility and custom timeline windows', () {
+    final now = DateTime(2026, 12, 12, 12);
+    final homework = [
+      const HomeworkItem(id: 1, title: '无日期'),
+      HomeworkItem(id: 2, title: '刚截止', dueAt: now),
+      HomeworkItem(
+        id: 3,
+        title: '窗口内',
+        dueAt: now.subtract(const Duration(hours: 1)),
+      ),
+      HomeworkItem(
+        id: 4,
+        title: '窗口边界',
+        dueAt: now.subtract(const Duration(hours: 2)),
+      ),
+      HomeworkItem(
+        id: 5,
+        title: '未来边界',
+        dueAt: now.add(const Duration(days: 1)),
+      ),
+      HomeworkItem(
+        id: 6,
+        title: '太远',
+        dueAt: now.add(const Duration(days: 1, seconds: 1)),
+      ),
+      for (final status in ['submitted', 'graded', 'completed'])
+        HomeworkItem(id: 7, title: '已交', status: status, dueAt: now),
+      HomeworkItem(id: 8, title: '关闭', closed: true, dueAt: now),
+      HomeworkItem(id: 9, title: '公告', type: 'notice', dueAt: now),
+    ];
+    expect(
+      buildAgendaItems(
+        now: now,
+        homework: homework,
+        pastWindow: const Duration(hours: 2),
+        homeworkWindow: const Duration(days: 1),
+      ).map((i) => i.title),
+      ['窗口内', '刚截止', '未来边界'],
+    );
+  });
   test('exam cache revision and minute ticks recompute local agenda', () async {
     SharedPreferences.setMockInitialValues({});
     var now = DateTime(2026, 12, 3, 10);

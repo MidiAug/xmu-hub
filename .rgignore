@@ -1,0 +1,8 @@
+# Exclude historical docs, per-task handoff packets, artifacts, references, and build outputs from default ripgrep searches.
+# Direct file reads still work cleanly.
+docs/history/
+docs/tasks/
+artifacts/
+reference/
+build/
+.dart_tool/

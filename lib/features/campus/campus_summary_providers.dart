@@ -42,11 +42,23 @@ class CampusCachedData {
   const CampusCachedData({
     this.schedule,
     this.homework = const [],
-    this.hasHomeworkCache = false,
-  });
+    bool hasHomeworkCache = false,
+    HomeworkCacheCoverage? homeworkCoverage,
+    this.homeworkCachedCourses = 0,
+    this.homeworkTotalCourses = 0,
+    this.homeworkUpdatedAt,
+  }) : homeworkCoverage =
+           homeworkCoverage ??
+           (hasHomeworkCache
+               ? HomeworkCacheCoverage.complete
+               : HomeworkCacheCoverage.unknown);
   final AcademicSchedule? schedule;
   final List<HomeworkItem> homework;
-  final bool hasHomeworkCache;
+  final HomeworkCacheCoverage homeworkCoverage;
+  final int homeworkCachedCourses, homeworkTotalCourses;
+  final DateTime? homeworkUpdatedAt;
+  bool get hasHomeworkCache =>
+      homeworkCoverage != HomeworkCacheCoverage.unknown;
 }
 
 /// Reads disk snapshots only. Mounting this summary cannot scan courses or log in.
@@ -83,6 +95,9 @@ final campusCachedDataProvider = FutureProvider.autoDispose<CampusCachedData>((
   return CampusCachedData(
     schedule: schedule,
     homework: pending,
-    hasHomeworkCache: homework.hasCache,
+    homeworkCoverage: homework.coverage,
+    homeworkCachedCourses: homework.cachedCourses,
+    homeworkTotalCourses: homework.totalCourses,
+    homeworkUpdatedAt: homework.lastUpdatedAt,
   );
 });

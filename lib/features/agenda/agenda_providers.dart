@@ -10,6 +10,7 @@ import 'package:xmu_rollcall/features/campus_card/electricity_provider.dart';
 import 'package:xmu_rollcall/features/exams/exam_cache.dart';
 import 'package:xmu_rollcall/features/exams/exam_models.dart';
 import 'package:xmu_rollcall/features/homework/homework_models.dart';
+import 'package:xmu_rollcall/features/homework/homework_badge.dart';
 import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
 import 'package:xmu_rollcall/features/schedule/academic_meetings.dart';
 import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
@@ -126,10 +127,13 @@ List<AgendaItem> buildAgendaItems({
 
   final homeworkCutoff = now.add(homeworkWindow);
   for (final hw in homework) {
-    if (!hw.isHomework || hw.closed == true || hw.isSubmitted) continue;
+    final kind = classifyHomeworkTodo(hw, now, recentOverdueWindow: pastWindow);
+    if (kind == HomeworkTodoKind.excluded || kind == HomeworkTodoKind.undated) {
+      continue;
+    }
     final dueAt = hw.dueAt?.toLocal();
     if (dueAt == null) continue;
-    if (!dueAt.isAfter(cutoffPast) || dueAt.isAfter(homeworkCutoff)) continue;
+    if (dueAt.isAfter(homeworkCutoff)) continue;
     final remaining = dueAt.difference(now);
     final urgent = !remaining.isNegative && remaining <= const Duration(hours: 24);
     addUnique(

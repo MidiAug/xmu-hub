@@ -12,6 +12,7 @@ import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
 import 'package:xmu_rollcall/features/homework/homework_providers.dart';
 import 'package:xmu_rollcall/features/homework/homework_badge.dart';
 import 'package:xmu_rollcall/features/homework/homework_overview.dart';
+import 'package:xmu_rollcall/features/homework/homework_cache.dart';
 import 'package:xmu_rollcall/features/rollcall/session_block.dart';
 import 'package:xmu_rollcall/features/rollcall/course_catalog_providers.dart';
 import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
@@ -32,6 +33,126 @@ class _Auth extends AuthController {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  for (final hasCatalog in [false, true]) {
+    for (final hasTodos in [false, true]) {
+      for (final count in [0, 1, 5]) {
+        test(
+          'coverage catalog=$hasCatalog todos=$hasTodos courses=$count',
+          () async {
+            final catalog = hasCatalog
+                ? CourseCatalogSnapshot(
+                    fetchedAt: DateTime(2026, 12, 1),
+                    courses: [
+                      for (var cid = 1; cid <= 5; cid++)
+                        CatalogCourse(
+                          id: '$cid',
+                          title: '课程$cid',
+                          roles: const ['student'],
+                        ),
+                      const CatalogCourse(
+                        id: '6',
+                        title: '助教',
+                        roles: ['student_assistant'],
+                      ),
+                      const CatalogCourse(id: 'invalid', title: '无效课程'),
+                    ],
+                  )
+                : null;
+            final todoAt = DateTime(2026, 12, 10);
+            final courseAt = DateTime(2026, 12, 9);
+            if (hasTodos) {
+              await JsonDiskCache.writeList(
+                'homework_todos_1',
+                [],
+                fetchedAt: todoAt,
+              );
+            }
+            for (var cid = 1; cid <= count; cid++) {
+              await JsonDiskCache.writeList(
+                'course_homework_1_$cid',
+                [],
+                fetchedAt: courseAt,
+              );
+            }
+            // Excluded courses must not affect coverage or the latest timestamp.
+            await JsonDiskCache.writeList(
+              'course_homework_1_6',
+              [],
+              fetchedAt: DateTime(2099),
+            );
+            final cached = await readCachedHomework(1, catalog);
+            final expected = hasCatalog && count == 5
+                ? HomeworkCacheCoverage.complete
+                : hasTodos || (hasCatalog && count > 0)
+                ? HomeworkCacheCoverage.partial
+                : HomeworkCacheCoverage.unknown;
+            expect(cached.coverage, expected);
+            expect(cached.hasCache, expected != HomeworkCacheCoverage.unknown);
+            expect(cached.cachedCourses, hasCatalog ? count : 0);
+            expect(cached.totalCourses, hasCatalog ? 5 : 0);
+            expect(cached.items, isEmpty);
+            expect(
+              cached.lastUpdatedAt,
+              hasTodos
+                  ? todoAt
+                  : hasCatalog && count > 0
+                  ? courseAt
+                  : null,
+            );
+          },
+        );
+      }
+    }
+  }
+  test(
+    'zero student courses require a todos snapshot for completeness',
+    () async {
+      final catalog = CourseCatalogSnapshot(
+        fetchedAt: DateTime(2026),
+        courses: const [],
+      );
+      expect(
+        (await readCachedHomework(1, catalog)).coverage,
+        HomeworkCacheCoverage.unknown,
+      );
+      await JsonDiskCache.writeList('homework_todos_1', []);
+      expect(
+        (await readCachedHomework(1, catalog)).coverage,
+        HomeworkCacheCoverage.complete,
+      );
+    },
+  );
+  test(
+    'merge deduplicates by course and chooses latest snapshot timestamp',
+    () async {
+      final catalog = CourseCatalogSnapshot(
+        fetchedAt: DateTime(2026),
+        courses: const [
+          CatalogCourse(id: '10', title: '课程一'),
+          CatalogCourse(id: '20', title: '课程二'),
+        ],
+      );
+      await JsonDiskCache.writeList('homework_todos_1', [
+        {'id': 1, 'course_id': 10, 'title': '旧值'},
+        {'id': 1, 'course_id': 20, 'title': '另一门课'},
+      ], fetchedAt: DateTime(2026, 12, 1));
+      await JsonDiskCache.writeList('course_homework_1_10', [
+        {'id': 1, 'title': '课程快照'},
+      ], fetchedAt: DateTime(2026, 12, 3));
+      final cached = await readCachedHomework(1, catalog);
+      expect(cached.items.map((i) => i.title), ['课程快照', '另一门课']);
+      expect(cached.lastUpdatedAt, DateTime(2026, 12, 3));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        JsonDiskCache.key('course_homework_1_20'),
+        '{broken',
+      );
+      expect(
+        (await readCachedHomework(1, catalog)).coverage,
+        HomeworkCacheCoverage.partial,
+      );
+    },
+  );
   test(
     'summary and badge follow scoped cached submissions without network',
     () async {
@@ -149,6 +270,10 @@ void main() {
             uid == 1 ? null : uid;
         expect(await container.read(homeworkBadgeCountProvider.future), 1);
         final summary = await container.read(campusCachedDataProvider.future);
+        expect(summary.homeworkCoverage, HomeworkCacheCoverage.complete);
+        expect(summary.homeworkCachedCourses, 1);
+        expect(summary.homeworkTotalCourses, 1);
+        expect(summary.homeworkUpdatedAt, isNotNull);
         expect(summary.homework.single.title, '账号$uid独有作业');
         expect(summary.homework.single.courseName, '账号$uid课程');
       }

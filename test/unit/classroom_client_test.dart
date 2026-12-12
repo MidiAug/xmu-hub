@@ -12,6 +12,7 @@ class _Wire implements HttpClientAdapter {
   Object? Function(RequestOptions)? reply;
   Completer<void>? hold;
   String? redirect;
+  String? contentType;
   @override
   Future<ResponseBody> fetch(
     RequestOptions o,
@@ -87,7 +88,7 @@ class _Wire implements HttpClientAdapter {
       value is String ? value : jsonEncode(value),
       200,
       headers: {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
+        Headers.contentTypeHeader: [contentType ?? Headers.jsonContentType],
       },
     );
   }
@@ -191,5 +192,72 @@ void main() {
     await expectLater(client.bookings(1), throwsStateError);
     await expectLater(client.cancelBooking(1), throwsStateError);
     expect(wire.calls.length, count);
+  });
+  test('HTTP 200 HTML login page clears token and throws session expired', () async {
+    await connect();
+    wire.contentType = 'text/html; charset=utf-8';
+    wire.reply = (o) => o.uri.path == '/api/seatReservation/booking-orders'
+        ? '<!doctype html><html><title>统一身份认证</title><input id="pwdEncryptSalt" value="x"></html>'
+        : null;
+    await expectLater(
+      client.bookings(1),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          '教室会话已过期，请刷新重试',
+        ),
+      ),
+    );
+    // Token was cleared, so next connect() re-authenticates via /cas/login.
+    wire.contentType = null;
+    wire.reply = null;
+    final callsBeforeReconnect = wire.calls.length;
+    await connect();
+    expect(
+      wire.calls.skip(callsBeforeReconnect).map((c) => c.uri.path),
+      ['/cas/login', '/api/currentUser'],
+    );
+  });
+  test('write encountering HTTP 200 HTML login page clears token and throws uncertain', () async {
+    await connect();
+    wire.contentType = 'text/html; charset=utf-8';
+    wire.reply = (o) => o.method == 'POST'
+        ? '<html><body><form action="https://ids.xmu.edu.cn/authserver/login"></form></body></html>'
+        : null;
+    await expectLater(
+      client.bookSeat('room', 7, '2026-12-01', '08:00', '08:30'),
+      throwsA(isA<ClassroomWriteUncertain>()),
+    );
+    // Token was cleared, so next connect() re-authenticates via /cas/login.
+    wire.contentType = null;
+    wire.reply = null;
+    final callsBeforeReconnect = wire.calls.length;
+    await connect();
+    expect(
+      wire.calls.skip(callsBeforeReconnect).map((c) => c.uri.path),
+      ['/cas/login', '/api/currentUser'],
+    );
+  });
+  test('HTTP 200 non-login HTML maintenance page throws explicit uncertainty error', () async {
+    await connect();
+    wire.contentType = 'text/html; charset=utf-8';
+    wire.reply = (o) => o.uri.path == '/api/seatReservation/booking-orders'
+        ? '<!doctype html><html><body><h1>系统维护中</h1></body></html>'
+        : null;
+    await expectLater(
+      client.bookings(1),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          '厦大教室返回了非预期页面，暂时无法确认最新状态',
+        ),
+      ),
+    );
+    // Non-login maintenance page does not clear session token.
+    final callsBeforeConnect = wire.calls.length;
+    await connect();
+    expect(wire.calls.length, callsBeforeConnect);
   });
 }

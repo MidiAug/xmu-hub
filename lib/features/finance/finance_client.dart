@@ -13,6 +13,26 @@ final _jsRedirectPattern = RegExp(
   r'''window\.location(?:\.href)?\s*=\s*['"]([^'"]+)['"]''',
   caseSensitive: false,
 );
+final _locationRedirectPattern = RegExp(
+  r'''(?:(?:window|top|parent)\.)?location(?:\.href)?\s*(?:=\s*|\.replace\s*\(\s*)['"]([^'"]+)['"]''',
+  caseSensitive: false,
+);
+final _metaRefreshPattern = RegExp(
+  r'''<meta\b[^>]*http-equiv\s*=\s*['"]?refresh['"]?[^>]*content\s*=\s*['"][^'"]*url\s*=\s*([^'">\s;]+)''',
+  caseSensitive: false,
+);
+final _formActionPattern = RegExp(
+  r'''<form\b[^>]*action\s*=\s*['"]([^'"]+)['"]''',
+  caseSensitive: false,
+);
+
+bool _isLoginBounceTarget(String target) {
+  final lower = target.toLowerCase();
+  return lower.contains('ids.xmu.edu.cn') ||
+      lower.contains('authserver/login') ||
+      lower.contains('caslogin.aspx') ||
+      lower.contains('login.aspx');
+}
 
 final _scriptOrStylePattern = RegExp(
   r'<(script|style)\b[^>]*>[\s\S]*?</\1>',
@@ -188,7 +208,9 @@ Uri _normalizeAllowedFinanceUri(Uri uri) {
 /// Parses `Modules/xmcx/xmcx.aspx` (`table#table_xm`) into [FinanceFeeItem]s.
 List<FinanceFeeItem> parseFinanceCurrentFeesHtml(String html) {
   final table = _extractTableById(html, 'table_xm');
-  if (table == null) return const [];
+  if (table == null) {
+    throw const FormatException('财务待缴费用页面结构异常，结果不确定');
+  }
   final items = <FinanceFeeItem>[];
   for (final row in _extractRows(table)) {
     if (row.hasHeaderCells || _isEmptyPlaceholderRow(row.cells)) continue;
@@ -221,7 +243,9 @@ List<FinanceReceiptRecord> parseFinanceReceiptsHtml(
   Uri? baseUri,
 }) {
   final table = _extractTableById(html, 'Table1');
-  if (table == null) return const [];
+  if (table == null) {
+    throw const FormatException('财务已缴记录页面结构异常，结果不确定');
+  }
   final effectiveBase = baseUri ?? FinanceClient.receiptsUrl;
   final records = <FinanceReceiptRecord>[];
   for (final row in _extractRows(table)) {
@@ -248,7 +272,9 @@ List<FinanceReceiptRecord> parseFinanceReceiptsHtml(
 /// Parses `Modules/ddcx/jyjl.aspx?type=0` (`table#table`) into [FinanceBankOrder]s.
 List<FinanceBankOrder> parseFinanceOrdersHtml(String html) {
   final table = _extractTableById(html, 'table');
-  if (table == null) return const [];
+  if (table == null) {
+    throw const FormatException('财务交易流水页面结构异常，结果不确定');
+  }
   final orders = <FinanceBankOrder>[];
   for (final row in _extractRows(table)) {
     if (row.hasHeaderCells || _isEmptyPlaceholderRow(row.cells)) continue;
@@ -355,20 +381,31 @@ class FinanceClient {
     final status = response.statusCode ?? 0;
     if ({301, 302, 303, 307, 308}.contains(status)) {
       final location = response.headers.value('location') ?? '';
-      if (location.contains('ids.xmu.edu.cn') ||
-          location.toLowerCase().contains('caslogin.aspx') ||
-          location.toLowerCase().contains('login.aspx')) {
+      if (_isLoginBounceTarget(location)) {
         return true;
       }
     }
-    if (html.contains('pwdEncryptSalt')) return true;
-    final jsMatch = _jsRedirectPattern.firstMatch(html);
-    if (jsMatch != null) {
-      final target = (jsMatch.group(1) ?? '').toLowerCase();
-      if (target.contains('ids.xmu.edu.cn') ||
-          target.contains('caslogin.aspx') ||
-          target.contains('login.aspx')) {
-        return true;
+    final lowerHtml = html.toLowerCase();
+    if (html.contains('pwdEncryptSalt') ||
+        lowerHtml.contains('authserver/login') ||
+        html.contains('统一身份认证') ||
+        html.contains('会话超时') ||
+        html.contains('会话已过期') ||
+        html.contains('登录超时') ||
+        html.contains('登录已过期') ||
+        html.contains('请重新登录')) {
+      return true;
+    }
+    for (final pattern in [
+      _locationRedirectPattern,
+      _metaRefreshPattern,
+      _formActionPattern,
+    ]) {
+      for (final match in pattern.allMatches(html)) {
+        final target = match.group(1) ?? '';
+        if (_isLoginBounceTarget(target)) {
+          return true;
+        }
       }
     }
     return false;

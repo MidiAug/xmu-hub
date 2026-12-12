@@ -125,16 +125,41 @@ void main() {
       expect(items[1].paidAmount, 1200.0);
     });
 
-    test('parseFinanceCurrentFeesHtml handles empty arrears and malformed HTML', () {
-      const emptyHtml = '''
+    test('parseFinanceCurrentFeesHtml handles legal empty tables and rejects missing table', () {
+      const emptyArrearsHtml = '''
       <table id="table_xm">
         <tr><th>收费期间</th><th>收费项目</th></tr>
         <tr><td colspan="10">没有欠费！</td></tr>
       </table>
       ''';
-      expect(parseFinanceCurrentFeesHtml(emptyHtml), isEmpty);
-      expect(parseFinanceCurrentFeesHtml('<div>broken html'), isEmpty);
-      expect(parseFinanceCurrentFeesHtml(''), isEmpty);
+      const emptyPlaceholderHtml = '''
+      <table id="table_xm">
+        <tr><th>收费期间</th><th>收费项目</th></tr>
+        <tr><td colspan="10">暂无数据</td></tr>
+      </table>
+      ''';
+      const headerOnlyHtml = '''
+      <table id="table_xm">
+        <tr><th>收费期间</th><th>收费项目</th></tr>
+      </table>
+      ''';
+      expect(parseFinanceCurrentFeesHtml(emptyArrearsHtml), isEmpty);
+      expect(parseFinanceCurrentFeesHtml(emptyPlaceholderHtml), isEmpty);
+      expect(parseFinanceCurrentFeesHtml(headerOnlyHtml), isEmpty);
+      expect(
+        () => parseFinanceCurrentFeesHtml('<div>broken html'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('财务待缴费用页面结构异常'),
+          ),
+        ),
+      );
+      expect(
+        () => parseFinanceCurrentFeesHtml(''),
+        throwsFormatException,
+      );
     });
 
     test('parseFinanceReceiptsHtml resolves BillView.aspx?pid=... links', () {
@@ -223,7 +248,39 @@ void main() {
       expect(orders[1].tradeAmount, 502.0);
       expect(orders[1].paySuccess, isFalse);
 
-      expect(parseFinanceOrdersHtml('<table><tr><td>bad</td></tr>'), isEmpty);
+      expect(
+        parseFinanceOrdersHtml('<table id="table"><tr><th>银行订单</th></tr><tr><td>暂无数据</td></tr></table>'),
+        isEmpty,
+      );
+      expect(
+        () => parseFinanceOrdersHtml('<table><tr><td>bad</td></tr></table>'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('财务交易流水页面结构异常'),
+          ),
+        ),
+      );
+    });
+
+    test('parseFinanceReceiptsHtml handles legal empty table and rejects missing table', () {
+      expect(
+        parseFinanceReceiptsHtml(
+          '<table id="Table1"><tr><th>收费单号</th><th>收费日期</th></tr><tr><td>暂无数据</td></tr></table>',
+        ),
+        isEmpty,
+      );
+      expect(
+        () => parseFinanceReceiptsHtml('<html><body><div>页面改版</div></body></html>'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('财务已缴记录页面结构异常'),
+          ),
+        ),
+      );
     });
   });
 
@@ -369,6 +426,149 @@ void main() {
       expect(snapshot.bankOrders, hasLength(1));
       expect(snapshot.receipts, isEmpty);
       expect(snapshot.partialWarnings, contains('已缴记录读取失败'));
+    });
+
+    test('HTTP 200 login bounce page is rejected and resets connection state', () async {
+      var sessionExpired = false;
+      final dio = Dio();
+      final adapter = _FakeAdapter((options) {
+        if (options.uri.path.endsWith('/CasLogin.aspx')) {
+          return _textResponse(
+            "<script>window.location.href='main.aspx'</script>",
+          );
+        }
+        if (options.uri.path.endsWith('/main.aspx')) {
+          return _textResponse('<html><title>校园缴费平台</title></html>');
+        }
+        if (sessionExpired) {
+          return _textResponse(
+            '<html><head><title>统一身份认证</title></head>'
+            '<body><form action="/authserver/login">会话超时，请重新登录</form></body></html>',
+          );
+        }
+        return _textResponse('<table id="table_xm"><tr><th>收费期间</th></tr></table>');
+      });
+      dio.httpClientAdapter = adapter;
+
+      final client = FinanceClient(
+        dio: dio,
+        limiter: RateLimiter(minInterval: Duration.zero),
+      );
+      addTearDown(client.close);
+
+      await client.connect(username: '20260000000001');
+      sessionExpired = true;
+
+      await expectLater(
+        client.fetchSnapshot(),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            '财务缴费会话已过期，请刷新重试',
+          ),
+        ),
+      );
+
+      // Connection state must have been reset; calling fetchSnapshot again fails before wire dispatch.
+      final callsAfterBounce = adapter.requestedUris.length;
+      await expectLater(
+        client.fetchSnapshot(),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            '尚未连接财务缴费平台',
+          ),
+        ),
+      );
+      expect(adapter.requestedUris.length, callsAfterBounce);
+
+      // Subsequent connect() performs CAS login again.
+      await client.connect(username: '20260000000001');
+      expect(
+        adapter.requestedUris.skip(callsAfterBounce).any(
+          (u) => u.path.endsWith('/CasLogin.aspx'),
+        ),
+        isTrue,
+      );
+    });
+
+    test('partial HTML structure drift preserves cached section and surfaces warning', () async {
+      final dio = Dio();
+      final adapter = _FakeAdapter((options) {
+        if (options.uri.path.endsWith('/CasLogin.aspx')) {
+          return _textResponse(
+            "<script>window.location.href='main.aspx'</script>",
+          );
+        }
+        if (options.uri.path.endsWith('/main.aspx')) {
+          return _textResponse('<html><title>校园缴费平台</title></html>');
+        }
+        if (options.uri.path.endsWith('/xmcx.aspx')) {
+          // Missing target table#table_xm (upstream HTML layout drift)
+          return _textResponse('<html><body><div class="notice">页面结构已变更</div></body></html>');
+        }
+        if (options.uri.path.endsWith('/jfxx.aspx')) {
+          return _textResponse(
+            '<table id="Table1"><tr><th>收费单号</th><th>收费日期</th></tr>'
+            '<tr><td colspan="6">暂无数据</td></tr></table>',
+          );
+        }
+        if (options.uri.path.endsWith('/jyjl.aspx')) {
+          return _textResponse(
+            '<table id="table"><tr><td>ORD20260002</td><td>2026-09-02</td><td>09:00:00</td>'
+            '<td>工行</td><td>￥200</td><td>￥0</td><td>￥200</td><td>成功</td><td>查看</td></tr></table>',
+          );
+        }
+        return _textResponse('not found', statusCode: 404);
+      });
+      dio.httpClientAdapter = adapter;
+
+      final client = FinanceClient(
+        dio: dio,
+        limiter: RateLimiter(minInterval: Duration.zero),
+      );
+      addTearDown(client.close);
+
+      await client.connect(username: '20260000000001');
+      final next = await client.fetchSnapshot();
+      expect(next.partialWarnings, ['待缴费用读取失败']);
+      expect(next.bankOrders.single.orderNo, 'ORD20260002');
+      expect(next.receipts, isEmpty);
+
+      final previous = FinanceSnapshot(
+        currentFees: const [
+          FinanceFeeItem(
+            period: '2026-2027学年',
+            name: '旧学费缓存',
+            startDate: '2026-09-01',
+            endDate: '2026-09-30',
+            feeStatus: '正常',
+            feeType: '学宿费',
+            payableAmount: 5460,
+            paidAmount: 0,
+            arrearsAmount: 5460,
+            payStatus: '未交清',
+          ),
+        ],
+        receipts: const [
+          FinanceReceiptRecord(
+            billNo: 'OLD-BILL',
+            payDate: '2026-09-01',
+            creator: '系统',
+            electronicReceipt: '查看',
+          ),
+        ],
+        fetchedAt: DateTime.utc(2026, 12, 1, 8, 0),
+      );
+
+      final merged = mergeFinanceSnapshot(next, previous);
+      expect(merged.currentFees.single.name, '旧学费缓存');
+      expect(merged.receipts, isEmpty); // Legal empty table replaces old data
+      expect(merged.bankOrders.single.orderNo, 'ORD20260002');
+      expect(merged.partialWarnings, ['待缴费用读取失败']);
+      expect(merged.fetchedAt, previous.fetchedAt);
     });
   });
 

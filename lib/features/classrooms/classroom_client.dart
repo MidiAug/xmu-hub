@@ -11,6 +11,27 @@ class ClassroomWriteUncertain extends FormatException {
   const ClassroomWriteUncertain() : super('提交结果尚未确认，请先查看我的记录，勿重复提交');
 }
 
+bool _looksLikeLoginHtml(String rawText, String lowerText) =>
+    rawText.contains('pwdEncryptSalt') ||
+    lowerText.contains('authserver/login') ||
+    lowerText.contains('/cas/login') ||
+    rawText.contains('统一身份认证');
+
+bool _looksLikeHtmlResponse(
+  Response<dynamic> response,
+  String rawText,
+  String lowerText,
+) {
+  final contentType = (response.headers.value(Headers.contentTypeHeader) ?? '')
+      .toLowerCase();
+  if (contentType.contains('text/html')) return true;
+  final trimmed = rawText.trimLeft();
+  return trimmed.startsWith('<') ||
+      lowerText.contains('<!doctype') ||
+      lowerText.contains('<html') ||
+      _looksLikeLoginHtml(rawText, lowerText);
+}
+
 class ClassroomClient {
   ClassroomClient({Dio? dio, RateLimiter? limiter})
     : dio = dio ?? Dio(),
@@ -173,6 +194,17 @@ class ClassroomClient {
       if (response.statusCode != 200) {
         if (write) throw const ClassroomWriteUncertain();
         throw const FormatException('厦大教室暂时不可用');
+      }
+      final rawText = response.data is String ? response.data as String : '';
+      final lowerText = rawText.toLowerCase();
+      if (_looksLikeHtmlResponse(response, rawText, lowerText)) {
+        if (_looksLikeLoginHtml(rawText, lowerText)) {
+          _token = null;
+          if (write) throw const ClassroomWriteUncertain();
+          throw const FormatException('教室会话已过期，请刷新重试');
+        }
+        if (write) throw const ClassroomWriteUncertain();
+        throw const FormatException('厦大教室返回了非预期页面，暂时无法确认最新状态');
       }
       late Map<String, dynamic> v;
       try {

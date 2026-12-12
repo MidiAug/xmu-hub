@@ -3,6 +3,7 @@ import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -174,14 +175,17 @@ void main() {
       'schedule_detection_only_v2_1': false,
       'schedule_detection_only_v2_2': false,
       'schedule_detection_only_v2_3': false,
-      'monitor_auto_answer': true,
-      'monitor_answer_wait_mode': 0,
+      'monitor_account_1_1_auto_answer': true,
+      'monitor_account_1_1_answer_wait_mode': 0,
     });
     a = _Repo();
     b = _Repo();
     service = _Service();
     container = ProviderContainer(
       overrides: [
+        appCapabilitiesProvider.overrideWithValue(
+          const AppCapabilities.internalFull(),
+        ),
         authControllerProvider.overrideWith((ref) => _Auth()),
         courseHistoryClockProvider.overrideWithValue(
           () => DateTime(2026, 10, 26, 8, 30),
@@ -224,6 +228,22 @@ void main() {
 
   void select(int? id) =>
       container.read(selectedRollcallAccountProvider.notifier).state = id;
+
+  test('a new owner ignores unscoped monitor settings', () async {
+    SharedPreferences.setMockInitialValues({
+      'monitor_preset':
+          (MonitorPreset.eco.index + 1) % MonitorPreset.values.length,
+      'monitor_auto_answer': true,
+      'monitor_jitter': 0.4,
+    });
+    await loaded();
+    final config = container.read(monitorControllerProvider).config;
+    expect(config.preset, MonitorPreset.eco);
+    expect(config.autoAnswer, isFalse);
+    expect(config.jitterRatio, 0.2);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey('monitor_legacy_owner'), isFalse);
+  });
 
   test(
     'accounts restore their own rules without inheriting automatic enablement',
@@ -686,6 +706,9 @@ void main() {
         ..answerResult = const AnswerResult(ok: false, message: '签到码错误');
       final failContainer = ProviderContainer(
         overrides: [
+          appCapabilitiesProvider.overrideWithValue(
+            const AppCapabilities.internalFull(),
+          ),
           authControllerProvider.overrideWith((ref) => _Auth()),
           assistServiceProvider.overrideWith((ref) async => service),
           assistControllerProvider.overrideWith(

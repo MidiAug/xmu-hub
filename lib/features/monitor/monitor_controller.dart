@@ -234,18 +234,7 @@ class MonitorController extends StateNotifier<MonitorState> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted || revision != _configRevision) return;
     _configKey = key;
-    final legacyOwner = prefs.getInt('monitor_legacy_owner');
-    final useLegacy =
-        scope == null &&
-        ownerId != 0 &&
-        (legacyOwner == null || legacyOwner == ownerId);
-    if (useLegacy && legacyOwner == null) {
-      await prefs.setInt('monitor_legacy_owner', ownerId);
-      if (!mounted || revision != _configRevision) return;
-    }
-    int? integer(String field) =>
-        prefs.getInt('${key}_$field') ??
-        (useLegacy ? prefs.getInt('monitor_$field') : null);
+    int? integer(String field) => prefs.getInt('${key}_$field');
     final preset = MonitorPreset
         .values[(integer('preset') ?? MonitorPreset.eco.index).clamp(0, 2)];
     state = state.copyWith(
@@ -255,17 +244,11 @@ class MonitorController extends StateNotifier<MonitorState> {
         intervalSeconds: MonitorConfig.normalizeIntervalSeconds(
           integer('interval') ?? preset.defaultSeconds,
         ),
-        jitterRatio:
-            (prefs.getDouble('${key}_jitter') ??
-                    (useLegacy ? prefs.getDouble('monitor_jitter') : null) ??
-                    0.2)
-                .clamp(0.0, 0.5),
+        jitterRatio: (prefs.getDouble('${key}_jitter') ?? 0.2).clamp(0.0, 0.5),
         autoAnswer:
             _capabilities.backgroundMonitor &&
             _capabilities.autoSubmit &&
-            (prefs.getBool('${key}_auto_answer') ??
-                (useLegacy ? prefs.getBool('monitor_auto_answer') : null) ??
-                false),
+            (prefs.getBool('${key}_auto_answer') ?? false),
         courseWatch:
             _capabilities.backgroundMonitor &&
             PlatformHooks.isDesktop &&

@@ -191,9 +191,7 @@ class _MobileRollcallHomeState extends ConsumerState<MobileRollcallHome>
                 ? MonitorControlStyle.masthead
                 : MonitorControlStyle.mastheadQuiet,
           );
-    final history = signedIn && !android
-        ? ref.watch(currentCourseHistoryProvider)
-        : null;
+    final history = signedIn ? ref.watch(currentCourseHistoryProvider) : null;
     final records = history?.valueOrNull;
     final latest = HistorySummary(records ?? []).records.firstOrNull;
     final time = latest?.rollcallTime?.toLocal();
@@ -382,82 +380,75 @@ class _MobileRollcallHomeState extends ConsumerState<MobileRollcallHome>
                 ),
               ),
             ),
-            if (!android || emptyMessage != null)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Column(
-                  children: [
-                    if (emptyMessage != null)
-                      Expanded(
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              emptyMessage,
-                              key: const ValueKey('rollcall-day-empty'),
-                              textAlign: TextAlign.center,
-                              style: AppTypography.body.copyWith(
-                                color: p.muted,
-                              ),
-                            ),
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Column(
+                children: [
+                  if (emptyMessage != null)
+                    Expanded(
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            emptyMessage,
+                            key: const ValueKey('rollcall-day-empty'),
+                            textAlign: TextAlign.center,
+                            style: AppTypography.body.copyWith(color: p.muted),
                           ),
                         ),
                       ),
-                    if (emptyMessage == null) const Spacer(),
-                    if (!android)
-                      Padding(
-                        key: const ValueKey('mobile-history-footer'),
-                        padding: const EdgeInsets.fromLTRB(20, 32, 20, 12),
-                        child: signedIn
-                            ? Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Divider(color: p.borderStrong, height: 1),
-                                  AppHoverSurface(
-                                    quiet: true,
-                                    outlined: false,
-                                    backgroundColor: Colors.transparent,
-                                    hoverColor: p.cardHover,
-                                    pressedColor: p.hover,
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadii.control,
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 16,
-                                    ),
-                                    onTap: onHistory,
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          AppIcons.history,
-                                          size: 18,
-                                          color: p.muted,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            '上次签到  $historyText',
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: p.muted,
-                                              fontSize: 12,
-                                              height: 1.5,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        const Icon(AppIcons.right),
-                                      ],
+                    ),
+                  if (emptyMessage == null) const Spacer(),
+                  if (signedIn)
+                    Padding(
+                      key: const ValueKey('mobile-history-footer'),
+                      padding: const EdgeInsets.fromLTRB(20, 32, 20, 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Divider(color: p.borderStrong, height: 1),
+                          AppHoverSurface(
+                            quiet: true,
+                            outlined: false,
+                            backgroundColor: Colors.transparent,
+                            hoverColor: p.cardHover,
+                            pressedColor: p.hover,
+                            borderRadius: BorderRadius.circular(
+                              AppRadii.control,
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            onTap: onHistory,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  AppIcons.history,
+                                  size: 18,
+                                  color: p.muted,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '上次签到  $historyText',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: p.muted,
+                                      fontSize: 12,
+                                      height: 1.5,
                                     ),
                                   ),
-                                ],
-                              )
-                            : const SizedBox.shrink(),
+                                ),
+                                const SizedBox(width: 8),
+                                const Icon(AppIcons.right),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
+            ),
           ],
         ),
       ),

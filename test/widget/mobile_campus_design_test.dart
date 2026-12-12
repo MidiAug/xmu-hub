@@ -243,6 +243,8 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          final footer = find.byKey(const ValueKey('mobile-history-footer'));
+          expect(footer, findsOneWidget);
           final message = find.byKey(const ValueKey('rollcall-day-empty'));
           final empty = mode == 'no-class' || mode == 'finished';
           expect(message, empty ? findsOneWidget : findsNothing);
@@ -258,13 +260,7 @@ void main() {
             final top = tester
                 .getRect(find.byKey(const ValueKey('mobile-context-surface')))
                 .bottom;
-            final bottom = platform == TargetPlatform.iOS
-                ? tester
-                      .getRect(
-                        find.byKey(const ValueKey('mobile-history-footer')),
-                      )
-                      .top
-                : tester.getRect(find.byType(CustomScrollView)).bottom;
+            final bottom = tester.getRect(footer).top;
             expect(tester.getCenter(message).dx, closeTo(width / 2, 1));
             expect(
               tester.getCenter(message).dy,
@@ -314,6 +310,7 @@ void main() {
         final scroll = ScrollController();
         addTearDown(scroll.dispose);
         var opened = 0;
+        var historyOpened = 0;
         _running = state == 'running';
         _failRefresh = false;
         _items = state == 'idle'
@@ -418,7 +415,7 @@ void main() {
                       onChanged: (_) {},
                     ),
                     updatedLabel: '更新于 10:12',
-                    onHistory: () {},
+                    onHistory: () => historyOpened++,
                     onSettings: () {},
                     onTimetable: () {},
                     onHomework: () {},
@@ -551,7 +548,14 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(todo);
         await tester.pumpAndSettle();
-        expect(find.textContaining('上次签到'), findsNothing);
+        final history = find.descendant(
+          of: find.byKey(const ValueKey('mobile-history-footer')),
+          matching: find.textContaining('上次签到'),
+        );
+        await tester.ensureVisible(history);
+        await tester.pumpAndSettle();
+        await tester.tap(history);
+        expect(historyOpened, 1);
         expect(opened, 1);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());

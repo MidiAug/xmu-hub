@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'package:xmu_rollcall/features/auth/auth_controller.dart';
 import 'package:xmu_rollcall/features/auth/auth_models.dart';
 import 'package:xmu_rollcall/features/auth/auth_repository.dart';
@@ -54,13 +55,16 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({
       'schedule_detection_only_v2': false,
-      'monitor_interval': 60,
-      'monitor_jitter': 0.0,
+      'monitor_account_1_1_interval': 60,
+      'monitor_account_1_1_jitter': 0.0,
     });
     repo = Repo();
     auth = Auth();
     container = ProviderContainer(
       overrides: [
+        appCapabilitiesProvider.overrideWithValue(
+          const AppCapabilities.internalFull(),
+        ),
         authControllerProvider.overrideWith((ref) => auth),
         rollcallRepositoryProvider.overrideWithValue(repo),
       ],
@@ -183,7 +187,7 @@ void main() {
     () async {
       SharedPreferences.setMockInitialValues({
         'schedule_detection_only_v2': false,
-        'monitor_interval': 25,
+        'monitor_account_1_1_interval': 25,
       });
       container.read(monitorControllerProvider);
       await Future<void>.delayed(Duration.zero);

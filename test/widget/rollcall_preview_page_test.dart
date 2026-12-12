@@ -339,6 +339,8 @@ void main() {
       expect(find.byType(AppMobileNav), findsOneWidget);
       expect(find.text('签到'), findsWidgets);
       expect(find.byType(RollcallTaskCard), findsNothing);
+      final footer = find.byKey(const ValueKey('mobile-history-footer'));
+      expect(footer.hitTestable(), findsOneWidget);
       await _refresh(tester);
       expect(find.text('1234'), findsOneWidget);
       expect(find.text('学武楼 A区'), findsOneWidget);

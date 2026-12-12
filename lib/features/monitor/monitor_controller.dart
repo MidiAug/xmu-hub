@@ -5,6 +5,7 @@ import 'package:xmu_rollcall/features/location/location_providers.dart';
 import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
 import 'package:xmu_rollcall/features/schedule/schedule_detection.dart';
 import 'dart:async';
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -123,7 +124,7 @@ class MonitorController extends StateNotifier<MonitorState> {
       _loaded = Future.value();
       return;
     }
-    if (PlatformHooks.isAndroid) {
+    if (_capabilities.backgroundMonitor && PlatformHooks.isAndroid) {
       AndroidMonitorShell.instance.addListener(_onSnapshot);
     }
     _loaded = _load();
@@ -188,6 +189,7 @@ class MonitorController extends StateNotifier<MonitorState> {
     });
   }
   final Ref _ref;
+  AppCapabilities get _capabilities => _ref.read(appCapabilitiesProvider);
   final bool fixedAccount;
   final int? accountScope;
   int? get _scope =>
@@ -259,14 +261,19 @@ class MonitorController extends StateNotifier<MonitorState> {
                     0.2)
                 .clamp(0.0, 0.5),
         autoAnswer:
-            prefs.getBool('${key}_auto_answer') ??
-            (useLegacy ? prefs.getBool('monitor_auto_answer') : null) ??
-            false,
+            _capabilities.backgroundMonitor &&
+            _capabilities.autoSubmit &&
+            (prefs.getBool('${key}_auto_answer') ??
+                (useLegacy ? prefs.getBool('monitor_auto_answer') : null) ??
+                false),
         courseWatch:
+            _capabilities.backgroundMonitor &&
             PlatformHooks.isDesktop &&
             (prefs.getBool('${key}_course_watch') ?? false),
         completeProbe: prefs.getBool('${key}_complete_probe') ?? false,
-        resumeWatch: prefs.getBool('${key}_resume_watch') ?? false,
+        resumeWatch:
+            _capabilities.backgroundMonitor &&
+            (prefs.getBool('${key}_resume_watch') ?? false),
         answerWaitMode: AnswerWaitMode
             .values[(integer('answer_wait_mode') ?? 2).clamp(0, 2)],
         answerWaitCount: (integer('answer_wait_count') ?? 10).clamp(1, 200),
@@ -277,6 +284,7 @@ class MonitorController extends StateNotifier<MonitorState> {
         ),
       ),
     );
+    if (!_capabilities.backgroundMonitor) return;
     if (PlatformHooks.isAndroid) await _restore();
     if (PlatformHooks.isDesktop &&
         scope == null &&
@@ -330,6 +338,7 @@ class MonitorController extends StateNotifier<MonitorState> {
   }
 
   void _onSnapshot(Map<String, dynamic> data) {
+    if (!_capabilities.backgroundMonitor) return;
     if (!mounted || data['diagnosticOnly'] == true) return;
     final auth = _ref.read(authControllerProvider);
     final scope = _scope;
@@ -360,7 +369,9 @@ class MonitorController extends StateNotifier<MonitorState> {
       starting: false,
       config: state.config.copyWith(
         enabled: running,
-        autoAnswer: data['autoAnswer'] as bool?,
+        autoAnswer:
+            _capabilities.autoSubmit &&
+            (data['autoAnswer'] as bool? ?? state.config.autoAnswer),
         courseWatch: false,
         completeProbe: data['completeProbe'] as bool?,
         answerWaitMode: data['answerWaitMode'] is int
@@ -525,6 +536,7 @@ class MonitorController extends StateNotifier<MonitorState> {
   void start() => unawaited(startAsync());
 
   void setAutomaticAnswer(bool value) {
+    if (!_capabilities.backgroundMonitor || !_capabilities.autoSubmit) return;
     if (state.loadingSettings) return;
     state = state.copyWith(config: state.config.copyWith(autoAnswer: value));
     _engine?.updateConfig(state.config);
@@ -532,6 +544,7 @@ class MonitorController extends StateNotifier<MonitorState> {
   }
 
   void setCourseWatch(bool value) {
+    if (!_capabilities.backgroundMonitor) return;
     if (!PlatformHooks.isDesktop ||
         state.loadingSettings ||
         state.running ||
@@ -543,6 +556,7 @@ class MonitorController extends StateNotifier<MonitorState> {
   }
 
   void setResumeWatch(bool value) {
+    if (!_capabilities.backgroundMonitor) return;
     if (!PlatformHooks.isDesktop ||
         state.loadingSettings ||
         _ref.read(selectedRollcallAccountProvider) != null) {
@@ -578,6 +592,9 @@ class MonitorController extends StateNotifier<MonitorState> {
   }
 
   Future<StartMonitorResult> startAsync() {
+    if (!_capabilities.backgroundMonitor) {
+      return Future.value(StartMonitorResult.cancelled);
+    }
     if (_startFuture != null) return _startFuture!;
     if (state.running) return Future.value(StartMonitorResult.alreadyRunning);
     final generation = ++_generation;
@@ -1008,6 +1025,7 @@ class MonitorController extends StateNotifier<MonitorState> {
       stopAsync(reason: reason);
 
   void debugArmRunning() {
+    if (!_capabilities.backgroundMonitor) return;
     if (!kDebugMode || PlatformHooks.isAndroid) return;
     state = state.copyWith(
       running: true,
@@ -1019,6 +1037,7 @@ class MonitorController extends StateNotifier<MonitorState> {
     Duration delay = const Duration(seconds: 10),
     int count = 1,
   }) {
+    if (!_capabilities.backgroundMonitor) return;
     if (!kDebugMode) return;
     if (PlatformHooks.isAndroid) {
       unawaited(AndroidMonitorShell.instance.scheduleDiagnostic(delay));

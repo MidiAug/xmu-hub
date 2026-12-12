@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'package:xmu_rollcall/core/network/rate_limiter.dart';
 import 'package:xmu_rollcall/core/network/tron_endpoints.dart';
 import 'lecture_models.dart';
@@ -8,12 +9,19 @@ class LectureLoginRequired extends FormatException {
   const LectureLoginRequired() : super('请连接当前账号的信息学院讲座系统');
 }
 
+class LecturePlaintextDisabled extends FormatException {
+  const LecturePlaintextDisabled() : super('公开版不连接明文讲座服务，请在浏览器中打开官方讲座页面');
+}
+
 /// The observed school service is HTTP-only. IDS passwords and TronClass tokens
 /// are never sent here. Its deviceKey belongs to this service and selected user.
 class LectureClient {
-  LectureClient({Dio? dio, RateLimiter? limiter})
-    : dio = dio ?? Dio(),
-      limiter = limiter ?? RateLimiter() {
+  LectureClient({
+    Dio? dio,
+    RateLimiter? limiter,
+    this.allowPlaintext = !kPublicCampusEdition,
+  }) : dio = dio ?? Dio(),
+       limiter = limiter ?? RateLimiter() {
     this.dio.options.connectTimeout = const Duration(seconds: 15);
     this.dio.options.receiveTimeout = const Duration(seconds: 25);
   }
@@ -21,6 +29,7 @@ class LectureClient {
   static final authorizationEntry = origin.resolve('/r/RcR21D');
   final Dio dio;
   final RateLimiter limiter;
+  final bool allowPlaintext;
   Future<bool> Function()? identityGuard;
   String? _deviceKey, _username;
   Future<void> _guard() async {
@@ -33,6 +42,9 @@ class LectureClient {
     String path,
     Map<String, dynamic> data,
   ) async {
+    if (!allowPlaintext && origin.scheme != 'https') {
+      throw const LecturePlaintextDisabled();
+    }
     final response = await limiter.schedule(() async {
       await _guard();
       return dio.postUri<dynamic>(
@@ -69,6 +81,9 @@ class LectureClient {
     required String username,
     required String? deviceKey,
   }) async {
+    if (!allowPlaintext && origin.scheme != 'https') {
+      throw const LecturePlaintextDisabled();
+    }
     if (_username != null && _username != username) {
       throw const FormatException('讲座会话身份不匹配');
     }

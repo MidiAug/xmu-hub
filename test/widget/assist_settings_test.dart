@@ -1,4 +1,9 @@
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'dart:io';
+import 'package:xmu_rollcall/core/session/assist_identity.dart';
+import 'package:xmu_rollcall/core/session/assist_identity_store.dart';
+import 'package:xmu_rollcall/core/session/session_credential.dart';
+import 'package:xmu_rollcall/core/session/assist_service.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -62,6 +67,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          appCapabilitiesProvider.overrideWithValue(
+            const AppCapabilities.internalFull(),
+          ),
           secureStoreProvider.overrideWithValue(memory),
           deviceIdentityProvider.overrideWith((ref) => DeviceIdentity(memory)),
           sessionClientRegistryProvider.overrideWith(
@@ -172,8 +180,10 @@ void main() {
     required Widget child,
     required TargetPlatform platform,
     GlobalKey? captureKey,
+    bool publicEdition = false,
+    SecureStore? store,
   }) {
-    final memory = SecureStore.memory();
+    final memory = store ?? SecureStore.memory();
     final app = MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light().copyWith(platform: platform),
@@ -182,6 +192,11 @@ void main() {
     );
     return ProviderScope(
       overrides: [
+        appCapabilitiesProvider.overrideWithValue(
+          publicEdition
+              ? const AppCapabilities.publicCampus()
+              : const AppCapabilities.internalFull(),
+        ),
         secureStoreProvider.overrideWithValue(memory),
         deviceIdentityProvider.overrideWith((ref) => DeviceIdentity(memory)),
         sessionClientRegistryProvider.overrideWith(
@@ -212,7 +227,7 @@ void main() {
           (ref) => AssistController(
             ref,
             initial: const AssistUiState(ready: true),
-            bootstrap: false,
+            bootstrap: publicEdition,
           ),
         ),
       ],
@@ -245,6 +260,71 @@ void main() {
         image.dispose();
       }
     });
+  }
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    for (final legacy in [false, true]) {
+      testWidgets(
+        'public settings cleanup only platform=$platform legacy=$legacy',
+        (tester) async {
+          SharedPreferences.setMockInitialValues({});
+          final captureKey = GlobalKey();
+          final memory = SecureStore.memory();
+          if (legacy) {
+            await AssistIdentityStore(memory).upsert(
+              const AssistIdentity(
+                userId: 2,
+                displayName: '旧账号',
+                kind: AssistCredentialKind.account,
+                deviceId: 'fixture-device',
+              ),
+            );
+            await memory.write(
+              AssistService.accountCredKey(2),
+              '{"username":"fixture"}',
+            );
+            await memory.write(
+              '${SecureStore.assistSessionCookiePrefix}2',
+              'fixture-cookie',
+            );
+          }
+          await tester.binding.setSurfaceSize(const Size(400, 1600));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          await tester.pumpWidget(
+            settingsScope(
+              child: const SettingsPage(),
+              platform: platform,
+              publicEdition: true,
+              store: memory,
+              captureKey: captureKey,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('协助同学'), findsNothing);
+          expect(find.text('后台提醒'), findsNothing);
+          expect(find.text('桌面提醒'), findsNothing);
+          expect(find.text('清理旧协助凭据'), legacy ? findsOneWidget : findsNothing);
+          await captureAssistUi(
+            tester,
+            captureKey,
+            'public-settings-${platform.name}-$legacy',
+          );
+          if (legacy) {
+            await tester.tap(find.text('清理旧协助凭据'));
+            await tester.pumpAndSettle();
+            expect(await AssistIdentityStore(memory).list(), isEmpty);
+            expect(await memory.read(AssistService.accountCredKey(2)), isNull);
+            expect(
+              await memory.read('${SecureStore.assistSessionCookiePrefix}2'),
+              isNull,
+            );
+            expect(find.text('清理旧协助凭据'), findsNothing);
+            expect(find.byType(SettingsAssistPage), findsNothing);
+          }
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
   }
 
   for (final spec in [

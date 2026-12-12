@@ -1,6 +1,8 @@
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'package:xmu_rollcall/features/lectures/lecture_requirement_provider.dart';
 import 'package:xmu_rollcall/features/academic/academic_identity.dart';
 import 'package:flutter/material.dart';
+import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +24,8 @@ void main() {
     LectureFixtureClient client, {
     double width = 1104,
     bool dark = false,
+    bool publicEdition = false,
+    bool cached = false,
     Widget page = const LecturesPage(),
   }) async {
     tester.view.physicalSize = Size(width, 900);
@@ -29,9 +33,29 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
+    if (cached) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'lectures_v1_1_1',
+        jsonEncode({
+          'fetchedAt': DateTime(2020).toIso8601String(),
+          'page': LecturePage(
+            [LectureEntry.fromJson(lectureFixture())],
+            25,
+            2,
+            successCount: 15,
+          ).toJson(),
+        }),
+      );
+    }
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          appCapabilitiesProvider.overrideWithValue(
+            publicEdition
+                ? const AppCapabilities.publicCampus()
+                : const AppCapabilities.internalFull(),
+          ),
           browserIdentityProvider.overrideWithValue((
             ownerId: 1,
             userId: 1,
@@ -67,6 +91,41 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  for (final width in [320.0, 1104.0]) {
+    for (final cached in [false, true]) {
+      testWidgets(
+        'public lecture page shows browser action and plan without native calls width=$width cached=$cached',
+        (tester) async {
+          final client = LectureFixtureClient();
+          await pump(
+            tester,
+            client,
+            publicEdition: true,
+            width: width,
+            cached: cached,
+          );
+          expect(client.lists, 0);
+          expect(find.text('浏览器打开官方讲座'), findsOneWidget);
+          expect(find.text('连接讲座'), findsNothing);
+          expect(find.text('重试'), findsNothing);
+          if (cached) {
+            expect(find.text('15/20'), findsOneWidget);
+            expect(find.text('测试学术讲座'), findsOneWidget);
+            expect(find.text('加载更多'), findsNothing);
+          } else {
+            expect(find.textContaining('培养方案要求：20'), findsOneWidget);
+            expect(find.textContaining('另需提交总结'), findsOneWidget);
+          }
+          await captureDesktopUi(
+            tester,
+            'public-lectures-${width.toInt()}-$cached',
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
   }
 
   for (final width in [320.0, 390.0, 1104.0]) {

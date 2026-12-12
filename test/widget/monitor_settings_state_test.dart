@@ -1,3 +1,4 @@
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import '../fixtures/desktop_ui_capture.dart';
 import 'package:xmu_rollcall/features/monitor/detection_window_provider.dart';
 import '../fixtures/preview_fonts.dart';
@@ -24,6 +25,12 @@ import 'package:xmu_rollcall/features/monitor/course_watch_settings.dart';
 import 'package:xmu_rollcall/features/monitor/course_watch_courses_page.dart';
 
 class _AuthRepository extends Fake implements AuthRepository {}
+
+class _NoAutoSubmit extends AppCapabilities {
+  const _NoAutoSubmit() : super.internalFull();
+  @override
+  bool get autoSubmit => false;
+}
 
 class _Auth extends AuthController {
   _Auth({bool signedIn = true}) : super(_AuthRepository()) {
@@ -56,6 +63,70 @@ Future<void> _reveal(WidgetTester tester, Finder finder) async {
 
 void main() {
   initializeDesktopUiCapture();
+  testWidgets(
+    'autoSubmit capability independently blocks saved and new auto answer',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'monitor_account_1_1_auto_answer': true,
+      });
+      final container = ProviderContainer(
+        overrides: [
+          appCapabilitiesProvider.overrideWithValue(const _NoAutoSubmit()),
+          authControllerProvider.overrideWith((ref) => _Auth()),
+        ],
+      );
+      addTearDown(container.dispose);
+      final ctrl = container.read(monitorControllerProvider.notifier);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(monitorControllerProvider).loadingSettings,
+        isFalse,
+      );
+      expect(
+        container.read(monitorControllerProvider).config.autoAnswer,
+        isFalse,
+      );
+      ctrl.setAutomaticAnswer(true);
+      expect(
+        container.read(monitorControllerProvider).config.autoAnswer,
+        isFalse,
+      );
+    },
+  );
+  testWidgets('public monitor ignores persisted automation and never starts', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'monitor_account_1_1_auto_answer': true,
+      'monitor_account_1_1_course_watch': true,
+      'monitor_account_1_1_resume_watch': true,
+      'monitor_auto_answer': true,
+    });
+    final container = ProviderContainer(
+      overrides: [
+        appCapabilitiesProvider.overrideWithValue(
+          const AppCapabilities.publicCampus(),
+        ),
+        authControllerProvider.overrideWith((ref) => _Auth()),
+      ],
+    );
+    addTearDown(container.dispose);
+    final ctrl = container.read(monitorControllerProvider.notifier);
+    expect(await ctrl.startAsync(), StartMonitorResult.cancelled);
+    await tester.pumpAndSettle();
+    ctrl.setAutomaticAnswer(true);
+    ctrl.setCourseWatch(true);
+    ctrl.setResumeWatch(true);
+    final state = container.read(monitorControllerProvider);
+    expect(state.config.autoAnswer, isFalse);
+    expect(state.config.courseWatch, isFalse);
+    expect(state.config.resumeWatch, isFalse);
+    expect(state.running, isFalse);
+    expect(state.starting, isFalse);
+    expect(state.loadingSettings, isFalse);
+    await tester.pump(const Duration(seconds: 1));
+    expect(await ctrl.startAsync(), StartMonitorResult.cancelled);
+  });
   setUpAll(loadDesktopPreviewFonts);
   testWidgets(
     'watch course and mode taps explain running and starting restrictions',
@@ -63,6 +134,9 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final container = ProviderContainer(
         overrides: [
+          appCapabilitiesProvider.overrideWithValue(
+            const AppCapabilities.internalFull(),
+          ),
           authControllerProvider.overrideWith((ref) => _Auth()),
           monitorControllerProvider.overrideWith((ref) => _Monitor(ref)),
         ],
@@ -150,7 +224,12 @@ void main() {
     });
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [authControllerProvider.overrideWith((ref) => _Auth())],
+        overrides: [
+          appCapabilitiesProvider.overrideWithValue(
+            const AppCapabilities.internalFull(),
+          ),
+          authControllerProvider.overrideWith((ref) => _Auth()),
+        ],
         child: MaterialApp(
           theme: AppTheme.light().copyWith(platform: TargetPlatform.android),
           home: const MonitorSettingsPage(),
@@ -183,7 +262,12 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         final container = ProviderContainer(
-          overrides: [authControllerProvider.overrideWith((ref) => _Auth())],
+          overrides: [
+            appCapabilitiesProvider.overrideWithValue(
+              const AppCapabilities.internalFull(),
+            ),
+            authControllerProvider.overrideWith((ref) => _Auth()),
+          ],
         );
         addTearDown(container.dispose);
         final boundary = GlobalKey();
@@ -296,7 +380,12 @@ void main() {
         );
         expect(find.text(probeDescription), findsOneWidget);
         final restoredWatch = ProviderContainer(
-          overrides: [authControllerProvider.overrideWith((ref) => _Auth())],
+          overrides: [
+            appCapabilitiesProvider.overrideWithValue(
+              const AppCapabilities.internalFull(),
+            ),
+            authControllerProvider.overrideWith((ref) => _Auth()),
+          ],
         );
         addTearDown(restoredWatch.dispose);
         restoredWatch.read(monitorControllerProvider);
@@ -399,7 +488,12 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final container = ProviderContainer(
-        overrides: [authControllerProvider.overrideWith((ref) => _Auth())],
+        overrides: [
+          appCapabilitiesProvider.overrideWithValue(
+            const AppCapabilities.internalFull(),
+          ),
+          authControllerProvider.overrideWith((ref) => _Auth()),
+        ],
       );
       addTearDown(container.dispose);
       await tester.pumpWidget(
@@ -441,7 +535,12 @@ void main() {
       expect(slider.divisions, 29);
       Future<void> expectSavedInterval(int seconds) async {
         final restored = ProviderContainer(
-          overrides: [authControllerProvider.overrideWith((ref) => _Auth())],
+          overrides: [
+            appCapabilitiesProvider.overrideWithValue(
+              const AppCapabilities.internalFull(),
+            ),
+            authControllerProvider.overrideWith((ref) => _Auth()),
+          ],
         );
         addTearDown(restored.dispose);
         restored.read(monitorControllerProvider);
@@ -496,7 +595,12 @@ void main() {
       expect(current.config.autoAnswer, isFalse);
       expect(current.running, isFalse);
       final restored = ProviderContainer(
-        overrides: [authControllerProvider.overrideWith((ref) => _Auth())],
+        overrides: [
+          appCapabilitiesProvider.overrideWithValue(
+            const AppCapabilities.internalFull(),
+          ),
+          authControllerProvider.overrideWith((ref) => _Auth()),
+        ],
       );
       addTearDown(restored.dispose);
       restored.read(monitorControllerProvider);
@@ -518,6 +622,9 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         final container = ProviderContainer(
           overrides: [
+            appCapabilitiesProvider.overrideWithValue(
+              const AppCapabilities.internalFull(),
+            ),
             authControllerProvider.overrideWith(
               (ref) => _Auth(signedIn: loading),
             ),

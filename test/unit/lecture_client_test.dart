@@ -1,10 +1,19 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_rollcall/core/network/rate_limiter.dart';
 import 'package:xmu_rollcall/features/lectures/lecture_client.dart';
 import '../fixtures/lecture_fixture.dart';
+
+class _PolicyClient extends LectureClient {
+  _PolicyClient({required super.dio});
+  bool enabled = true;
+  @override
+  bool get allowPlaintext => enabled;
+}
 
 class _Wire implements HttpClientAdapter {
   final calls = <RequestOptions>[];
@@ -58,11 +67,69 @@ void main() {
   setUp(() {
     wire = _Wire();
     client = LectureClient(
+      allowPlaintext: true,
       dio: Dio()..httpClientAdapter = wire,
       limiter: RateLimiter(minInterval: Duration.zero, maxPerMinute: 100),
     );
   });
   tearDown(() => client.close());
+  test('public capabilities and Android config disable sensitive defaults', () {
+    final caps = AppCapabilities.fromEnvironment();
+    expect(caps.publicEdition, kPublicCampusEdition);
+    const public = AppCapabilities.publicCampus();
+    expect(public.backgroundMonitor, isFalse);
+    expect(public.autoSubmit, isFalse);
+    expect(public.assistIdentities, isFalse);
+    expect(public.plaintextLectureClient, isFalse);
+    final xml = File(
+      'android/app/src/main/res/xml/network_security_config.xml',
+    ).readAsStringSync();
+    expect(xml, contains('<base-config cleartextTrafficPermitted="false" />'));
+    expect(xml, isNot(contains('domain-config')));
+    expect(xml, isNot(contains('cleartextTrafficPermitted="true"')));
+  });
+  test(
+    'post rejects plaintext even when a credential was already connected',
+    () async {
+      final policy = _PolicyClient(dio: Dio()..httpClientAdapter = wire);
+      addTearDown(policy.close);
+      await policy.connect(
+        username: 'fixture-student',
+        deviceKey: 'fixture-session',
+      );
+      expect(wire.calls, hasLength(1));
+      policy.enabled = false;
+      policy.identityGuard = () async =>
+          fail('must reject before request guard');
+      await expectLater(
+        policy.attended(),
+        throwsA(isA<LecturePlaintextDisabled>()),
+      );
+      await expectLater(
+        policy.connect(
+          username: 'fixture-student',
+          deviceKey: 'fixture-session',
+        ),
+        throwsA(isA<LecturePlaintextDisabled>()),
+      );
+      expect(wire.calls, hasLength(1));
+    },
+  );
+  test(
+    'public client rejects plaintext before identity guard or HTTP',
+    () async {
+      final blocked = LectureClient(dio: Dio()..httpClientAdapter = wire);
+      addTearDown(blocked.close);
+      blocked.identityGuard = () async => fail('identity guard must not run');
+      for (final key in ['fixture-session', null, 'invalid;cookie']) {
+        await expectLater(
+          blocked.connect(username: 'fixture-student', deviceKey: key),
+          throwsA(isA<LecturePlaintextDisabled>()),
+        );
+      }
+      expect(wire.calls, isEmpty);
+    },
+  );
   Future<void> connect() =>
       client.connect(username: 'fixture-student', deviceKey: 'fixture-session');
   test('binds verified school user and requests only one list page', () async {

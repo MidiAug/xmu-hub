@@ -1,3 +1,4 @@
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'package:xmu_rollcall/features/lectures/lecture_page.dart';
 import 'package:xmu_rollcall/features/classrooms/classroom_page.dart';
 import 'package:xmu_rollcall/features/lifestyle/life_services_page.dart';
@@ -50,7 +51,12 @@ class CampusSearchEntry {
   final String? url;
 }
 
-List<CampusSearchEntry> campusSearchFeatures(int? scope) => [
+List<CampusSearchEntry> campusSearchFeatures(
+  int? scope, {
+  AppCapabilities capabilities = kPublicCampusEdition
+      ? const AppCapabilities.publicCampus()
+      : const AppCapabilities.internalFull(),
+}) => [
   CampusSearchEntry(
     '日程与时间',
     '近期日程 DDL、考试安排与学年校历',
@@ -243,14 +249,15 @@ List<CampusSearchEntry> campusSearchFeatures(int? scope) => [
     page: (_) => const SavedLocationsPage(),
     help: '选择待定位或待校正的课表地点，在地图上标记位置并保存。地点名称沿用课表，绑定按当前账号保存。',
   ),
-  CampusSearchEntry(
-    '自动检测设置',
-    '设置检测范围与签到规则',
-    '自动签到 签到 自动检测 位置签到',
-    AppIcons.detect,
-    page: (_) => const MonitorSettingsPage(),
-    help: '先检查检测时段和当前账号的规则，再返回签到页启动检测。检测运行时可从顶区停止。自动签到规则需要另行配置，普通签到仍有确认步骤。',
-  ),
+  if (capabilities.backgroundMonitor)
+    CampusSearchEntry(
+      '自动检测设置',
+      '设置检测范围与签到规则',
+      '自动签到 签到 自动检测 位置签到',
+      AppIcons.detect,
+      page: (_) => const MonitorSettingsPage(),
+      help: '先检查检测时段和当前账号的规则，再返回签到页启动检测。检测运行时可从顶区停止。自动签到规则需要另行配置，普通签到仍有确认步骤。',
+    ),
   CampusSearchEntry(
     '作业',
     '查看进行中作业与作业详情',
@@ -267,22 +274,24 @@ List<CampusSearchEntry> campusSearchFeatures(int? scope) => [
     page: (_) => const HistoryPage(),
     help: '记录页提供课程、日期和签到状态筛选。下课不代表签到成功，请以平台记录中的状态为准。',
   ),
-  CampusSearchEntry(
-    '后台提醒',
-    '检查锁屏提醒与通知权限',
-    '通知 收不到提醒 后台提醒',
-    AppIcons.notification,
-    page: (_) => const NotificationSettingsPage(),
-    help: '按页面提示检查通知与后台运行相关设置。不同安卓系统的入口不同，实际授权状态以系统显示为准。',
-  ),
-  CampusSearchEntry(
-    '协助同学',
-    '管理导入的协助身份',
-    '切换账号 协助同学 身份 导入',
-    AppIcons.assist,
-    page: (_) => const SettingsAssistPage(),
-    help: '在此导入或管理协助身份，再从签到页姓名入口切换。课程、作业和地点始终按当前账号读取。',
-  ),
+  if (capabilities.backgroundMonitor)
+    CampusSearchEntry(
+      '后台提醒',
+      '检查锁屏提醒与通知权限',
+      '通知 收不到提醒 后台提醒',
+      AppIcons.notification,
+      page: (_) => const NotificationSettingsPage(),
+      help: '按页面提示检查通知与后台运行相关设置。不同安卓系统的入口不同，实际授权状态以系统显示为准。',
+    ),
+  if (capabilities.assistIdentities)
+    CampusSearchEntry(
+      '协助同学',
+      '管理导入的协助身份',
+      '切换账号 协助同学 身份 导入',
+      AppIcons.assist,
+      page: (_) => const SettingsAssistPage(),
+      help: '在此导入或管理协助身份，再从签到页姓名入口切换。课程、作业和地点始终按当前账号读取。',
+    ),
 ];
 
 List<CampusSearchEntry> get campusSearchGuides => [

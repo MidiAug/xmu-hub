@@ -1,3 +1,4 @@
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import '../fixtures/desktop_ui_capture.dart';
 import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
 import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
@@ -110,6 +111,9 @@ Widget _app({
 }) {
   return ProviderScope(
     overrides: [
+      appCapabilitiesProvider.overrideWithValue(
+        const AppCapabilities.internalFull(),
+      ),
       secureStoreProvider.overrideWithValue(
         SecureStore.memory({
           academicStudentProfileKey(1): jsonEncode(
@@ -916,7 +920,12 @@ void main() {
       final key = GlobalKey();
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [secureStoreProvider.overrideWithValue(store)],
+          overrides: [
+            appCapabilitiesProvider.overrideWithValue(
+              const AppCapabilities.internalFull(),
+            ),
+            secureStoreProvider.overrideWithValue(store),
+          ],
           child: MaterialApp(
             theme: _theme(
               width < 600 ? Brightness.light : Brightness.dark,

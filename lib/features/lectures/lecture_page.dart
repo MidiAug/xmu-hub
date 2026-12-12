@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_rollcall/app/app_dialogs.dart';
@@ -30,7 +32,9 @@ class LecturesPage extends ConsumerStatefulWidget {
 class _LecturesPageState extends ConsumerState<LecturesPage>
     with WidgetsBindingObserver {
   void _ensureFresh() {
-    if (!mounted) return;
+    if (!mounted || !ref.read(appCapabilitiesProvider).plaintextLectureClient) {
+      return;
+    }
     ref.read(lectureProvider.notifier).ensureFresh();
   }
 
@@ -57,6 +61,7 @@ class _LecturesPageState extends ConsumerState<LecturesPage>
   bool _hasLoadedMore = false, _loadingMore = false;
   String? _error;
   Future<void> _connect() async {
+    if (!ref.read(appCapabilitiesProvider).plaintextLectureClient) return;
     final identity = ref.read(browserIdentityProvider);
     await AppPageRoutes.push<bool>(
       context,
@@ -86,6 +91,7 @@ class _LecturesPageState extends ConsumerState<LecturesPage>
   }
 
   Future<void> _more(LecturePage page) async {
+    if (!ref.read(appCapabilitiesProvider).plaintextLectureClient) return;
     if (_loadingMore) return;
     final identity = ref.read(browserIdentityProvider);
     final next = _hasLoadedMore ? _next : page.nextPage;
@@ -119,6 +125,7 @@ class _LecturesPageState extends ConsumerState<LecturesPage>
 
   @override
   Widget build(BuildContext context) {
+    final nativeEnabled = ref.watch(appCapabilitiesProvider).plaintextLectureClient;
     ref.listen(browserIdentityProvider, (_, _) {
       setState(() {
         _extra.clear();
@@ -147,7 +154,7 @@ class _LecturesPageState extends ConsumerState<LecturesPage>
       },
     );
     final isUnauthenticated =
-        !state.hasValue && state.hasError && isLoginRequiredError(state.error);
+        nativeEnabled && !state.hasValue && state.hasError && isLoginRequiredError(state.error);
     final body = isUnauthenticated
         ? const EmptyHint(
             icon: AppIcons.login,
@@ -168,10 +175,42 @@ class _LecturesPageState extends ConsumerState<LecturesPage>
                 padX,
               ),
           children: [
+            if (!nativeEnabled) ...[
+              Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('公开版不连接明文讲座服务，已有记录仍可查看。'),
+                    const SizedBox(height: AppSpace.md),
+                    AppButton(
+                      label: '浏览器打开官方讲座',
+                      onPressed: () => launchUrl(
+                        LectureClient.authorizationEntry,
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpace.md),
+              if (!state.hasValue && plan != null)
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('培养方案要求：${plan.minimum ?? "以个人方案为准"}'),
+                      const SizedBox(height: AppSpace.xs),
+                      Text(plan.title),
+                      const SizedBox(height: AppSpace.xs),
+                      Text(plan.description),
+                    ],
+                  ),
+                ),
+            ],
             state.when(
               skipLoadingOnReload: state.hasValue,
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Panel(
+              error: (e, _) => !nativeEnabled ? const SizedBox.shrink() : Panel(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -347,7 +386,7 @@ class _LecturesPageState extends ConsumerState<LecturesPage>
                             ),
                         ],
                       ),
-                    if ((_hasLoadedMore ? _next : page.nextPage) != null)
+                    if (nativeEnabled && (_hasLoadedMore ? _next : page.nextPage) != null)
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpace.md),
                         child: Center(
@@ -376,7 +415,7 @@ class _LecturesPageState extends ConsumerState<LecturesPage>
     }
     return SubpageScaffold(
       title: '学术讲座',
-      actions: [refreshAction],
+      actions: [if (nativeEnabled) refreshAction],
       body: body,
     );
   }

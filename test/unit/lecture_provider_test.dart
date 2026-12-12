@@ -1,3 +1,4 @@
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'package:xmu_rollcall/features/academic/academic_identity.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -27,6 +28,9 @@ void main() {
   final selected = StateProvider<BrowserIdentity>((ref) => identity);
   ProviderContainer container(LectureFixtureClient client) => ProviderContainer(
     overrides: [
+      appCapabilitiesProvider.overrideWithValue(
+        const AppCapabilities.internalFull(),
+      ),
       browserIdentityProvider.overrideWith((ref) => ref.watch(selected)),
       secureStoreProvider.overrideWithValue(
         SecureStore.memory({lectureSessionKey(identity): 'fixture-session'}),
@@ -41,6 +45,68 @@ void main() {
     ],
   );
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  for (final cached in [false, true]) {
+    test(
+      'public edition reads cache=$cached without creating a client',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        final stamp = DateTime(2020);
+        final page = LecturePage(
+          [LectureEntry.fromJson(lectureFixture())],
+          1,
+          null,
+        );
+        if (cached) {
+          await prefs.setString(
+            lectureCacheKey(identity),
+            jsonEncode({
+              'fetchedAt': stamp.toIso8601String(),
+              'page': page.toJson(),
+            }),
+          );
+        }
+        final raw = prefs.getString(lectureCacheKey(identity));
+        final scope = ProviderContainer(
+          overrides: [
+            appCapabilitiesProvider.overrideWithValue(
+              const AppCapabilities.publicCampus(),
+            ),
+            browserIdentityProvider.overrideWithValue(identity),
+            lectureClientFactoryProvider.overrideWithValue(
+              () => throw StateError('must not create client'),
+            ),
+            academicIdentityResolverProvider.overrideWithValue(
+              (_) async => throw StateError('must not resolve credentials'),
+            ),
+          ],
+        );
+        addTearDown(scope.dispose);
+        final sub = scope.listen(lectureProvider, (_, _) {});
+        addTearDown(sub.close);
+        if (cached) {
+          expect((await scope.read(lectureProvider.future)).total, 1);
+        } else {
+          await expectLater(
+            scope.read(lectureProvider.future),
+            throwsA(isA<LecturePlaintextDisabled>()),
+          );
+        }
+        final notifier = scope.read(lectureProvider.notifier);
+        await notifier.ensureFresh();
+        await notifier.refresh(afterMutation: true);
+        await expectLater(
+          notifier.acceptAuthorization('secret'),
+          throwsA(isA<LecturePlaintextDisabled>()),
+        );
+        await expectLater(
+          notifier.run((c) => c.attended()),
+          throwsA(isA<LecturePlaintextDisabled>()),
+        );
+        expect(prefs.getString(lectureCacheKey(identity)), raw);
+        if (cached) expect(notifier.fetchedAt, stamp);
+      },
+    );
+  }
   test(
     'one first page per source, cache contains no credential, failed refresh preserves it',
     () async {

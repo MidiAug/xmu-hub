@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_rollcall/app/providers.dart';
@@ -17,9 +18,12 @@ String lectureCacheKey(BrowserIdentity v) =>
 String lectureSessionKey(BrowserIdentity v) =>
     'lecture_session_v1_${v.ownerId}_${v.userId}';
 
-final lectureClientFactoryProvider = Provider<LectureClient Function()>(
-  (ref) => LectureClient.new,
-);
+final lectureClientFactoryProvider = Provider<LectureClient Function()>((ref) {
+  final allowPlaintext = ref
+      .watch(appCapabilitiesProvider)
+      .plaintextLectureClient;
+  return () => LectureClient(allowPlaintext: allowPlaintext);
+});
 
 final lectureProvider =
     AsyncNotifierProvider.autoDispose<LectureNotifier, LecturePage>(
@@ -28,6 +32,17 @@ final lectureProvider =
 
 class LectureNotifier extends ScopedSwrNotifier<LecturePage> {
   LectureClient? _client;
+
+  bool get _enabled => ref.read(appCapabilitiesProvider).plaintextLectureClient;
+
+  @override
+  void watchExtraDependencies() => ref.watch(appCapabilitiesProvider);
+
+  @override
+  Future<void> refresh({bool automatic = false, bool afterMutation = false}) {
+    if (!_enabled) return Future.value();
+    return super.refresh(automatic: automatic, afterMutation: afterMutation);
+  }
 
   @override
   CacheDomain get domain => CacheDomain.lectures;
@@ -79,6 +94,7 @@ class LectureNotifier extends ScopedSwrNotifier<LecturePage> {
     int revision,
     BrowserIdentity identity,
   ) async {
+    if (!_enabled) throw const LecturePlaintextDisabled();
     final c = await _connected(revision);
     return c.attended();
   }
@@ -111,6 +127,7 @@ class LectureNotifier extends ScopedSwrNotifier<LecturePage> {
   }
 
   Future<LectureClient> _connected(int r) async {
+    if (!_enabled) throw const LecturePlaintextDisabled();
     final access = await ref.read(academicIdentityResolverProvider)(
       identity.userId!,
     );
@@ -127,6 +144,7 @@ class LectureNotifier extends ScopedSwrNotifier<LecturePage> {
   }
 
   Future<void> acceptAuthorization(String deviceKey) async {
+    if (!_enabled) throw const LecturePlaintextDisabled();
     final r = currentRevision;
     final access = await ref.read(academicIdentityResolverProvider)(
       identity.userId!,

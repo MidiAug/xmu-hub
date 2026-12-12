@@ -1,6 +1,7 @@
 import 'package:xmu_rollcall/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
 import 'package:flutter/material.dart';
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_rollcall/app/app_page_routes.dart';
@@ -82,6 +83,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     final auth = ref.watch(authControllerProvider);
     final themePref = ref.watch(themePreferenceProvider);
     final assist = ref.watch(assistControllerProvider);
+    final capabilities = ref.watch(appCapabilitiesProvider);
     final p = AppPalette.of(context);
     final platform = Theme.of(context).platform;
     final desktop = switch (platform) {
@@ -260,23 +262,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             onTap: () =>
                 AppPageRoutes.push(context, const SavedLocationsPage()),
           ),
-          SettingsRow(
-            leading: const AppSettingsGlyph(AppSettingsGlyphKind.user),
-            title: '协助同学',
-            subtitle: assist.ready && assist.identities.isNotEmpty
-                ? '已导入 ${assist.identities.length} 人'
-                : null,
-            trailing: Icon(AppIcons.right, color: p.muted, size: 18),
-            onTap: () =>
-                AppPageRoutes.push(context, const SettingsAssistPage()),
-          ),
+          if (capabilities.assistIdentities)
+            SettingsRow(
+              leading: const AppSettingsGlyph(AppSettingsGlyphKind.user),
+              title: '协助同学',
+              subtitle: assist.ready && assist.identities.isNotEmpty
+                  ? '已导入 ${assist.identities.length} 人'
+                  : null,
+              trailing: Icon(AppIcons.right, color: p.muted, size: 18),
+              onTap: () =>
+                  AppPageRoutes.push(context, const SettingsAssistPage()),
+            ),
+          if (!capabilities.assistIdentities && assist.identities.isNotEmpty)
+            _legacyAssistCleanup(assist),
         ],
       ),
       if (desktop) const StartupSettings(showHeader: false),
       SettingsSection(
         header: desktop ? null : '通知与数据',
         children: [
-          if (platform == TargetPlatform.android || desktop)
+          if (capabilities.backgroundMonitor &&
+              (platform == TargetPlatform.android || desktop))
             SettingsRow(
               leading: const AppSettingsGlyph(AppSettingsGlyphKind.bell),
               title: desktop ? '桌面提醒' : '后台提醒',
@@ -331,6 +337,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     final platform = Theme.of(context).platform;
     final android = platform == TargetPlatform.android;
     final assist = ref.watch(assistControllerProvider);
+    final capabilities = ref.watch(appCapabilitiesProvider);
     Widget row(
       AppSettingsGlyphKind glyph,
       String title,
@@ -442,24 +449,29 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                   '地点管理',
                   () => AppPageRoutes.push(context, const SavedLocationsPage()),
                 ),
-                row(
-                  AppSettingsGlyphKind.user,
-                  '协助同学',
-                  () => AppPageRoutes.push(context, const SettingsAssistPage()),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        assist.ready
-                            ? '已导入 ${assist.identities.length} 人'
-                            : '…',
-                        style: AppTypography.body.copyWith(color: p.muted),
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(AppIcons.right, size: 18, color: p.muted),
-                    ],
+                if (capabilities.assistIdentities)
+                  row(
+                    AppSettingsGlyphKind.user,
+                    '协助同学',
+                    () =>
+                        AppPageRoutes.push(context, const SettingsAssistPage()),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          assist.ready
+                              ? '已导入 ${assist.identities.length} 人'
+                              : '…',
+                          style: AppTypography.body.copyWith(color: p.muted),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(AppIcons.right, size: 18, color: p.muted),
+                      ],
+                    ),
                   ),
-                ),
+                if (!capabilities.assistIdentities &&
+                    assist.identities.isNotEmpty)
+                  _legacyAssistCleanup(assist),
               ]),
               if ({
                 TargetPlatform.windows,
@@ -472,7 +484,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 ),
               group([
                 appearance,
-                if (android)
+                if (android && capabilities.backgroundMonitor)
                   row(
                     AppSettingsGlyphKind.bell,
                     '后台提醒',
@@ -498,6 +510,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   void _showAccount(BuildContext context) {
     AppPageRoutes.push(context, const _AccountManagementPage());
   }
+
+  Widget _legacyAssistCleanup(AssistUiState assist) => SettingsRow(
+    leading: const AppSettingsGlyph(AppSettingsGlyphKind.user),
+    title: '清理旧协助凭据',
+    subtitle: '公开版不提供协助身份，移除本机已保存的 ${assist.identities.length} 人',
+    trailing: Icon(
+      AppIcons.right,
+      color: AppPalette.of(context).muted,
+      size: 18,
+    ),
+    onTap: assist.busy
+        ? null
+        : () async {
+            for (final identity in assist.identities) {
+              await ref
+                  .read(assistControllerProvider.notifier)
+                  .removeIdentity(identity.userId);
+            }
+          },
+  );
 }
 
 class _AccountManagementPage extends ConsumerWidget {

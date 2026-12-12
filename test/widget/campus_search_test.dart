@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:xmu_rollcall/core/config/app_capabilities.dart';
+import 'package:xmu_rollcall/features/campus/campus_search_index.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
@@ -15,6 +17,20 @@ import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
 import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
 
 void main() {
+  test('search gates monitor and assist entries by edition', () {
+    final public = campusSearchFeatures(
+      null,
+      capabilities: const AppCapabilities.publicCampus(),
+    ).map((e) => e.title);
+    final internal = campusSearchFeatures(
+      null,
+      capabilities: const AppCapabilities.internalFull(),
+    ).map((e) => e.title);
+    for (final title in ['自动检测设置', '协助同学', '后台提醒']) {
+      expect(public, isNot(contains(title)));
+      expect(internal, contains(title));
+    }
+  });
   setUpAll(() async {
     if (Platform.environment['CAPTURE_SEARCH_UI'] == '1') {
       await loadDesktopPreviewFonts();
@@ -112,12 +128,7 @@ void main() {
       '自动签到怎么用',
     );
     await tester.pumpAndSettle();
-    expect(find.text('自动检测设置'), findsOneWidget);
-    await tester.tap(find.text('自动检测设置'));
-    await tester.pumpAndSettle();
-    expect(find.text('打开功能'), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    expect(find.text('自动检测设置'), findsNothing);
     container.read(selectedRollcallAccountProvider.notifier).state = 2;
     await tester.pumpAndSettle();
     expect(

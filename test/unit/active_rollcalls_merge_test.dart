@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
 
 void main() {
   RollcallItem item({

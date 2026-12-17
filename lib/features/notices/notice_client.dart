@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/core/text/html_plain_text.dart';
+import 'package:xmu_hub/core/text/html_plain_text.dart';
 
 import 'notice_models.dart';
 

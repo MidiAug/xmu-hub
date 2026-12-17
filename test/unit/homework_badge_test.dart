@@ -1,17 +1,17 @@
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/homework/homework_badge.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/homework/homework_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/homework/homework_badge.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/homework/homework_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 
 class _Repo extends Fake implements AuthRepository {}
 
@@ -149,6 +149,37 @@ void main() {
       container.read(selectedRollcallAccountProvider.notifier).state = 2;
       expect(await container.read(homeworkBadgeCountProvider.future), 1);
       expect(container.exists(homeworkTodosProvider), isFalse);
+    },
+  );
+
+  test(
+    'shared pending projection unifies sorting and active vs overdue counts',
+    () {
+      final now = DateTime(2026, 12, 12, 12);
+      final items = [
+        const HomeworkItem(id: 30, courseId: 1, title: '无截止作业'),
+        HomeworkItem(
+          id: 20,
+          courseId: 1,
+          title: '明日截止',
+          dueAt: now.add(const Duration(days: 1)),
+        ),
+        HomeworkItem(
+          id: 10,
+          courseId: 1,
+          title: '刚逾期两小时',
+          dueAt: now.subtract(const Duration(hours: 2)),
+        ),
+        HomeworkItem(
+          id: 40,
+          courseId: 1,
+          title: '逾期八小时',
+          dueAt: now.subtract(const Duration(hours: 8)),
+        ),
+      ];
+      final visible = selectPendingHomeworkTodos(items, now);
+      expect(visible.map((e) => e.id), [10, 20, 30]);
+      expect(countActiveHomeworkTodos(items, now), 2);
     },
   );
 }

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'package:window_manager/window_manager.dart';
 import 'package:zxing2/qrcode.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/platform/desktop_qr_scanner.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/platform/desktop_qr_scanner.dart';
 
 const desktopQrPreviewPayload =
     'https://c-mobile.xmu.edu.cn/j?p=0~%10dx!3~DEVELOPMENT_PREVIEW_ONLY!4~%106y1';

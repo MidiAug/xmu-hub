@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/cache_invalidation.dart';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
-import 'package:xmu_rollcall/core/cache/feature_session_cache.dart';
-import 'package:xmu_rollcall/core/cache/scoped_swr_notifier.dart';
-import 'package:xmu_rollcall/core/cache/remote_course_cache.dart';
-import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
+import 'package:xmu_hub/core/cache/cache_invalidation.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/cache/feature_session_cache.dart';
+import 'package:xmu_hub/core/cache/scoped_swr_notifier.dart';
+import 'package:xmu_hub/core/cache/remote_course_cache.dart';
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
 
 class _TestSwrNotifier extends ScopedSwrNotifier<String> {
   _TestSwrNotifier(this.harness);

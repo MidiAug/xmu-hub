@@ -1,4 +1,4 @@
-import 'package:xmu_rollcall/app/destinations.dart';
+import 'package:xmu_hub/app/destinations.dart';
 
 /// Bridge so platform shell (tray / notify) can drive [AdaptiveShell] tabs.
 class ShellNavigation {

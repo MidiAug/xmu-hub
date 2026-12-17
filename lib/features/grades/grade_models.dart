@@ -1,5 +1,5 @@
 import 'grade_release_policy.dart';
-import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
+import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 
 double? gradeNumber(Object? value) {
   final number = double.tryParse('$value');

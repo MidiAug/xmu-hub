@@ -1,8 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// Critically damped spring curve normalized to hit 1.0 cleanly at the end of
 /// [durationSeconds], giving a brisk launch and long, organic deceleration tail

@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 import '../fixtures/preview_fonts.dart';
 
 const _choices = [

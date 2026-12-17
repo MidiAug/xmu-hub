@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 /// Shared adapter registered in the UI engine and the foreground worker engine.
 abstract final class AndroidMonitorPlatform {
   static const ongoingChannelId = 'monitor_ongoing';
-  static const channel = MethodChannel('xmu_rollcall/monitor');
+  static const channel = MethodChannel('xmu_hub/monitor');
 
   static Future<bool> updateCountdown({
     required String title,

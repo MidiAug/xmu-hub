@@ -1,7 +1,7 @@
-import 'package:xmu_rollcall/core/network/request_failure.dart';
-import 'package:xmu_rollcall/core/session/assist_identity.dart';
-import 'package:xmu_rollcall/core/session/session_key.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/core/network/request_failure.dart';
+import 'package:xmu_hub/core/session/assist_identity.dart';
+import 'package:xmu_hub/core/session/session_key.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 class AssistQrTarget {
   const AssistQrTarget({

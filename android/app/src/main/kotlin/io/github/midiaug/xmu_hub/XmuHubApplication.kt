@@ -1,4 +1,4 @@
-package cn.edu.xmu.rollcall.xmu_rollcall
+package io.github.midiaug.xmu_hub
 
 import android.app.Application
 import com.pravera.flutter_foreground_task.FlutterForegroundTaskLifecycleListener
@@ -6,7 +6,7 @@ import com.pravera.flutter_foreground_task.FlutterForegroundTaskPlugin
 import com.pravera.flutter_foreground_task.FlutterForegroundTaskStarter
 import io.flutter.embedding.engine.FlutterEngine
 
-class RollcallApplication : Application(), FlutterForegroundTaskLifecycleListener {
+class XmuHubApplication : Application(), FlutterForegroundTaskLifecycleListener {
     private var workerPlugin: AndroidMonitorPlugin? = null
 
     override fun onCreate() {

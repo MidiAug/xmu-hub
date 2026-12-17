@@ -8,20 +8,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/core/session/assist_identity.dart';
-import 'package:xmu_rollcall/core/session/session_credential.dart';
-import 'package:xmu_rollcall/features/assist/assist_controller.dart';
-import 'package:xmu_rollcall/features/location/location_models.dart';
-import 'package:xmu_rollcall/features/location/location_picker.dart';
-import 'package:xmu_rollcall/features/location/location_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/course_catalog_providers.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/core/cache/course_schedule_store.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/settings/course_schedule_editor.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/core/session/assist_identity.dart';
+import 'package:xmu_hub/core/session/session_credential.dart';
+import 'package:xmu_hub/features/assist/assist_controller.dart';
+import 'package:xmu_hub/features/location/location_models.dart';
+import 'package:xmu_hub/features/location/location_picker.dart';
+import 'package:xmu_hub/features/location/location_providers.dart';
+import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/cache/course_schedule_store.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/settings/course_schedule_editor.dart';
 
 const meeting = CourseMeeting(
   weekday: 1,

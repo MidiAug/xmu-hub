@@ -1,4 +1,4 @@
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 /// User-facing content only; never include codes, raw payloads or account data.
 class DesktopNotificationContent {

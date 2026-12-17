@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/location/campus_places.dart';
-import 'package:xmu_rollcall/features/location/place_matching.dart';
-import 'package:xmu_rollcall/features/location/place_buildings.dart';
+import 'package:xmu_hub/features/location/campus_places.dart';
+import 'package:xmu_hub/features/location/place_matching.dart';
+import 'package:xmu_hub/features/location/place_buildings.dart';
 
 void main() {
   test('curated regions preserve exact user coordinates and room matching', () {

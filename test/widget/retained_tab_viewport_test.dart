@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/retained_tab_viewport.dart';
+import 'package:xmu_hub/app/retained_tab_viewport.dart';
 
 void main() {
   testWidgets('IndexedStack baseline relayouts all visited tabs on resize', (

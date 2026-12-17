@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_providers.dart';
-import 'package:xmu_rollcall/features/campus_card/electricity_provider.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_providers.dart';
+import 'package:xmu_hub/features/campus_card/electricity_provider.dart';
 import '../fixtures/campus_card_fixture.dart';
 
 class _Client extends ElectricityClient {

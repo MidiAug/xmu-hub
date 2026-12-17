@@ -1,12 +1,12 @@
-import 'package:xmu_rollcall/core/config/app_capabilities.dart';
+import 'package:xmu_hub/core/config/app_capabilities.dart';
 import '../fixtures/desktop_ui_capture.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import '../fixtures/preview_fonts.dart';
-import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
+import 'package:xmu_hub/features/schedule/academic_providers.dart';
 import 'dart:io';
 import 'dart:convert';
-import 'package:xmu_rollcall/features/academic/academic_student_profile_provider.dart';
+import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 
@@ -17,26 +17,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/features/settings/settings_data_page.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/app/providers.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/assist/assist_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/features/rollcall/course_catalog_providers.dart';
-import 'package:xmu_rollcall/features/settings/settings_page.dart';
-import 'package:xmu_rollcall/features/settings/course_schedule_editor.dart';
-import 'package:xmu_rollcall/features/settings/courses_page.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/app_update_controller.dart';
-import 'package:xmu_rollcall/platform/close_prefs.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/features/settings/settings_data_page.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/assist/assist_controller.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
+import 'package:xmu_hub/features/settings/settings_page.dart';
+import 'package:xmu_hub/features/settings/course_schedule_editor.dart';
+import 'package:xmu_hub/features/settings/courses_page.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
+import 'package:xmu_hub/platform/close_prefs.dart';
 
 import '../fixtures/update_fakes.dart';
 
@@ -218,7 +218,7 @@ class _SettingsFrame extends StatelessWidget {
     return Scaffold(
       body: Column(
         children: [
-          const AppTitleBar(title: '厦大签到'),
+          const AppTitleBar(title: '鹭汐'),
           Expanded(
             child: Row(
               children: [
@@ -238,8 +238,8 @@ void main() {
   initializeDesktopUiCapture();
   setUp(() {
     PackageInfo.setMockInitialValues(
-      appName: '厦大签到',
-      packageName: 'cn.edu.xmu.rollcall.xmu_rollcall',
+      appName: '鹭汐',
+      packageName: 'io.github.midiaug.xmu_hub',
       version: '0.1.3',
       buildNumber: '4',
       buildSignature: '',

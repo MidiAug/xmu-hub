@@ -1,22 +1,22 @@
-import 'package:xmu_rollcall/features/history/history_page.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
+import 'package:xmu_hub/features/history/history_page.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/monitor/course_watch.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window_setting.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_controller.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_models.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_quick_control.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_status_line.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/monitor/course_watch.dart';
+import 'package:xmu_hub/features/monitor/detection_window.dart';
+import 'package:xmu_hub/features/monitor/detection_window_setting.dart';
+import 'package:xmu_hub/features/monitor/monitor_controller.dart';
+import 'package:xmu_hub/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/features/monitor/monitor_quick_control.dart';
+import 'package:xmu_hub/features/monitor/monitor_status_line.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
 
 class _Repo extends Fake implements AuthRepository {}
 

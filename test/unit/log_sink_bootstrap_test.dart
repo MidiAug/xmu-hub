@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/logging/log_record.dart';
-import 'package:xmu_rollcall/core/logging/memory_log_index.dart';
-import 'package:xmu_rollcall/core/logging/ndjson_file_sink.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/logging/log_record.dart';
+import 'package:xmu_hub/core/logging/memory_log_index.dart';
+import 'package:xmu_hub/core/logging/ndjson_file_sink.dart';
 
 void main() {
   late Directory temp;

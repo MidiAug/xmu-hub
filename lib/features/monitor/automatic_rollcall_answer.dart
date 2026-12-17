@@ -1,9 +1,9 @@
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/logging/log_redactor.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_repository.dart';
-import 'package:xmu_rollcall/features/location/location_models.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/logging/log_redactor.dart';
+import 'package:xmu_hub/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_repository.dart';
+import 'package:xmu_hub/features/location/location_models.dart';
 
 import 'package:dio/dio.dart';
 

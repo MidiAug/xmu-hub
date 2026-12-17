@@ -1,4 +1,4 @@
-import 'package:xmu_rollcall/core/logging/log_record.dart';
+import 'package:xmu_hub/core/logging/log_record.dart';
 
 /// In-memory ring of redacted [LogRecord]s for the recent-logs UI.
 class MemoryLogIndex {

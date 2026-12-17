@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
+import 'package:xmu_hub/app/chrome.dart';
 
 /// Desktop back input follows route guards, including inner dialog steps.
 /// The keyboard hook also works after mouse clicks clear the focused control.

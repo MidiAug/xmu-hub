@@ -3,15 +3,15 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_repository.dart';
-import 'package:xmu_rollcall/features/homework/homework_providers.dart';
-import 'package:xmu_rollcall/features/homework/homework_repository.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_repository.dart';
+import 'package:xmu_hub/features/homework/homework_providers.dart';
+import 'package:xmu_hub/features/homework/homework_repository.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
 
 class AuthRepo extends Fake implements AuthRepository {}
 

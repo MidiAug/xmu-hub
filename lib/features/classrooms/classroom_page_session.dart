@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'classroom_providers.dart';
 
 mixin ClassroomPageSession<T extends ConsumerStatefulWidget>

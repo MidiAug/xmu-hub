@@ -34,7 +34,7 @@ def source_commit():
 
 
 def names(full_version, platform, signing):
-    prefix = "xmu-rollcall-" + full_version.split("+")[0]
+    prefix = "xmu-hub-" + full_version.split("+")[0]
     if platform == "windows" and signing == "unsigned":
         return [prefix + "-windows-x64-setup.exe", prefix + "-windows-x64.zip"]
     if platform == "android" and signing in ("preview", "release"):
@@ -67,7 +67,7 @@ def inspect_package(path):
                 {"AndroidManifest.xml", "classes.dex"}
                 if path.suffix == ".apk"
                 else {
-                    "xmu_rollcall.exe", "flutter_windows.dll", "data/icudtl.dat",
+                    "xmu_hub.exe", "flutter_windows.dll", "data/icudtl.dat",
                     "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll",
                 }
             )

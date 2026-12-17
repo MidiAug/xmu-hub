@@ -1,8 +1,8 @@
-import 'package:xmu_rollcall/features/lectures/lecture_requirement.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/academic/academic_session.dart';
-import 'package:xmu_rollcall/features/academic/academic_identity.dart';
-import 'package:xmu_rollcall/features/lectures/lecture_client.dart';
+import 'package:xmu_hub/features/lectures/lecture_requirement.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
+import 'package:xmu_hub/features/academic/academic_identity.dart';
+import 'package:xmu_hub/features/lectures/lecture_client.dart';
 
 Map<String, dynamic> lectureFixture({String id = 'fixture-lecture'}) => {
   'ID': id,

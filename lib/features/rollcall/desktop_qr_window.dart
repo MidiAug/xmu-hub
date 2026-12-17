@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:xmu_rollcall/core/logging/log_redactor.dart';
+import 'package:xmu_hub/core/logging/log_redactor.dart';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
@@ -7,13 +7,13 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/rollcall/desktop_qr_decoder.dart';
-import 'package:xmu_rollcall/features/rollcall/qr_payload.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/rollcall/desktop_qr_decoder.dart';
+import 'package:xmu_hub/features/rollcall/qr_payload.dart';
 
-const _capture = MethodChannel('xmu_rollcall/desktop_capture');
+const _capture = MethodChannel('xmu_hub/desktop_capture');
 
 class DesktopQrScanApp extends StatelessWidget {
   const DesktopQrScanApp({

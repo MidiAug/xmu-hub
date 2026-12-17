@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/features/location/place_providers.dart';
+import 'package:xmu_hub/features/location/place_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/location/campus_places.dart';
-import 'package:xmu_rollcall/features/location/location_models.dart';
-import 'package:xmu_rollcall/features/location/location_providers.dart';
-import 'package:xmu_rollcall/features/location/place_matching.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window_setting.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/location/campus_places.dart';
+import 'package:xmu_hub/features/location/location_models.dart';
+import 'package:xmu_hub/features/location/location_providers.dart';
+import 'package:xmu_hub/features/location/place_matching.dart';
+import 'package:xmu_hub/features/monitor/detection_window.dart';
+import 'package:xmu_hub/features/monitor/detection_window_setting.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
 
 SavedLocation custom(
   String id,

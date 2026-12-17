@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
-import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 class _RejectWrites extends InMemorySharedPreferencesStore {
   _RejectWrites() : super.withData({});

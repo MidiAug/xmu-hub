@@ -1,17 +1,17 @@
-import 'package:xmu_rollcall/app/app_dialogs.dart';
+import 'package:xmu_hub/app/app_dialogs.dart';
 import 'dart:async';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/pull_to_refresh.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/login_page.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
-import 'package:xmu_rollcall/features/history/history_summary.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/login_page.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
+import 'package:xmu_hub/features/history/history_summary.dart';
 
 // Counts for filters retain their original scoped deduplication; only the
 // full-history view needs ordering, and it changes with the source snapshot.

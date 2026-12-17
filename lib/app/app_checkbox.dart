@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// A labelled preference shares the same check mark as table selection. The
 /// label is clickable, with only one keyboard target and one merged semantic.

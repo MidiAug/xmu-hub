@@ -64,8 +64,8 @@ HRESULT StampCurrentNotificationShortcuts(bool require_start_shortcut) {
   auto hr = SHGetKnownFolderPath(FOLDERID_Programs, KF_FLAG_DEFAULT, nullptr,
                                   &programs);
   if (FAILED(hr)) return hr;
-  const auto shortcut = std::filesystem::path(programs) / L"厦大签到" /
-                        L"厦大签到.lnk";
+  const auto shortcut = std::filesystem::path(programs) / L"鹭汐" /
+                        L"鹭汐.lnk";
   CoTaskMemFree(programs);
   hr = StampOwnedNotificationShortcut(identity, shortcut.wstring());
   if (require_start_shortcut && hr != S_OK) {
@@ -76,7 +76,7 @@ HRESULT StampCurrentNotificationShortcuts(bool require_start_shortcut) {
   if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Desktop, KF_FLAG_DEFAULT, nullptr,
                                     &desktop))) {
     const auto desktop_shortcut =
-        std::filesystem::path(desktop) / L"厦大签到.lnk";
+        std::filesystem::path(desktop) / L"鹭汐.lnk";
     CoTaskMemFree(desktop);
     StampOwnedNotificationShortcut(identity, desktop_shortcut.wstring());
   }

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/app_dialogs.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/app/shell_destination_scope.dart';
-import 'package:xmu_rollcall/app/shell_tab_exit_guard.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
+import 'package:xmu_hub/app/app_dialogs.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/app/shell_destination_scope.dart';
+import 'package:xmu_hub/app/shell_tab_exit_guard.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
 import '../fixtures/desktop_ui_capture.dart';
 import '../fixtures/preview_fonts.dart';
 

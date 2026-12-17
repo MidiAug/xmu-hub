@@ -1,15 +1,15 @@
-import 'package:xmu_rollcall/features/schedule/academic_calendar.dart';
+import 'package:xmu_hub/features/schedule/academic_calendar.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/core/cache/course_rollcalls_store.dart';
-import 'package:xmu_rollcall/core/cache/history_candidates.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window.dart';
-import 'package:xmu_rollcall/features/schedule/academic_timetable_reader.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
-import 'package:xmu_rollcall/features/schedule/schedule_detection.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/cache/course_rollcalls_store.dart';
+import 'package:xmu_hub/core/cache/history_candidates.dart';
+import 'package:xmu_hub/features/monitor/detection_window.dart';
+import 'package:xmu_hub/features/schedule/academic_timetable_reader.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/schedule/schedule_detection.dart';
 
 Map<String, dynamic> meeting({
   String code = 'CS1',

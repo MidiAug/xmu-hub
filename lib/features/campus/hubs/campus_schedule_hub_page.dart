@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/features/agenda/agenda_page.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/campus/campus_calendar_page.dart';
-import 'package:xmu_rollcall/features/exams/exam_page.dart';
-import 'package:xmu_rollcall/features/exams/exam_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/features/agenda/agenda_page.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/campus/campus_calendar_page.dart';
+import 'package:xmu_hub/features/exams/exam_page.dart';
+import 'package:xmu_hub/features/exams/exam_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 
 enum ScheduleHubTab { agenda, exams, calendar }
 

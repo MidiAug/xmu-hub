@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
-import 'package:xmu_rollcall/features/ta_grading/ta_models.dart';
-import 'package:xmu_rollcall/features/ta_grading/ta_roster_store.dart';
-import 'package:xmu_rollcall/features/ta_grading/ta_repository.dart';
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/features/ta_grading/ta_models.dart';
+import 'package:xmu_hub/features/ta_grading/ta_roster_store.dart';
+import 'package:xmu_hub/features/ta_grading/ta_repository.dart';
 import '../fixtures/ta_http_fixture.dart';
 
 void main() {

@@ -6,13 +6,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/features/academic/academic_access.dart';
-import 'package:xmu_rollcall/features/academic/academic_identity.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
-import 'package:xmu_rollcall/features/student_affairs/student_affairs_providers.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/features/academic/academic_access.dart';
+import 'package:xmu_hub/features/academic/academic_identity.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/student_affairs/student_affairs_providers.dart';
 
 class _Wire implements HttpClientAdapter {
   final calls = <RequestOptions>[];

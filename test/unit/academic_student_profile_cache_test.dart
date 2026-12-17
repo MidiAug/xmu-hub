@@ -2,15 +2,15 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/providers.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/academic/academic_access.dart';
-import 'package:xmu_rollcall/features/academic/academic_identity.dart';
-import 'package:xmu_rollcall/features/academic/academic_session.dart';
-import 'package:xmu_rollcall/features/academic/academic_student_profile_provider.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
+import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/academic/academic_access.dart';
+import 'package:xmu_hub/features/academic/academic_identity.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
+import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
 
 class _Repo extends Fake implements AuthRepository {}
 

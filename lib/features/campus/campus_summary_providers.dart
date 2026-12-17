@@ -1,41 +1,73 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/core/cache/cache_revisions.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/features/homework/homework_cache.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/homework/homework_submission.dart';
-import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/core/cache/cache_revisions.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/features/homework/homework_cache.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/schedule/academic_providers.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
 
 final campusNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// Minute-aligned UI clock. No HTTP or detection work; disposed with the panel.
-final campusClockProvider = StreamProvider.autoDispose<DateTime>((ref) {
+/// Builds a minute-boundary-aligned UI clock stream whose timer stops whenever
+/// all listeners pause or dispose.
+Stream<DateTime> createMinuteClockStream(
+  Ref ref,
+  DateTime Function() clock, {
+  bool emitInitial = true,
+}) {
   final controller = StreamController<DateTime>();
   Timer? timer;
-  void tick() {
-    final now = ref.read(campusNowProvider)();
-    controller.add(now);
-    timer = Timer(
-      Duration(milliseconds: 60000 - now.millisecondsSinceEpoch % 60000),
-      tick,
-    );
+
+  void stop() {
+    timer?.cancel();
+    timer = null;
   }
 
-  tick();
+  void scheduleNext(DateTime reference) {
+    stop();
+    final delayMs = 60000 - reference.millisecondsSinceEpoch % 60000;
+    timer = Timer(Duration(milliseconds: delayMs), () {
+      final now = clock();
+      if (!controller.isClosed) {
+        controller.add(now);
+        scheduleNext(now);
+      }
+    });
+  }
+
+  void start({required bool emitNow}) {
+    final now = clock();
+    if (emitNow && !controller.isClosed) {
+      controller.add(now);
+    }
+    scheduleNext(now);
+  }
+
+  start(emitNow: emitInitial);
   // Stop the local timer as soon as the last visible consumer leaves, including
   // the auto-dispose grace frame. Resume only if a consumer returns.
-  ref.onCancel(() => timer?.cancel());
-  ref.onResume(tick);
+  ref.onCancel(stop);
+  ref.onResume(() => start(emitNow: true));
   ref.onDispose(() {
-    timer?.cancel();
-    controller.close();
+    stop();
+    unawaited(controller.close());
   });
   return controller.stream;
+}
+
+/// Minute-aligned UI clock. No HTTP or detection work; disposed with consumers.
+final campusClockProvider = StreamProvider.autoDispose<DateTime>((ref) {
+  final clock = ref.watch(campusNowProvider);
+  return createMinuteClockStream(ref, clock);
+});
+
+/// Synchronous access to the shared minute-projected UI time.
+final campusTimeProvider = Provider.autoDispose<DateTime>((ref) {
+  return ref.watch(campusClockProvider).valueOrNull ??
+      ref.watch(campusNowProvider)();
 });
 
 class CampusCachedData {
@@ -77,24 +109,10 @@ final campusCachedDataProvider = FutureProvider.autoDispose<CampusCachedData>((
   final catalog = rawCatalog == null
       ? null
       : projectAcademicCatalog(rawCatalog, schedule);
-  final homework = await readCachedHomework(uid, catalog);
-  final pending = <HomeworkItem>[];
-  for (final item in homework.items) {
-    if (!item.isHomework || item.closed == true || item.isSubmitted) continue;
-    final submission = await JsonDiskCache.readList(
-      'homework_submission_${uid}_${item.id}',
-    );
-    if (submission != null &&
-        submission.items.isNotEmpty &&
-        HomeworkSubmissionState.fromJson(submission.items.first).submission ==
-            HomeworkSubmission.submitted) {
-      continue;
-    }
-    pending.add(item);
-  }
+  final homework = await readPendingCachedHomework(uid, catalog);
   return CampusCachedData(
     schedule: schedule,
-    homework: pending,
+    homework: homework.items,
     homeworkCoverage: homework.coverage,
     homeworkCachedCourses: homework.cachedCourses,
     homeworkTotalCourses: homework.totalCourses,

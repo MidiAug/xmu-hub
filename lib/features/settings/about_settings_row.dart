@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/app/app_settings_glyph.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/settings/about_page.dart';
-import 'package:xmu_rollcall/features/update/app_update_controller.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/settings/about_page.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
 
 class AboutSettingsRow extends ConsumerWidget {
   const AboutSettingsRow({super.key});

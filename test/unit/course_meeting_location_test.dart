@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/core/cache/course_schedule_store.dart';
-import 'package:xmu_rollcall/features/location/course_meeting.dart';
-import 'package:xmu_rollcall/features/location/course_radar_store.dart';
-import 'package:xmu_rollcall/features/location/location_models.dart';
-import 'package:xmu_rollcall/features/location/location_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/cache/course_schedule_store.dart';
+import 'package:xmu_hub/features/location/course_meeting.dart';
+import 'package:xmu_hub/features/location/course_radar_store.dart';
+import 'package:xmu_hub/features/location/location_models.dart';
+import 'package:xmu_hub/features/location/location_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 const monday = '1:1-3:480-630';
 const wednesday = '3:5-6:870-970';

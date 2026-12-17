@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
 
 void main() {
   test('slow background request does not block another request', () async {

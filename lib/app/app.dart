@@ -1,5 +1,5 @@
-import 'package:xmu_rollcall/features/location/location_providers.dart';
-import 'package:xmu_rollcall/app/desktop_back_navigation.dart';
+import 'package:xmu_hub/features/location/location_providers.dart';
+import 'package:xmu_hub/app/desktop_back_navigation.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
@@ -7,38 +7,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/adaptive_shell.dart';
-import 'package:xmu_rollcall/app/app_brand.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/providers.dart';
-import 'package:xmu_rollcall/app/session_lifecycle.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/login_page.dart';
-import 'package:xmu_rollcall/features/assist/assist_controller.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_controller.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_notice.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/settings/settings_page.dart';
-import 'package:xmu_rollcall/features/announcements/announcement_foreground_prompt.dart';
-import 'package:xmu_rollcall/features/update/app_update_controller.dart';
-import 'package:xmu_rollcall/features/update/app_update_foreground_prompt.dart';
-import 'package:xmu_rollcall/platform/android_monitor_shell.dart';
-import 'package:xmu_rollcall/platform/desktop_shell.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
+import 'package:xmu_hub/app/adaptive_shell.dart';
+import 'package:xmu_hub/app/app_brand.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/app/session_lifecycle.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/login_page.dart';
+import 'package:xmu_hub/features/assist/assist_controller.dart';
+import 'package:xmu_hub/features/monitor/monitor_controller.dart';
+import 'package:xmu_hub/features/monitor/monitor_notice.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/settings/settings_page.dart';
+import 'package:xmu_hub/features/announcements/announcement_foreground_prompt.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
+import 'package:xmu_hub/features/update/app_update_foreground_prompt.dart';
+import 'package:xmu_hub/platform/android_monitor_shell.dart';
+import 'package:xmu_hub/platform/desktop_shell.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
-class XmuRollcallApp extends ConsumerStatefulWidget {
-  const XmuRollcallApp({super.key});
+class XmuHubApp extends ConsumerStatefulWidget {
+  const XmuHubApp({super.key});
 
   @override
-  ConsumerState<XmuRollcallApp> createState() => _XmuRollcallAppState();
+  ConsumerState<XmuHubApp> createState() => _XmuHubAppState();
 }
 
-class _XmuRollcallAppState extends ConsumerState<XmuRollcallApp>
+class _XmuHubAppState extends ConsumerState<XmuHubApp>
     with WidgetsBindingObserver {
   bool _lockedPhoneOrientation = false;
 

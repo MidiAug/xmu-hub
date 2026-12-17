@@ -7,11 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:xmu_rollcall/app/app_settings_glyph.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
 
 import 'agenda_ics_exporter.dart';
 import 'agenda_models.dart';

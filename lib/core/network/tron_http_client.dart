@@ -5,15 +5,15 @@ import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:xmu_rollcall/core/logging/app_log_dio_interceptor.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/logging/log_redactor.dart';
-import 'package:xmu_rollcall/core/network/backoff_interceptor.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/core/network/tron_endpoints.dart';
-import 'package:xmu_rollcall/core/session/cookie_codec.dart';
-import 'package:xmu_rollcall/core/session/session_key.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/logging/app_log_dio_interceptor.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/logging/log_redactor.dart';
+import 'package:xmu_hub/core/network/backoff_interceptor.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/network/tron_endpoints.dart';
+import 'package:xmu_hub/core/session/cookie_codec.dart';
+import 'package:xmu_hub/core/session/session_key.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
 
 class TronHttpClient {
   TronHttpClient({

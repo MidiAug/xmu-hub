@@ -3,13 +3,13 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
-import 'package:xmu_rollcall/features/location/place_providers.dart';
-import 'package:xmu_rollcall/features/location/location_providers.dart';
-import 'package:xmu_rollcall/features/location/campus_places.dart';
-import 'package:xmu_rollcall/features/location/place_matching.dart';
-import 'package:xmu_rollcall/features/location/teaching_catalog.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/location/place_providers.dart';
+import 'package:xmu_hub/features/location/location_providers.dart';
+import 'package:xmu_hub/features/location/campus_places.dart';
+import 'package:xmu_hub/features/location/place_matching.dart';
+import 'package:xmu_hub/features/location/teaching_catalog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

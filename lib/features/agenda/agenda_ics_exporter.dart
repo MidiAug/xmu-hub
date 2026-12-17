@@ -75,7 +75,7 @@ String buildAgendaIcs(List<AgendaItem> items, {DateTime? now}) {
       if (item.subtitle.trim().isNotEmpty) item.subtitle.trim(),
     ];
     lines.add('BEGIN:VEVENT');
-    lines.add('UID:${_sanitizeUid(item.id)}@xmu-rollcall.local');
+    lines.add('UID:${_sanitizeUid(item.id)}@xmu-hub.local');
     lines.add('DTSTAMP:$stamp');
     lines.add('DTSTART:${formatIcsUtc(item.startAt)}');
     lines.add('DTEND:${formatIcsUtc(item.effectiveEndAt)}');

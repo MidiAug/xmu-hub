@@ -6,7 +6,7 @@
 
 namespace xmu {
 
-inline constexpr wchar_t kNotificationAppId[] = L"cn.edu.xmu.rollcall";
+inline constexpr wchar_t kNotificationAppId[] = L"io.github.midiaug.xmu_hub";
 inline constexpr wchar_t kNotificationActivator[] =
     L"{1a7ff90c-8c39-4cad-9d09-702731e97bba}";
 

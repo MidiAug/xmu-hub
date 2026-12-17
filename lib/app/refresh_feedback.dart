@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/core/network/request_failure.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/network/request_failure.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// Keeps cached content visible while making refresh failures explicit.
 class RefreshFeedback extends StatelessWidget {

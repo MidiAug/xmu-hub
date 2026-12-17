@@ -7,20 +7,20 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:local_notifier/local_notifier.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:xmu_rollcall/app/app_brand.dart';
-import 'package:xmu_rollcall/app/close_ask_dialog.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/shell_navigation.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_controller.dart';
-import 'package:xmu_rollcall/features/settings/close_prefs_controller.dart';
-import 'package:xmu_rollcall/platform/close_prefs.dart';
-import 'package:xmu_rollcall/platform/desktop_tray_status.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
-import 'package:xmu_rollcall/platform/desktop_notifications.dart';
-import 'package:xmu_rollcall/platform/windows_desktop_notifications.dart';
-import 'package:xmu_rollcall/platform/desktop_notification_content.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/app/app_brand.dart';
+import 'package:xmu_hub/app/close_ask_dialog.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/shell_navigation.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/features/monitor/monitor_controller.dart';
+import 'package:xmu_hub/features/settings/close_prefs_controller.dart';
+import 'package:xmu_hub/platform/close_prefs.dart';
+import 'package:xmu_hub/platform/desktop_tray_status.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/platform/desktop_notifications.dart';
+import 'package:xmu_hub/platform/windows_desktop_notifications.dart';
+import 'package:xmu_hub/platform/desktop_notification_content.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 /// Desktop window close / tray / discovery notification (Phase 3 shell slice).
 class DesktopShell with WindowListener, TrayListener {

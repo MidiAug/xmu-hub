@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/platform/desktop_shell.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/platform/desktop_shell.dart';
 
 enum InstallLaunch { launched, permissionRequired }
 
@@ -10,7 +10,7 @@ abstract interface class UpdateInstaller {
 }
 
 class AppUpdateInstaller implements UpdateInstaller {
-  static const channel = MethodChannel('xmu_rollcall/update');
+  static const channel = MethodChannel('xmu_hub/update');
   @override
   Future<InstallLaunch> install(File file, UpdateTarget target) async {
     if (target == UpdateTarget.android && Platform.isAndroid) {

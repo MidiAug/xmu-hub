@@ -3,16 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
-import 'package:xmu_rollcall/core/identity/device_identity.dart';
-import 'package:xmu_rollcall/core/network/tron_http_client.dart';
-import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_repository.dart';
+import 'package:xmu_hub/core/identity/device_identity.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_repository.dart';
 
 class _AuthRepo extends Fake implements AuthRepository {}
 

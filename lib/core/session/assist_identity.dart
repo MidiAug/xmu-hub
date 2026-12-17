@@ -1,4 +1,4 @@
-import 'package:xmu_rollcall/core/session/session_credential.dart';
+import 'package:xmu_hub/core/session/session_credential.dart';
 
 /// One course shared between owner and an assist identity (cached at import).
 class AssistSharedCourse {

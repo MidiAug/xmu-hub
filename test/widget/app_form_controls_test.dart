@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/app_form_controls.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
+import 'package:xmu_hub/app/app_form_controls.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
 
 void main() {
   testWidgets(

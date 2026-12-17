@@ -1,15 +1,15 @@
-import 'package:xmu_rollcall/core/config/app_capabilities.dart';
-import 'package:xmu_rollcall/features/academic/academic_identity.dart';
+import 'package:xmu_hub/core/config/app_capabilities.dart';
+import 'package:xmu_hub/features/academic/academic_identity.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/providers.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/academic/academic_access.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
-import 'package:xmu_rollcall/features/lectures/lecture_provider.dart';
+import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/academic/academic_access.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/lectures/lecture_provider.dart';
 import '../fixtures/lecture_fixture.dart';
 
 class _Held extends LectureFixtureClient {

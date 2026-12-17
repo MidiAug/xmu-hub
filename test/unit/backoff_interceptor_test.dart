@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/network/backoff_interceptor.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/network/backoff_interceptor.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
 
 class Adapter implements HttpClientAdapter {
   int calls = 0;

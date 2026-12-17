@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/campus/campus_search_index.dart';
-import 'package:xmu_rollcall/features/campus/campus_tools_page.dart';
-import 'package:xmu_rollcall/features/lifestyle/life_services_page.dart';
+import 'package:xmu_hub/features/campus/campus_search_index.dart';
+import 'package:xmu_hub/features/campus/campus_tools_page.dart';
+import 'package:xmu_hub/features/lifestyle/life_services_page.dart';
 
 void main() {
   testWidgets('directory and search share the native life services entry', (

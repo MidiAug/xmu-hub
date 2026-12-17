@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/session/assist_identity.dart';
-import 'package:xmu_rollcall/core/session/session_credential.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account_menu.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/session/assist_identity.dart';
+import 'package:xmu_hub/core/session/session_credential.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account_menu.dart';
 
 void main() {
   for (final platform in [

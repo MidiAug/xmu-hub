@@ -14,15 +14,15 @@ class ArtifactValidationTest(unittest.TestCase):
         self.directory = Path(self.temp.name)
         self.version = "0.1.1+2"
         self.commit = "a" * 40
-        self.apk = self.directory / "xmu-rollcall-0.1.1-android.apk"
-        self.zip = self.directory / "xmu-rollcall-0.1.1-windows-x64.zip"
-        self.installer = self.directory / "xmu-rollcall-0.1.1-windows-x64-setup.exe"
+        self.apk = self.directory / "xmu-hub-0.1.1-android.apk"
+        self.zip = self.directory / "xmu-hub-0.1.1-windows-x64.zip"
+        self.installer = self.directory / "xmu-hub-0.1.1-windows-x64-setup.exe"
         with zipfile.ZipFile(self.apk, "w") as archive:
             archive.writestr("AndroidManifest.xml", b"manifest")
             archive.writestr("classes.dex", b"dex")
         with zipfile.ZipFile(self.zip, "w") as archive:
             for entry in (
-                "xmu_rollcall.exe", "flutter_windows.dll", "data/icudtl.dat",
+                "xmu_hub.exe", "flutter_windows.dll", "data/icudtl.dat",
                 "data/flutter_assets/AssetManifest.bin", "msvcp140.dll",
                 "vcruntime140.dll", "vcruntime140_1.dll",
             ):
@@ -86,7 +86,7 @@ class ArtifactValidationTest(unittest.TestCase):
 
     def test_reject_incomplete_portable_archive(self):
         with zipfile.ZipFile(self.zip, "w") as archive:
-            archive.writestr("xmu_rollcall.exe", b"fixture")
+            archive.writestr("xmu_hub.exe", b"fixture")
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             self.manifests()
 

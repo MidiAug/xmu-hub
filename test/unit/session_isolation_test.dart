@@ -1,10 +1,10 @@
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/network/tron_endpoints.dart';
-import 'package:xmu_rollcall/core/network/tron_http_client.dart';
-import 'package:xmu_rollcall/core/session/session_client_registry.dart';
-import 'package:xmu_rollcall/core/session/session_key.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/network/tron_endpoints.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/session/session_client_registry.dart';
+import 'package:xmu_hub/core/session/session_key.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
 
 void main() {
   group('session cookie isolation', () {

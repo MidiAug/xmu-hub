@@ -4,11 +4,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/cache_invalidation.dart';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
-import 'package:xmu_rollcall/core/cache/feature_session_cache.dart';
-import 'package:xmu_rollcall/features/github_auth/github_auth_controller.dart';
+import 'package:xmu_hub/core/cache/cache_invalidation.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/cache/feature_session_cache.dart';
+import 'package:xmu_hub/features/github_auth/github_auth_controller.dart';
 
 import 'study_resource_catalog.dart';
 import 'study_resource_github_client.dart';

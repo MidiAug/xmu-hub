@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/features/logistics/logistics_client.dart';
-import 'package:xmu_rollcall/features/logistics/logistics_form_models.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/features/logistics/logistics_client.dart';
+import 'package:xmu_hub/features/logistics/logistics_form_models.dart';
 
 class _Wire implements HttpClientAdapter {
   final calls = <RequestOptions>[];

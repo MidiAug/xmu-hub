@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/location/location_models.dart';
-import 'package:xmu_rollcall/features/location/location_providers.dart';
+import 'package:xmu_hub/features/location/location_models.dart';
+import 'package:xmu_hub/features/location/location_providers.dart';
 
 class _Saved extends SavedLocationsController {
   List<SavedLocation> get value => state;

@@ -1,26 +1,26 @@
-import 'package:xmu_rollcall/features/location/place_providers.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/location/saved_locations_page.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
-import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
+import 'package:xmu_hub/features/location/place_providers.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/location/saved_locations_page.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/features/schedule/semester_preferences.dart';
+import 'package:xmu_hub/features/schedule/academic_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/desktop/desktop_page.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/app/shell_tab_scope.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/auth/login_page.dart';
-import 'package:xmu_rollcall/features/settings/timetable_grid_view.dart';
-import 'package:xmu_rollcall/features/assist/assist_dialogs.dart';
-import 'package:xmu_rollcall/features/assist/assist_controller.dart';
-import 'package:xmu_rollcall/app/providers.dart';
-import 'package:xmu_rollcall/core/session/session_key.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/desktop/desktop_page.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/app/shell_tab_scope.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/auth/login_page.dart';
+import 'package:xmu_hub/features/settings/timetable_grid_view.dart';
+import 'package:xmu_hub/features/assist/assist_dialogs.dart';
+import 'package:xmu_hub/features/assist/assist_controller.dart';
+import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/core/session/session_key.dart';
 
 /// Direct academic timetable, independent of TronClass course discovery.
 class CoursesPage extends ConsumerStatefulWidget {

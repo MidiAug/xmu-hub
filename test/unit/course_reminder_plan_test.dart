@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/reminders/course_reminder_plan.dart';
+import 'package:xmu_hub/features/reminders/course_reminder_plan.dart';
 
 void main() {
   final start = DateTime.utc(2026, 10, 12, 2);

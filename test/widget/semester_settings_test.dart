@@ -1,6 +1,6 @@
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/features/schedule/academic_mapping_page.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/features/schedule/academic_mapping_page.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -9,14 +9,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
-import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
-import 'package:xmu_rollcall/features/schedule/semester_settings_page.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/schedule/academic_providers.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/schedule/semester_preferences.dart';
+import 'package:xmu_hub/features/schedule/semester_settings_page.dart';
 
 class _Repo extends Fake implements AuthRepository {}
 

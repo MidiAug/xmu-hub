@@ -1,22 +1,22 @@
-import 'package:xmu_rollcall/app/app_service_symbol.dart';
-import 'package:xmu_rollcall/app/app_settings_glyph.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 import 'campus_search_index.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/features/browser/campus_website.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/homework/homework_detail_page.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/settings/courses_page.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/features/browser/campus_website.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/homework/homework_detail_page.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/settings/courses_page.dart';
 
 /// A real local index and official guide directory. No external AI requests.
 class CampusSearchPage extends ConsumerStatefulWidget {

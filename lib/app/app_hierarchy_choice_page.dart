@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'app_dialogs.dart';
 import 'app_page_routes.dart';
 import 'chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// Browse paths one level at a time, or search all leaves. The returned value
 /// is the caller's original item, independent of its presentation path.

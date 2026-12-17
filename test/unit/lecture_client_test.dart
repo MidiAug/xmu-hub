@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/core/config/app_capabilities.dart';
+import 'package:xmu_hub/core/config/app_capabilities.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/features/lectures/lecture_client.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/features/lectures/lecture_client.dart';
 import '../fixtures/lecture_fixture.dart';
 
 class _PolicyClient extends LectureClient {

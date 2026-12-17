@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// Unified short feedback via root Overlay.
 ///

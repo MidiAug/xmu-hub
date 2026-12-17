@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/settings/about_settings_row.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/app_update_controller.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/settings/about_settings_row.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
 import '../fixtures/update_fakes.dart';
 
 void main() {

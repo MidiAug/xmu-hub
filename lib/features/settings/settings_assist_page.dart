@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/app/app_settings_glyph.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/app_service_symbol.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/assist/assist_controller.dart';
-import 'package:xmu_rollcall/features/assist/assist_dialogs.dart';
-import 'package:xmu_rollcall/features/assist/assist_identities_page.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/assist/assist_controller.dart';
+import 'package:xmu_hub/features/assist/assist_dialogs.dart';
+import 'package:xmu_hub/features/assist/assist_identities_page.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
 
 /// 我的 → 协助同学（导出 / 导入 / 名单）。
 class SettingsAssistPage extends ConsumerWidget {

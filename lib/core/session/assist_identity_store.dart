@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/session/assist_identity.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/session/assist_identity.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
 
 class AssistIdentityStore {
   AssistIdentityStore(this._store);

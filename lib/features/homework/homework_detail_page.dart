@@ -1,16 +1,16 @@
-import 'package:xmu_rollcall/app/app_service_symbol.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
+import 'package:xmu_hub/app/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/homework/homework_course_page.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/homework/homework_providers.dart';
-import 'package:xmu_rollcall/features/homework/homework_status_badges.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/homework/homework_course_page.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/homework/homework_providers.dart';
+import 'package:xmu_hub/features/homework/homework_status_badges.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 
 /// 作业详情（只读）；右上「查看该课全部」。
 class HomeworkDetailPage extends ConsumerWidget {

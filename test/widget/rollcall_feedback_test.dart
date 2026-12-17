@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/features/rollcall/attendance_count_row.dart';
-import 'package:xmu_rollcall/features/rollcall/session_prior_panel.dart';
-import 'package:xmu_rollcall/app/refresh_feedback.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_list_page.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_repository.dart';
-import 'package:xmu_rollcall/features/rollcall/attendance_count.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/features/rollcall/attendance_count_row.dart';
+import 'package:xmu_hub/features/rollcall/session_prior_panel.dart';
+import 'package:xmu_hub/app/refresh_feedback.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_list_page.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_repository.dart';
+import 'package:xmu_hub/features/rollcall/attendance_count.dart';
 
 class Repo extends Fake implements AuthRepository {}
 

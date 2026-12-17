@@ -7,15 +7,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:xmu_rollcall/features/rollcall/desktop_qr_window.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/rollcall/desktop_qr_window.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
 
 import '../unit/desktop_qr_decoder_test.dart' as fixture;
 import '../fixtures/desktop_ui_capture.dart';
 
 const _windows = MethodChannel('mixin.one/desktop_multi_window');
 const _channels = MethodChannel('mixin.one/desktop_multi_window/channels');
-const _capture = MethodChannel('xmu_rollcall/desktop_capture');
+const _capture = MethodChannel('xmu_hub/desktop_capture');
 const _codec = StandardMethodCodec();
 
 Future<void> _fromOwner(String method, [Map<String, Object?>? args]) {

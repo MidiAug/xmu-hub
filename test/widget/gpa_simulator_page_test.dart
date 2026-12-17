@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/grades/gpa_simulator_page.dart';
-import 'package:xmu_rollcall/features/grades/grade_models.dart';
-import 'package:xmu_rollcall/features/grades/grade_providers.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/grades/gpa_simulator_page.dart';
+import 'package:xmu_hub/features/grades/grade_models.dart';
+import 'package:xmu_hub/features/grades/grade_providers.dart';
 
 import '../fixtures/preview_fonts.dart';
 

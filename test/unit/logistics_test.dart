@@ -1,5 +1,5 @@
-import 'package:xmu_rollcall/core/cache/cache_invalidation.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/cache/cache_invalidation.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -7,13 +7,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/remote_course_cache.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/features/academic/academic_access.dart';
-import 'package:xmu_rollcall/features/academic/academic_identity.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
-import 'package:xmu_rollcall/features/logistics/logistics_client.dart';
-import 'package:xmu_rollcall/features/logistics/logistics_provider.dart';
+import 'package:xmu_hub/core/cache/remote_course_cache.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/features/academic/academic_access.dart';
+import 'package:xmu_hub/features/academic/academic_identity.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/logistics/logistics_client.dart';
+import 'package:xmu_hub/features/logistics/logistics_provider.dart';
 import '../fixtures/logistics_fixture.dart';
 
 class _Adapter implements HttpClientAdapter {

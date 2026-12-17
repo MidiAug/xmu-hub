@@ -1,21 +1,21 @@
-import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
-import 'package:xmu_rollcall/core/cache/course_rollcalls_store.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/core/cache/course_rollcalls_store.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/app/session_lifecycle.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/rollcall/course_catalog_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_repository.dart';
-import 'package:xmu_rollcall/features/schedule/academic_sync.dart';
-import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/app/session_lifecycle.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_repository.dart';
+import 'package:xmu_hub/features/schedule/academic_sync.dart';
+import 'package:xmu_hub/features/schedule/academic_providers.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
 import 'package:cookie_jar/cookie_jar.dart';
 
 class _AuthRepo extends Fake implements AuthRepository {}

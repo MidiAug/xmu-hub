@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/app_switch.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
+import 'package:xmu_hub/app/app_switch.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
 
 void main() {
   testWidgets('reduced motion follows the system preference', (tester) async {

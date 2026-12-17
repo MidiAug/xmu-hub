@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// A lazy roster cell owns its editor; drafts live in the page across scrolling.
 class TaScoreField extends StatefulWidget {

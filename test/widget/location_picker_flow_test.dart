@@ -8,14 +8,14 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/app_icon_button.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_icons.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/location/location_models.dart';
-import 'package:xmu_rollcall/features/location/location_picker.dart';
-import 'package:xmu_rollcall/features/location/location_providers.dart';
-import 'package:xmu_rollcall/features/location/map_pick_panel.dart';
+import 'package:xmu_hub/app/app_icon_button.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_icons.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/location/location_models.dart';
+import 'package:xmu_hub/features/location/location_picker.dart';
+import 'package:xmu_hub/features/location/location_providers.dart';
+import 'package:xmu_hub/features/location/map_pick_panel.dart';
 
 class _SlowSave extends SavedLocationsController {
   final gate = Completer<void>();

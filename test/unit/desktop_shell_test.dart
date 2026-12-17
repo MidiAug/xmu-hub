@@ -1,10 +1,10 @@
-import 'package:xmu_rollcall/features/monitor/monitor_controller.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/features/monitor/monitor_controller.dart';
+import 'package:xmu_hub/features/monitor/monitor_models.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/platform/desktop_shell.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/app/shell_navigation.dart';
+import 'package:xmu_hub/platform/desktop_shell.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/app/shell_navigation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

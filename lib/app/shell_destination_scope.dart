@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
+import 'package:xmu_hub/app/destinations.dart';
 
 class ShellTabDestination extends InheritedWidget {
   const ShellTabDestination({

@@ -1,10 +1,10 @@
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/academic_initialization.dart';
-import 'package:xmu_rollcall/app/providers.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_controller.dart';
+import 'package:xmu_hub/app/academic_initialization.dart';
+import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/monitor/monitor_controller.dart';
 
 AuthController createAppAuthController(Ref ref) {
   final container = ref.container;

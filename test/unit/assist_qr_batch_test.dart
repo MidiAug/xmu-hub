@@ -1,10 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/session/assist_identity.dart';
-import 'package:xmu_rollcall/core/session/session_credential.dart';
-import 'package:xmu_rollcall/core/session/session_key.dart';
-import 'package:xmu_rollcall/features/assist/assist_qr_batch.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/core/session/assist_identity.dart';
+import 'package:xmu_hub/core/session/session_credential.dart';
+import 'package:xmu_hub/core/session/session_key.dart';
+import 'package:xmu_hub/features/assist/assist_qr_batch.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 void main() {
   group('filterAssistForCourse', () {

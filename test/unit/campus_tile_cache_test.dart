@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/painting.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/location/campus_tile_cache.dart';
+import 'package:xmu_hub/features/location/campus_tile_cache.dart';
 
 // Replace Flutter's test HTTP override with the base loopback-capable client.
 class _RealHttp extends HttpOverrides {}

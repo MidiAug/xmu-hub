@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// Parses `YYYY-MM-DD` (or ISO prefix) into a local date, or null if invalid.
 DateTime? parseIsoDateOrNull(String raw) {

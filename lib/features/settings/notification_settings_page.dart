@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/platform/android_monitor_shell.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/platform/android_monitor_shell.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
 
 const _verifiedKey = 'background_reminder_verified_v1';
 const _guidedKey = 'background_reminder_guided_v2';
@@ -122,7 +122,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     try {
       await action();
     } catch (_) {
-      if (mounted) AppToast.show(context, '请在手机设置中找到「厦大签到」', error: true);
+      if (mounted) AppToast.show(context, '请在手机设置中找到「鹭汐」', error: true);
     }
   }
 
@@ -259,7 +259,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       instruction = '暂时无法读取设置，请重试。';
     } else if (status?.enabled == false) {
       action = '允许本应用通知';
-      instruction = '打开系统通知设置，允许厦大签到发送通知。';
+      instruction = '打开系统通知设置，允许鹭汐发送通知。';
     } else if (status?.discoveryBlocked == true) {
       action = '开启发现提醒';
       instruction = '在「签到发现」类别中允许通知；声音、震动和横幅按你的习惯选择。';

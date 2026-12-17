@@ -4,12 +4,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/cache_invalidation.dart';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
-import 'package:xmu_rollcall/core/cache/feature_session_cache.dart';
-import 'package:xmu_rollcall/features/academic/academic_student_profile_provider.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
+import 'package:xmu_hub/core/cache/cache_invalidation.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/cache/feature_session_cache.dart';
+import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
 
 import 'notice_client.dart';
 import 'notice_models.dart';

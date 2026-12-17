@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/app/shell_tab_scope.dart';
-import 'package:xmu_rollcall/core/network/request_failure.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/app/shell_tab_scope.dart';
+import 'package:xmu_hub/core/network/request_failure.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'ta_models.dart';
 import 'ta_providers.dart';
 import 'ta_repository.dart';

@@ -6,12 +6,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
-import 'package:xmu_rollcall/features/announcements/announcement_controller.dart';
-import 'package:xmu_rollcall/features/announcements/announcement_models.dart';
-import 'package:xmu_rollcall/features/announcements/announcement_service.dart';
-import 'package:xmu_rollcall/features/github_auth/github_auth_service.dart';
-import 'package:xmu_rollcall/features/study_resources/study_resource_github_client.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/features/announcements/announcement_controller.dart';
+import 'package:xmu_hub/features/announcements/announcement_models.dart';
+import 'package:xmu_hub/features/announcements/announcement_service.dart';
+import 'package:xmu_hub/features/github_auth/github_auth_service.dart';
+import 'package:xmu_hub/features/study_resources/study_resource_github_client.dart';
 
 class _StubAdapter implements HttpClientAdapter {
   _StubAdapter(this._handler);
@@ -270,7 +270,7 @@ void main() {
         dio: dio,
         tokenProvider: () => 'gho_token_1',
       );
-      final meta = await client.fetchRepoMeta('MidiAug', 'xmu-rollcall');
+      final meta = await client.fetchRepoMeta('MidiAug', 'xmu-hub');
       expect(meta?.stars, 10);
     });
   });

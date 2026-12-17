@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/cache_revisions.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
-import 'package:xmu_rollcall/features/lectures/lecture_summary.dart';
-import 'package:xmu_rollcall/features/lectures/lecture_provider.dart';
-import 'package:xmu_rollcall/features/lectures/lecture_requirement_provider.dart';
+import 'package:xmu_hub/core/cache/cache_revisions.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/lectures/lecture_summary.dart';
+import 'package:xmu_hub/features/lectures/lecture_provider.dart';
+import 'package:xmu_hub/features/lectures/lecture_requirement_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

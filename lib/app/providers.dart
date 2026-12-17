@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/identity/device_identity.dart';
-import 'package:xmu_rollcall/core/network/tron_http_client.dart';
-import 'package:xmu_rollcall/core/session/session_client_registry.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
+import 'package:xmu_hub/core/identity/device_identity.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/session/session_client_registry.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
 
 final secureStoreProvider = Provider<SecureStore>((ref) => SecureStore());
 

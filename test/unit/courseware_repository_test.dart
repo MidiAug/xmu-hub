@@ -3,17 +3,17 @@ import 'dart:convert';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/core/network/tron_http_client.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/courseware/courseware_models.dart';
-import 'package:xmu_rollcall/features/courseware/courseware_providers.dart';
-import 'package:xmu_rollcall/features/courseware/courseware_repository.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/courseware/courseware_models.dart';
+import 'package:xmu_hub/features/courseware/courseware_providers.dart';
+import 'package:xmu_hub/features/courseware/courseware_repository.dart';
 
 class _RouteAdapter implements HttpClientAdapter {
   _RouteAdapter(this.handler);

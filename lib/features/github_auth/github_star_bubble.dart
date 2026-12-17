@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 import 'github_auth_controller.dart';
 
 /// Unobtrusive floating R25 bubble shown after GitHub binding when the user
-/// has not yet starred `MidiAug/xmu-rollcall`. Already-starred users never see it.
+/// has not yet starred `MidiAug/xmu-hub`. Already-starred users never see it.
 class GithubStarBubble extends ConsumerWidget {
   const GithubStarBubble({super.key});
 

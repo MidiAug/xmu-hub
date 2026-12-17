@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_client.dart';
-import 'package:xmu_rollcall/features/campus_card/electricity_client.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_client.dart';
+import 'package:xmu_hub/features/campus_card/electricity_client.dart';
 
 CampusCardInfo cardFixture({String account = '900001', bool lost = false}) =>
     CampusCardInfo(

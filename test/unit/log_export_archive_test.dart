@@ -6,9 +6,9 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:xmu_rollcall/core/logging/log_exporter.dart';
-import 'package:xmu_rollcall/core/logging/log_record.dart';
-import 'package:xmu_rollcall/core/logging/ndjson_file_sink.dart';
+import 'package:xmu_hub/core/logging/log_exporter.dart';
+import 'package:xmu_hub/core/logging/log_record.dart';
+import 'package:xmu_hub/core/logging/ndjson_file_sink.dart';
 
 void main() {
   late Directory root;
@@ -122,7 +122,7 @@ void main() {
       final directory = await Directory('${root.path}/log-exports').create();
       for (var i = 0; i < 4; i++) {
         await File(
-          '${directory.path}/xmu-rollcall-logs-2026-10-0$i.zip',
+          '${directory.path}/xmu-hub-logs-2026-10-0$i.zip',
         ).writeAsBytes([1]);
       }
       final exporter = LogExporter(

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/features/courseware/courseware_models.dart';
-import 'package:xmu_rollcall/features/courseware/courseware_page.dart';
-import 'package:xmu_rollcall/features/notices/notices_page.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/features/courseware/courseware_models.dart';
+import 'package:xmu_hub/features/courseware/courseware_page.dart';
+import 'package:xmu_hub/features/notices/notices_page.dart';
 
 enum NoticesHubTab { university, coursewareBulletins }
 

@@ -40,10 +40,10 @@ class AnnouncementService {
   /// followed by jsDelivr mirrors and accelerated GitHub Raw fallback.
   static List<String> get defaultEndpoints => <String>[
     if (_overrideEndpoint.isNotEmpty) _overrideEndpoint,
-    'https://fastly.jsdelivr.net/gh/MidiAug/xmu-rollcall@main/site/announcements.json',
-    'https://gcore.jsdelivr.net/gh/MidiAug/xmu-rollcall@main/site/announcements.json',
-    'https://gh-proxy.com/https://raw.githubusercontent.com/MidiAug/xmu-rollcall/main/site/announcements.json',
-    'https://raw.githubusercontent.com/MidiAug/xmu-rollcall/main/site/announcements.json',
+    'https://fastly.jsdelivr.net/gh/MidiAug/xmu-hub@main/site/announcements.json',
+    'https://gcore.jsdelivr.net/gh/MidiAug/xmu-hub@main/site/announcements.json',
+    'https://gh-proxy.com/https://raw.githubusercontent.com/MidiAug/xmu-hub/main/site/announcements.json',
+    'https://raw.githubusercontent.com/MidiAug/xmu-hub/main/site/announcements.json',
   ];
 
   final Dio _dio;

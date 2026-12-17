@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/logging/app_log_dio_interceptor.dart';
-import 'package:xmu_rollcall/core/logging/ndjson_file_sink.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/logging/app_log_dio_interceptor.dart';
+import 'package:xmu_hub/core/logging/ndjson_file_sink.dart';
 
 void main() {
   test(

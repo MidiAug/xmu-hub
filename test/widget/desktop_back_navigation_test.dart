@@ -1,9 +1,9 @@
-import 'package:xmu_rollcall/app/chrome.dart';
+import 'package:xmu_hub/app/chrome.dart';
 import '../fixtures/desktop_back_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/desktop_back_navigation.dart';
+import 'package:xmu_hub/app/desktop_back_navigation.dart';
 
 void main() {
   for (final mouse in [false, true]) {

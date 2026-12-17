@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
 
 void main() {
   test('HomeworkItem parses end_time alias and course fields', () {

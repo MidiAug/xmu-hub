@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/academic/academic_session.dart';
-import 'package:xmu_rollcall/features/ta_management/ta_management_client.dart';
-import 'package:xmu_rollcall/features/ta_management/ta_management_models.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
+import 'package:xmu_hub/features/ta_management/ta_management_client.dart';
+import 'package:xmu_hub/features/ta_management/ta_management_models.dart';
 
 Map<String, dynamic> response(String block, List<dynamic> rows, {int? total}) =>
     {

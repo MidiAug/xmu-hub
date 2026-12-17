@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/features/auth/ids_password.dart';
+import 'package:xmu_hub/features/auth/ids_password.dart';
 
 typedef IdsHop =
     Future<Response<dynamic>> Function(

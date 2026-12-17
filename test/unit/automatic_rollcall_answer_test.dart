@@ -1,20 +1,20 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/logging/ndjson_file_sink.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/logging/ndjson_file_sink.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/monitor/automatic_rollcall_answer.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_models.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_engine.dart';
-import 'package:xmu_rollcall/features/rollcall/attendance_count.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_repository.dart';
-import 'package:xmu_rollcall/platform/android_monitor_store.dart';
-import 'package:xmu_rollcall/features/location/location_models.dart';
+import 'package:xmu_hub/features/monitor/automatic_rollcall_answer.dart';
+import 'package:xmu_hub/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/features/monitor/monitor_engine.dart';
+import 'package:xmu_hub/features/rollcall/attendance_count.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_repository.dart';
+import 'package:xmu_hub/platform/android_monitor_store.dart';
+import 'package:xmu_hub/features/location/location_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/location/course_radar_store.dart';
-import 'package:xmu_rollcall/features/location/location_providers.dart';
+import 'package:xmu_hub/features/location/course_radar_store.dart';
+import 'package:xmu_hub/features/location/location_providers.dart';
 
 RollcallItem item({
   bool expired = false,

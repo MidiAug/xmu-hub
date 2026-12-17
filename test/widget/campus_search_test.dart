@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/core/config/app_capabilities.dart';
-import 'package:xmu_rollcall/features/campus/campus_search_index.dart';
+import 'package:xmu_hub/core/config/app_capabilities.dart';
+import 'package:xmu_hub/features/campus/campus_search_index.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
@@ -8,14 +8,14 @@ import '../fixtures/preview_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/campus/campus_calendar_page.dart';
-import 'package:xmu_rollcall/features/campus/campus_search_page.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_hub_page.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/campus/campus_calendar_page.dart';
+import 'package:xmu_hub/features/campus/campus_search_page.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
 
 void main() {
   test('public campus search matches student requests', () {

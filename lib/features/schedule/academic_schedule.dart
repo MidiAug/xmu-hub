@@ -1,15 +1,15 @@
 import 'academic_course_row.dart';
-import 'package:xmu_rollcall/features/academic/academic_parsing.dart';
+import 'package:xmu_hub/features/academic/academic_parsing.dart';
 export 'academic_course_row.dart';
-export 'package:xmu_rollcall/features/academic/academic_parsing.dart';
-import 'package:xmu_rollcall/features/schedule/academic_meetings.dart';
-import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
-import 'package:xmu_rollcall/features/schedule/academic_calendar.dart';
+export 'package:xmu_hub/features/academic/academic_parsing.dart';
+import 'package:xmu_hub/features/schedule/academic_meetings.dart';
+import 'package:xmu_hub/features/schedule/semester_preferences.dart';
+import 'package:xmu_hub/features/schedule/academic_calendar.dart';
 import 'dart:convert';
-import 'package:xmu_rollcall/core/cache/course_schedule_store.dart';
+import 'package:xmu_hub/core/cache/course_schedule_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/features/rollcall/session_block.dart';
 
 class AcademicSchedule {
   const AcademicSchedule({

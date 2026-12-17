@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/homework/homework_submission.dart';
+import 'package:xmu_hub/features/homework/homework_submission.dart';
 
 void main() {
   HomeworkSubmissionState parse(List<Map<String, dynamic>> rows) =>

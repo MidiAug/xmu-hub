@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/campus/campus_tools_page.dart';
-import 'package:xmu_rollcall/features/campus/hubs/campus_academic_hub_page.dart';
-import 'package:xmu_rollcall/features/campus/hubs/campus_notices_hub_page.dart';
-import 'package:xmu_rollcall/features/campus/hubs/campus_schedule_hub_page.dart';
-import 'package:xmu_rollcall/features/campus/hubs/campus_study_hub_page.dart';
-import 'package:xmu_rollcall/features/finance/finance_page.dart';
-import 'package:xmu_rollcall/features/homework/homework_providers.dart';
-import 'package:xmu_rollcall/features/student_affairs/student_affairs_page.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/campus/campus_tools_page.dart';
+import 'package:xmu_hub/features/campus/hubs/campus_academic_hub_page.dart';
+import 'package:xmu_hub/features/campus/hubs/campus_notices_hub_page.dart';
+import 'package:xmu_hub/features/campus/hubs/campus_schedule_hub_page.dart';
+import 'package:xmu_hub/features/campus/hubs/campus_study_hub_page.dart';
+import 'package:xmu_hub/features/finance/finance_page.dart';
+import 'package:xmu_hub/features/homework/homework_providers.dart';
+import 'package:xmu_hub/features/student_affairs/student_affairs_page.dart';
 
 import '../fixtures/preview_fonts.dart';
 

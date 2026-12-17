@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/features/location/location_models.dart';
-import 'package:xmu_rollcall/features/location/location_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_answer_page.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/features/location/location_models.dart';
+import 'package:xmu_hub/features/location/location_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_answer_page.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 /// Debug-only fixtures for opening the radar answer page without a live session.
 enum RadarPreviewScenario { empty, prefPlace, prefDevice }

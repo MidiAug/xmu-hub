@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_entry.dart';
-import 'package:xmu_rollcall/features/campus_card/card_pay_instruction.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_entry.dart';
+import 'package:xmu_hub/features/campus_card/card_pay_instruction.dart';
 
 /// 小灵龙 1.4.7 的支付桥：H5 调 `AndroidFunc.SynObject(<DES base64>)`，
 /// 原生 `utils.a.a()` 用 key=iv=`SYNJONES` 解出明文，明文以

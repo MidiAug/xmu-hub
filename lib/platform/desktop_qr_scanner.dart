@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/foundation.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
 
 /// Owns a separate Flutter engine/window; the account-bearing main engine stays put.
 abstract final class DesktopQrScanner {

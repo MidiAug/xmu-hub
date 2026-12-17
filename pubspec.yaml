@@ -1,5 +1,5 @@
-name: xmu_rollcall
-description: "XMU TronClass multi-platform rollcall client (Flutter)."
+name: xmu_hub
+description: "LuXi (xmu-hub) — Xiamen University multi-platform campus assistant (Flutter)."
 publish_to: "none"
 version: 1.0.1+8
 

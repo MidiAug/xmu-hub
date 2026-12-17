@@ -4,12 +4,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/app_checkbox.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/homework/homework_providers.dart';
-import 'package:xmu_rollcall/features/ta_grading/ta_grading_page.dart';
-import 'package:xmu_rollcall/features/ta_grading/ta_providers.dart';
+import 'package:xmu_hub/app/app_checkbox.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/homework/homework_providers.dart';
+import 'package:xmu_hub/features/ta_grading/ta_grading_page.dart';
+import 'package:xmu_hub/features/ta_grading/ta_providers.dart';
 import '../fixtures/ta_http_fixture.dart';
 
 void main() {

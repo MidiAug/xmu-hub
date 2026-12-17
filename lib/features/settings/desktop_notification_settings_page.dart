@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:xmu_rollcall/app/app_settings_glyph.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/platform/desktop_shell.dart';
-import 'package:xmu_rollcall/platform/desktop_notifications.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/platform/desktop_shell.dart';
+import 'package:xmu_hub/platform/desktop_notifications.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
 
 class DesktopNotificationSettingsPage extends StatefulWidget {
   const DesktopNotificationSettingsPage({super.key, this.notifications});
@@ -130,7 +130,7 @@ class _DesktopNotificationSettingsPageState
                         title: PlatformHooks.isWindows
                             ? '检查 Windows 通知设置'
                             : '检查系统通知设置',
-                        subtitle: '允许厦大签到发送通知，并检查勿扰模式；修改后重新发送测试。',
+                        subtitle: '允许鹭汐发送通知，并检查勿扰模式；修改后重新发送测试。',
                         onTap: PlatformHooks.isWindows ? _openSettings : null,
                       ),
                   ],

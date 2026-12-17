@@ -1,5 +1,5 @@
 import 'package:cookie_jar/cookie_jar.dart';
-import 'package:xmu_rollcall/features/classrooms/classroom_client.dart';
+import 'package:xmu_hub/features/classrooms/classroom_client.dart';
 
 const classroomUserFixture = ClassroomUser('test-user', '20260000000001', [
   'campus',

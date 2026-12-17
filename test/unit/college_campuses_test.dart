@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/location/campus_places.dart';
-import 'package:xmu_rollcall/features/location/college_campuses.dart';
-import 'package:xmu_rollcall/features/location/place_matching.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/location/campus_places.dart';
+import 'package:xmu_hub/features/location/college_campuses.dart';
+import 'package:xmu_hub/features/location/place_matching.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 
 void main() {
   test(

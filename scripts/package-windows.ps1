@@ -65,16 +65,16 @@ $releaseCandidates = @(
   'build\windows\x64\runner\Release',
   'build\windows\runner\Release'
 )
-$releaseDir = $releaseCandidates | Where-Object { Test-Path (Join-Path $_ 'xmu_rollcall.exe') } | Select-Object -First 1
+$releaseDir = $releaseCandidates | Where-Object { Test-Path (Join-Path $_ 'xmu_hub.exe') } | Select-Object -First 1
 if (-not $releaseDir) {
-  throw 'Flutter Release folder with xmu_rollcall.exe not found under build\windows\'
+  throw 'Flutter Release folder with xmu_hub.exe not found under build\windows\'
 }
 $releaseDir = (Resolve-Path $releaseDir).Path
 
 $makensis = Ensure-Makensis
 Write-Host "Using makensis: $makensis"
 
-$outFile = Join-Path $Root "dist\xmu-rollcall-$ver-windows-x64-setup.exe"
+$outFile = Join-Path $Root "dist\xmu-hub-$ver-windows-x64-setup.exe"
 $nsi = Join-Path $Root 'packaging\windows\installer.nsi'
 $icon = Join-Path $Root 'windows\runner\resources\app_icon.ico'
 
@@ -96,7 +96,7 @@ Write-Host "==> makensis → $outFile"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if (-not (Test-Path $outFile)) { throw "Setup exe not found: $outFile" }
 
-$zipFile = Join-Path $Root "dist\xmu-rollcall-$ver-windows-x64.zip"
+$zipFile = Join-Path $Root "dist\xmu-hub-$ver-windows-x64.zip"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 if (Test-Path -LiteralPath $zipFile) { Remove-Item -LiteralPath $zipFile -Force }
 [IO.Compression.ZipFile]::CreateFromDirectory($releaseDir, $zipFile)

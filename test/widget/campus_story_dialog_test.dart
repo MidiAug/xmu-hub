@@ -5,9 +5,9 @@ import 'dart:ui' as ui;
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/location/campus_story_dialog.dart';
-import 'package:xmu_rollcall/features/location/teaching_catalog.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/location/campus_story_dialog.dart';
+import 'package:xmu_hub/features/location/teaching_catalog.dart';
 import '../fixtures/desktop_ui_capture.dart';
 import '../fixtures/preview_fonts.dart';
 

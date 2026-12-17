@@ -1,6 +1,6 @@
-import 'package:xmu_rollcall/core/config/app_capabilities.dart';
+import 'package:xmu_hub/core/config/app_capabilities.dart';
 import '../fixtures/desktop_ui_capture.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window_provider.dart';
+import 'package:xmu_hub/features/monitor/detection_window_provider.dart';
 import '../fixtures/preview_fonts.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -10,19 +10,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/app_switch.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_controller.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_page.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_models.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/features/monitor/course_watch_settings.dart';
-import 'package:xmu_rollcall/features/monitor/course_watch_courses_page.dart';
+import 'package:xmu_hub/app/app_switch.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/monitor/monitor_controller.dart';
+import 'package:xmu_hub/features/monitor/monitor_page.dart';
+import 'package:xmu_hub/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/features/monitor/detection_window.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/features/monitor/course_watch_settings.dart';
+import 'package:xmu_hub/features/monitor/course_watch_courses_page.dart';
 
 class _AuthRepository extends Fake implements AuthRepository {}
 

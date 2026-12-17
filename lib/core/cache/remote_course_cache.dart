@@ -1,6 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
-import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
 
 /// Remote snapshots only. Hand-entered meetings, term dates and places survive.
 Future<void> clearRemoteCourseCache() async {

@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/app_update_controller.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
 import '../fixtures/update_fakes.dart';
 
 void main() {
   final package = PackageInfo(
     appName: 'test',
-    packageName: 'cn.edu.xmu.rollcall.xmu_rollcall',
+    packageName: 'io.github.midiaug.xmu_hub',
     version: '0.1.1',
     buildNumber: '2',
   );

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
 import 'ta_models.dart';
 import 'ta_assignment_store.dart';
 import 'ta_roster_store.dart';

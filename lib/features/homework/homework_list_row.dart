@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'homework_models.dart';
 
 /// Shared inbox row for student tasks and instructor/assistant assignments.

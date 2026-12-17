@@ -1,6 +1,6 @@
 @font-face {
-  font-family:"Rollcall Web";
-  src:url("rollcall-web.woff2") format("woff2");
+  font-family:"LuXi Web";
+  src:url("luxi-web.woff2") format("woff2");
   font-weight:400;
   font-style:normal;
   font-display:swap;
@@ -14,7 +14,7 @@
   --surface:#f5f5f7;
   --line:#dedee3;
   --radius:28px;
-  font-family:-apple-system,BlinkMacSystemFont,"Rollcall Web","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif;
+  font-family:-apple-system,BlinkMacSystemFont,"LuXi Web","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif;
   font-synthesis:weight}
 
 * {

@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/core/network/tron_http_client.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/ta_grading/ta_repository.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/ta_grading/ta_repository.dart';
 
 /// Synthetic HTTP boundary; no real identifiers, files or credentials.
 class TaHttpFixture implements HttpClientAdapter {

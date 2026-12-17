@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/app_glass_surface.dart';
-import 'package:xmu_rollcall/app/app_service_tile.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/app_glass_surface.dart';
+import 'package:xmu_hub/app/app_service_tile.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 class _ShadowTestBinding extends AutomatedTestWidgetsFlutterBinding {
   @override

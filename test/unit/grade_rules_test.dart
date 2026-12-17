@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/grades/grade_models.dart';
+import 'package:xmu_hub/features/grades/grade_models.dart';
 
 GradeRecord record(
   String id,

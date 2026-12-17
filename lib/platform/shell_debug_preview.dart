@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_controller.dart';
-import 'package:xmu_rollcall/platform/android_monitor_shell.dart';
-import 'package:xmu_rollcall/platform/desktop_shell.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/features/monitor/monitor_controller.dart';
+import 'package:xmu_hub/platform/android_monitor_shell.dart';
+import 'package:xmu_hub/platform/desktop_shell.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
 
 /// Debug harness for tray / Android discovery notification (AC-SHELL-06 / AC-AND-MON).
 abstract final class ShellDebugPreview {

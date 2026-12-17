@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/features/assist/assist_dialogs.dart';
-import 'package:xmu_rollcall/core/session/session_credential.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/assist/assist_controller.dart';
-import 'package:xmu_rollcall/features/assist/assist_identity_card.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/features/assist/assist_dialogs.dart';
+import 'package:xmu_hub/core/session/session_credential.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/assist/assist_controller.dart';
+import 'package:xmu_hub/features/assist/assist_identity_card.dart';
 
 class AssistIdentitiesPage extends ConsumerWidget {
   const AssistIdentitiesPage({super.key});

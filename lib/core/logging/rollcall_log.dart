@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/logging/log_redactor.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/logging/log_redactor.dart';
 
 /// Shared rollcall diagnostic events (design §2).
 abstract final class RollcallLog {

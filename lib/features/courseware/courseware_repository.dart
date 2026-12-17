@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/core/network/tron_endpoints.dart';
-import 'package:xmu_rollcall/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/network/tron_endpoints.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
 
 import 'courseware_models.dart';
 

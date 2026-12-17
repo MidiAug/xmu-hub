@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
 
 import 'announcement_models.dart';
 import 'announcement_service.dart';

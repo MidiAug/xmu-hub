@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/logging/log_exporter.dart';
-import 'package:xmu_rollcall/core/logging/ndjson_file_sink.dart';
+import 'package:xmu_hub/core/logging/log_exporter.dart';
+import 'package:xmu_hub/core/logging/ndjson_file_sink.dart';
 
 void main() {
   late Directory temp;
@@ -49,7 +49,7 @@ void main() {
       'schemaVersion': 1,
       'generatedAt': DateTime.now().toUtc().toIso8601String(),
       'app': {
-        'name': 'xmu_rollcall',
+        'name': 'xmu_hub',
         'version': '0.1.0',
         'buildNumber': '1',
       },

@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/auth/ids_password.dart';
+import 'package:xmu_hub/features/auth/ids_password.dart';
 
 void main() {
   test('parseIdsLoginForm extracts salt and execution', () {

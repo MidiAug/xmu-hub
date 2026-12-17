@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:xmu_rollcall/core/config/app_capabilities.dart';
+import 'package:xmu_hub/core/config/app_capabilities.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/providers.dart';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
-import 'package:xmu_rollcall/core/cache/cache_revisions.dart';
-import 'package:xmu_rollcall/core/cache/scoped_swr_notifier.dart';
-import 'package:xmu_rollcall/features/academic/academic_access.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
+import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/cache/cache_revisions.dart';
+import 'package:xmu_hub/core/cache/scoped_swr_notifier.dart';
+import 'package:xmu_hub/features/academic/academic_access.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'lecture_client.dart';
 export 'lecture_client.dart';
 

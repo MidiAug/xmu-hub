@@ -1,19 +1,19 @@
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_switch.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_controller.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_models.dart';
-import 'package:xmu_rollcall/features/monitor/course_watch_settings.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window_setting.dart';
-import 'package:xmu_rollcall/features/settings/notification_settings_page.dart';
-import 'package:xmu_rollcall/features/settings/desktop_notification_settings_page.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
+import 'package:xmu_hub/app/app_switch.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/monitor/monitor_controller.dart';
+import 'package:xmu_hub/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/features/monitor/course_watch_settings.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/monitor/detection_window_setting.dart';
+import 'package:xmu_hub/features/settings/notification_settings_page.dart';
+import 'package:xmu_hub/features/settings/desktop_notification_settings_page.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
 
 class MonitorSettingsPage extends ConsumerStatefulWidget {
   const MonitorSettingsPage({super.key});

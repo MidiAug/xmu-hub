@@ -4,16 +4,16 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/cache_revisions.dart';
-import 'package:xmu_rollcall/features/agenda/agenda_providers.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/exams/exam_cache.dart';
-import 'package:xmu_rollcall/features/exams/exam_models.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
+import 'package:xmu_hub/core/cache/cache_revisions.dart';
+import 'package:xmu_hub/features/agenda/agenda_providers.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/exams/exam_cache.dart';
+import 'package:xmu_hub/features/exams/exam_models.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 
 class _Repo extends Fake implements AuthRepository {}
 
@@ -141,5 +141,18 @@ void main() {
     expect(shown, now);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+  });
+
+  test('agendaTimeProvider reuses campusClockProvider when unoverridden', () {
+    final fixed = DateTime(2026, 12, 18, 9, 30);
+    final c = ProviderContainer(
+      overrides: [
+        campusNowProvider.overrideWithValue(() => fixed),
+        campusClockProvider.overrideWith((ref) => Stream.value(fixed)),
+      ],
+    );
+    addTearDown(c.dispose);
+    expect(c.read(campusTimeProvider), fixed);
+    expect(c.read(agendaTimeProvider), fixed);
   });
 }

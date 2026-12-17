@@ -1,4 +1,4 @@
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
 
 /// Identifies an HTTP session with its own CookieJar and secure cookie blob.
 sealed class SessionKey {

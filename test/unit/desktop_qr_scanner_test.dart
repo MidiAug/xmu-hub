@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/platform/desktop_qr_scanner.dart';
+import 'package:xmu_hub/platform/desktop_qr_scanner.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

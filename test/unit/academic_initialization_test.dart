@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/academic_initialization.dart';
+import 'package:xmu_hub/app/academic_initialization.dart';
 
 void main() {
   test(

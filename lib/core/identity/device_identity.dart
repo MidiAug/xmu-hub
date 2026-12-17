@@ -1,5 +1,5 @@
 import 'package:uuid/uuid.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
 
 /// Student-stable identity. Unknown accounts retain their install ID until
 /// a verified student number becomes available; never regenerate per request.

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/features/academic/academic_progress_page.dart';
-import 'package:xmu_rollcall/features/academic/academic_progress_provider.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/grades/gpa_page.dart';
-import 'package:xmu_rollcall/features/lectures/lecture_page.dart';
-import 'package:xmu_rollcall/features/lectures/lecture_provider.dart';
-import 'package:xmu_rollcall/features/lectures/lecture_requirement_provider.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/features/academic/academic_progress_page.dart';
+import 'package:xmu_hub/features/academic/academic_progress_provider.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/grades/gpa_page.dart';
+import 'package:xmu_hub/features/lectures/lecture_page.dart';
+import 'package:xmu_hub/features/lectures/lecture_provider.dart';
+import 'package:xmu_hub/features/lectures/lecture_requirement_provider.dart';
 
 enum AcademicHubTab { gpa, progress, lectures }
 

@@ -58,7 +58,7 @@ class ReleaseUpdate {
     required this.size,
     required this.sha256,
   });
-  static const repository = 'https://github.com/MidiAug/xmu-rollcall';
+  static const repository = 'https://github.com/MidiAug/xmu-hub';
   static final releasesPage = Uri.parse('$repository/releases/latest');
   final AppVersion version;
   final UpdateTarget target;
@@ -66,7 +66,7 @@ class ReleaseUpdate {
   final int size;
   final String sha256;
   String get fileName =>
-      'xmu-rollcall-${version.name}-${target == UpdateTarget.android ? 'android.apk' : 'windows-x64-setup.exe'}';
+      'xmu-hub-${version.name}-${target == UpdateTarget.android ? 'android.apk' : 'windows-x64-setup.exe'}';
   Uri get page => Uri.parse('$repository/releases/tag/v${version.name}');
   Uri get downloadUrl => assetUrl(version.name, fileName);
   static Uri assetUrl(String version, String fileName) =>

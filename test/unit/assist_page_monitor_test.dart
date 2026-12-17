@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/assist/assist_rollcall_hub_page.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/assist/assist_rollcall_hub_page.dart';
+import 'package:xmu_hub/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 void main() {
   test('AssistPageMonitor stops when list becomes non-empty', () async {

@@ -1,20 +1,20 @@
-import 'package:xmu_rollcall/core/cache/course_rollcalls_store.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/core/cache/course_rollcalls_store.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/app/app_checkbox.dart';
+import 'package:xmu_hub/app/app_checkbox.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/monitor/course_watch.dart';
-import 'package:xmu_rollcall/features/monitor/course_watch_courses_page.dart';
-import 'package:xmu_rollcall/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/monitor/course_watch.dart';
+import 'package:xmu_hub/features/monitor/course_watch_courses_page.dart';
+import 'package:xmu_hub/features/rollcall/session_block.dart';
 import '../fixtures/preview_fonts.dart';
 import '../fixtures/desktop_ui_capture.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 
 void main() {
   initializeDesktopUiCapture();

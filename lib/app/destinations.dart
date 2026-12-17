@@ -1,4 +1,4 @@
-import 'package:xmu_rollcall/core/theme/app_icons.dart';
+import 'package:xmu_hub/core/theme/app_icons.dart';
 import 'package:flutter/material.dart';
 
 /// Stable identities; UI order never depends on enum indices.

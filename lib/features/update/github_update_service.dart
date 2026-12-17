@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/update_download_route.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/update_download_route.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
 
 extension _CancellationCheck on CancelToken {
   void throwIfCancellationRequested() {
@@ -45,7 +45,7 @@ class GithubUpdateService implements UpdateService {
                connectTimeout: const Duration(seconds: 8),
                receiveTimeout: const Duration(seconds: 10),
                headers: {
-                 'User-Agent': 'xmu-rollcall-updater',
+                 'User-Agent': 'xmu-hub-updater',
                  'Accept': 'application/vnd.github+json',
                },
              ),
@@ -58,7 +58,7 @@ class GithubUpdateService implements UpdateService {
   final Duration checkTimeout;
   final Duration apiTimeout;
   static final latest = Uri.parse(
-    'https://api.github.com/repos/MidiAug/xmu-rollcall/releases/latest',
+    'https://api.github.com/repos/MidiAug/xmu-hub/releases/latest',
   );
 
   Future<ResponseBody> _open(
@@ -116,7 +116,7 @@ class GithubUpdateService implements UpdateService {
       final body = response.data!;
       if (response.statusCode == 200) return body;
       await body.stream.listen(null).cancel();
-      if ([301, 302, 303, 307, 308].contains(response.statusCode) && asset) {
+      if ([301, 302, 303, 307, 308].contains(response.statusCode)) {
         final location = response.headers.value('location');
         if (location == null) break;
         uri = uri.resolve(location);
@@ -143,12 +143,16 @@ class GithubUpdateService implements UpdateService {
         uri.fragment.isNotEmpty) {
       return false;
     }
-    if (!asset) return uri == latest;
+    if (!asset) {
+      return uri == latest ||
+          (uri.host == 'api.github.com' &&
+              RegExp(r'^/repositories/\d+/releases/latest$').hasMatch(uri.path));
+    }
     return (uri.host == 'github.com' &&
-            (uri.path.startsWith('/MidiAug/xmu-rollcall/releases/download/') ||
+            (uri.path.startsWith('/MidiAug/xmu-hub/releases/download/') ||
                 {
                   for (final target in UpdateTarget.values)
-                    '/MidiAug/xmu-rollcall/releases/latest/download/manifest-${target.name}.json',
+                    '/MidiAug/xmu-hub/releases/latest/download/manifest-${target.name}.json',
                 }.contains(uri.path))) ||
         {
           'release-assets.githubusercontent.com',

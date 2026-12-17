@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/shuttle/shuttle_page.dart';
-import 'package:xmu_rollcall/features/shuttle/shuttle_models.dart';
-import 'package:xmu_rollcall/features/shuttle/shuttle_providers.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/shuttle/shuttle_page.dart';
+import 'package:xmu_hub/features/shuttle/shuttle_models.dart';
+import 'package:xmu_hub/features/shuttle/shuttle_providers.dart';
 
 import '../fixtures/preview_fonts.dart';
 import '../fixtures/desktop_ui_capture.dart';

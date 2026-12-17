@@ -1,32 +1,32 @@
-import 'package:xmu_rollcall/app/shell_navigation.dart';
-import 'package:xmu_rollcall/features/campus/today_home_page.dart';
-import 'package:xmu_rollcall/features/campus/campus_tools_page.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/location/place_providers.dart';
+import 'package:xmu_hub/app/shell_navigation.dart';
+import 'package:xmu_hub/features/campus/today_home_page.dart';
+import 'package:xmu_hub/features/campus/campus_tools_page.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/location/place_providers.dart';
 import 'package:flutter/services.dart';
-import 'package:xmu_rollcall/app/desktop_back_navigation.dart';
+import 'package:xmu_hub/app/desktop_back_navigation.dart';
 import '../fixtures/desktop_back_input.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/core/theme/app_icons.dart';
+import 'package:xmu_hub/core/theme/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:xmu_rollcall/app/adaptive_shell.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/core/network/tron_http_client.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/course_catalog_providers.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/app_update_controller.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
+import 'package:xmu_hub/app/adaptive_shell.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
+import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
 import '../fixtures/update_fakes.dart';
 
 class _TestAuthController extends AuthController {
@@ -199,7 +199,7 @@ void main() {
         service: service,
         package: () async => PackageInfo(
           appName: 'test',
-          packageName: 'cn.edu.xmu.rollcall.xmu_rollcall',
+          packageName: 'io.github.midiaug.xmu_hub',
           version: '0.1.1',
           buildNumber: '2',
         ),
@@ -435,7 +435,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('厦大签到'), findsOneWidget);
+      expect(find.text('鹭汐'), findsOneWidget);
       await tester.tap(
         find.descendant(of: find.byType(AppSidebar), matching: find.text('设置')),
       );
@@ -446,7 +446,7 @@ void main() {
 
       expect(find.text('数据与诊断'), findsWidgets);
       expect(find.byTooltip('返回'), findsOneWidget);
-      expect(find.text('厦大签到'), findsOneWidget);
+      expect(find.text('鹭汐'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(AppTitleBar),
@@ -468,14 +468,14 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byTooltip('返回'), findsNothing);
-      expect(find.text('厦大签到'), findsOneWidget);
+      expect(find.text('鹭汐'), findsOneWidget);
       oldBack();
       await tester.pumpAndSettle();
       await tester.tap(find.text('数据与诊断'));
       await tester.pumpAndSettle();
       await mouseBack(tester);
       expect(find.byTooltip('返回'), findsNothing);
-      expect(find.text('厦大签到'), findsOneWidget);
+      expect(find.text('鹭汐'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
     skip: !PlatformHooks.isDesktop,

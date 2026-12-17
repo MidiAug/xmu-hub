@@ -1,17 +1,17 @@
-import 'package:xmu_rollcall/features/rollcall/course_catalog_providers.dart';
+import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
 import 'package:flutter/material.dart';
 import 'homework_list_row.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/pull_to_refresh.dart';
-import 'package:xmu_rollcall/app/refresh_feedback.dart';
-import 'package:xmu_rollcall/core/network/request_failure.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/homework/homework_providers.dart';
-import 'package:xmu_rollcall/features/homework/homework_status_badges.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
+import 'package:xmu_hub/app/refresh_feedback.dart';
+import 'package:xmu_hub/core/network/request_failure.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/homework/homework_providers.dart';
+import 'package:xmu_hub/features/homework/homework_status_badges.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 
 enum HomeworkCourseFilter { all, ongoing, closed }
 

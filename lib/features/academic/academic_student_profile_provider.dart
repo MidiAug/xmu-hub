@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/providers.dart';
-import 'package:xmu_rollcall/features/academic/academic_access.dart';
-import 'package:xmu_rollcall/features/academic/academic_session.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
+import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/features/academic/academic_access.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'academic_student_profile.dart';
 export 'academic_student_profile.dart';
 

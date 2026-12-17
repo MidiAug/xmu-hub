@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/providers.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
+import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
 
 import 'github_auth_service.dart';
 
@@ -32,7 +32,7 @@ class GithubAuthState {
   final String? login;
   final String? avatarUrl;
 
-  /// `true` = already starred `MidiAug/xmu-rollcall`, `false` = not yet starred,
+  /// `true` = already starred `MidiAug/xmu-hub`, `false` = not yet starred,
   /// `null` = not checked yet.
   final bool? hasStarred;
   final bool starBubbleDismissed;

@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'package:dio/dio.dart';
 
-import 'package:xmu_rollcall/features/monitor/monitor_models.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/features/monitor/detection_window.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 /// UI-independent polling. One request at a time; stale runs cannot publish.
 class MonitorEngine {

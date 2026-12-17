@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/platform/windows_desktop_notifications.dart';
-import 'package:xmu_rollcall/platform/desktop_notification_content.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/platform/windows_desktop_notifications.dart';
+import 'package:xmu_hub/platform/desktop_notification_content.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 class _WindowsPlugin extends Fake implements FlutterLocalNotificationsWindows {
   WindowsInitializationSettings? settings;
@@ -72,7 +72,7 @@ void main() {
         isTrue,
       );
       expect(plugin.settings!.iconPath, File.fromUri(icon).path);
-      expect(plugin.settings!.appUserModelId, 'cn.edu.xmu.rollcall');
+      expect(plugin.settings!.appUserModelId, 'io.github.midiaug.xmu_hub');
       plugin.onResponse!(
         const NotificationResponse(
           notificationResponseType:

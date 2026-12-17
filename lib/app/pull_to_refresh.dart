@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// Material swipe-to-refresh with cancel-by-reversing.
 ///

@@ -1,12 +1,12 @@
-import 'package:xmu_rollcall/features/exams/academic_exam_reader.dart';
+import 'package:xmu_hub/features/exams/academic_exam_reader.dart';
 import 'grade_release_policy.dart';
-import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
+import 'package:xmu_hub/features/schedule/semester_preferences.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
 import 'dart:convert';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:crypto/crypto.dart';
-import 'package:xmu_rollcall/features/academic/academic_session.dart';
-import 'package:xmu_rollcall/features/academic/academic_parsing.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
+import 'package:xmu_hub/features/academic/academic_parsing.dart';
 
 class AcademicGradeResult {
   const AcademicGradeResult({

@@ -1,61 +1,56 @@
 <div align="center">
 
-<img src="assets/icon/app_icon.png" width="88" alt="厦大签到图标" />
+<img src="assets/icon/app_icon.png" width="88" alt="鹭汐图标" />
 
-# 厦大签到
+# 鹭汐
 
-**厦门大学畅课客户端，签到、作业与校园工具。**
+**厦门大学第三方开源校园助手（`xmu-hub`）——围绕每日课程、学习任务与校园生活构建。**
 
 Android / Windows　第三方开源项目，非学校官方应用。
 
-[![Release](https://img.shields.io/github/v/release/MidiAug/xmu-rollcall?label=正式版)](https://github.com/MidiAug/xmu-rollcall/releases/latest)
-[![Checks](https://github.com/MidiAug/xmu-rollcall/actions/workflows/checks.yml/badge.svg)](https://github.com/MidiAug/xmu-rollcall/actions/workflows/checks.yml)
+[![Release](https://img.shields.io/github/v/release/MidiAug/xmu-hub?label=正式版)](https://github.com/MidiAug/xmu-hub/releases/latest)
+[![Checks](https://github.com/MidiAug/xmu-hub/actions/workflows/checks.yml/badge.svg)](https://github.com/MidiAug/xmu-hub/actions/workflows/checks.yml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.9-02569B?logo=flutter&logoColor=white)](https://flutter.dev/)
 [![License](https://img.shields.io/badge/License-MIT-64748B)](LICENSE)
 
-**[下载最新版](https://github.com/MidiAug/xmu-rollcall/releases/latest)**　[更新记录](CHANGELOG.md)　[安装指南](https://midiaug.github.io/xmu-rollcall/install.html)　[反馈问题](https://github.com/MidiAug/xmu-rollcall/issues)
+**[下载最新版](https://github.com/MidiAug/xmu-hub/releases/latest)**　[更新记录](CHANGELOG.md)　[安装指南](https://midiaug.github.io/xmu-hub/install.html)　[反馈问题](https://github.com/MidiAug/xmu-hub/issues)
 
-[界面预览](#界面预览) / [功能概览](#功能概览) / [下载安装](#下载安装) / [开发与构建](#开发与构建)
+[界面预览](#界面预览) / [功能版图](#功能版图) / [下载安装](#下载安装) / [开发与构建](#开发与构建)
 
 </div>
 
 ## 界面预览
 
-以下图片使用当前 Flutter 页面与演示数据。手机作业图在 Android 15 模拟器原生运行后截取，保留系统状态栏；其他图片为页面组件渲染，不含真实账号信息。点击图片查看大图。[预览生成方式](assets/screenshots/README.md)
+移动端与桌面端统一围绕 **`今日` / `课表` / `待办` / `校园` / `我的`** 五大一级入口组织体验。以下图片使用当前 Flutter 页面与演示数据，不含真实账号信息。[预览生成方式](assets/screenshots/README.md)
 
-### Windows
+### Windows 桌面工作台
 
-签到与今日课程、作业待办同屏，侧栏切换作业、课表与工具。窗口缩小时按可用空间调整布局。
+侧栏直达今日概览、课表、作业待办与校园服务目录；桌面端支持课件公告双栏阅读、助教批量批改及窗口自适应布局。
 
-![Windows 签到页，显示数字签到码、人数、今日课程和作业待办](assets/screenshots/windows-rollcall.png)
+![Windows 工作台预览](assets/screenshots/windows-rollcall.png)
 
 <details open>
-<summary><strong>作业与校园工具</strong></summary>
+<summary><strong>作业待办、校园服务目录与学业工具</strong></summary>
 
-| 作业与提交状态 | 校园工具目录 |
+| 作业与提交状态 | 校园服务目录 |
 | :---: | :---: |
-| ![作业页面组件预览，区分进行中与已截止，显示提交和成绩状态](assets/screenshots/windows-homework.png) | ![Windows 工具目录，包含校园地图、考试、GPA、校历和修改作业](assets/screenshots/windows-tools.png) |
+| ![作业页面组件预览，区分进行中与已截止，显示提交和成绩状态](assets/screenshots/windows-homework.png) | ![Windows 校园服务目录](assets/screenshots/windows-tools.png) |
+
+| GPA 计算与模拟 | 课堂签到记录 |
+| :---: | :---: |
+| ![GPA 页面，按总绩点、学年、近学期或学期计算，并选择参与计算的课程](assets/screenshots/windows-gpa.png) | ![签到记录页面，按状态、类型和时间筛选](assets/screenshots/windows-history.png) |
 
 </details>
 
-<details>
-<summary><strong>GPA 与签到记录</strong></summary>
+### Android 随身端
 
-| GPA 计算器 | 签到记录 |
-| :---: | :---: |
-| ![GPA 页面，按总绩点、学年、近学期或学期计算，并选择参与计算的课程](assets/screenshots/windows-gpa.png) | ![Windows 签到记录页面，按状态、类型和时间筛选](assets/screenshots/windows-history.png) |
-
-</details>
-
-### 手机布局
-
-手机底部提供签到、作业、工具、我的四个入口及独立搜索。待签到时显示可执行操作，完成后保留结果；作业区分未提交、已提交和已出成绩。
+手机底部提供今日、课表、待办、校园、我的五个核心入口及全局功能检索，深色与浅色主题自适应切换。
 
 <table>
-  <tr><th>雷达签到与今日课程</th><th>已签到 / 深色</th><th>作业与成绩</th></tr>
+  <tr><th>课堂与今日概览</th><th>深色主题</th><th>作业待办与成绩</th></tr>
   <tr>
-    <td align="center"><img src="assets/screenshots/android-rollcall.png" width="240" alt="手机雷达签到页，显示已签到人数与选择位置操作" /></td>
-    <td align="center"><img src="assets/screenshots/android-rollcall-dark.png" width="240" alt="手机深色模式，显示签到完成与今日课程" /></td>
+    <td align="center"><img src="assets/screenshots/android-rollcall.png" width="240" alt="手机今日与课堂界面" /></td>
+    <td align="center"><img src="assets/screenshots/android-rollcall-dark.png" width="240" alt="手机深色模式界面" /></td>
     <td align="center"><img src="assets/screenshots/android-homework-native.png" width="240" alt="手机作业列表，显示进行中、已截止、提交状态和分数" /></td>
   </tr>
 </table>
@@ -67,73 +62,65 @@ Android / Windows　第三方开源项目，非学校官方应用。
 
 </details>
 
-## 功能概览
+## 功能版图
 
-| 功能 | 当前支持 |
+| 领域 | 当前支持 |
 | --- | --- |
-| **数字、雷达、二维码签到** | 查看当前签到、复制或手动输入数字码、确认雷达位置、扫码提交；Windows 支持桌面二维码识别。 |
-| **检测与提醒** | 按配置的课程和时段检测。Android 后台服务，Windows 托盘和系统通知；前台使用应用内提醒。 |
-| **多账号独立运行** | 主账号与协助身份分别保存会话、缓存和检测配置，切换查看身份时保留其他账号正在运行的任务。 |
-| **作业与签到记录** | 查看截止时间、提交情况和成绩，阅读作业说明与附件；签到记录按课程、状态、类型和时间筛选。 |
-| **课表与上课地点** | 本周 / 学期课表、课程详情、叠课查看、课程地点与地图选点。 |
-| **成绩与 GPA** | 查看可读取的成绩，按总绩点、学年、近学期或学期选择范围，勾选课程进行计算；区分本科与研究生规则。 |
-| **考试与校历** | 本科考试安排、时间与地点 / 座位；学年校历、学期安排与教学周。 |
-| **校园地图** | 三校区地图、建筑目录、搜索与建筑档案，复用已浏览公开地图瓦片的本机缓存。 |
-| **助教作业** | 电脑端查看整班提交与成绩、逐项输入评分、查看评分记录、CSV 预览批量评分、全部或选人打包下载；手机端只读查看。 |
-| **桌面网页与更新** | Windows 可在隔离的内置网页或系统浏览器打开校园网站；应用内检查更新、下载校验并由用户确认安装。 |
+| **今日与日程中枢** | 本地聚合当日/下一节课程、可信待办作业、近期考试与低电费轻提示；支持导出标准 `.ics` 日历文件。 |
+| **课表、校历与地图** | 本周 / 学期课表、叠课查看、课程地点直连三校区地图与建筑档案；学年校历、教学周与学期进度。 |
+| **畅课学习与签到** | 作业截止提醒、说明附件阅读与提交状态核对；按课程浏览章节课件与课程公告；数字、雷达与二维码手动签到及签到记录筛选（Windows 支持桌面二维码识别）。 |
+| **成绩、考试与培养** | 本科与研究生双规则 GPA 计算及重修/新增课程模拟试算；本科考试时间地点与座位；本研培养方案完成进度；学术讲座参加记录与培养要求对照；开源学习资料库内置浏览。 |
+| **校园卡、电费与后勤** | 校园卡余额、流水、月账单、免费米饭账单、挂失改密与充值收银台；宿舍个人房间与公共客厅免登录电费自动查询；智慧后勤原生报修、进度追踪与完工评价。 |
+| **教室、班车与办事** | 厦大空教室、自习室、楼层查询与教室预约/教室码；思明 ↔ 翔安跨校区班车时刻与发车倒计时；财务待缴与历史缴费/票据入口；学工平台（`xmuxg`）申请进度与待办；校院公开通知聚合阅读与 36 项厦大办事指南。 |
+| **助教中心** | 具备助教权限的账号自动展示：电脑端整班作业提交与成绩查看、行内打分、CSV 预览批量评分、选人或整班附件打包下载；整合研究生教务助教申请、考核与学分认定查询。 |
+| **桌面网页与安全更新** | Windows 可在身份隔离的内置 WebView2 或系统浏览器打开校园网站；应用内检查 GitHub 正式版更新、自动核对大小与 SHA-256 后由用户确认安装。 |
 
-页面先显示当前身份已有缓存，再按业务需要更新；读取失败时保留旧数据。主要变化及版本边界见 [更新记录](CHANGELOG.md)。
+所有远程模块均接入统一自适应缓存底座（先展示本机身份隔离缓存，再按新鲜度窗口静默刷新；网络或上游异常时保留旧数据并明确提示同步覆盖范围）。完整演进见 [更新记录](CHANGELOG.md)。
 
-### 使用边界
+### 使用边界与数据安全
 
-- **自动签到默认关闭。** 主动开启后，数字签到按设置的人数或比例等待；雷达还需当前账号、当前课程已配置的位置。没有位置时只提醒，结果不确定时需手动处理。
-- Windows 退出或电脑睡眠后不继续检测；Android 需允许通知，并按手机情况设置后台运行。提醒设置提供测试和实际收到确认，不承诺所有设备后台常驻。
-- 助教评分当前面向普通个人百分制作业。模拟协议与页面已有回归，真实课程评分、打包和设备行为仍需按实际权限核验。
-- 课程、成绩和考试的可用范围由当前账号权限决定；地图缓存不等同于完整离线地图。
+- **账号与隐私**：使用厦大统一身份认证直接连接学校各业务系统，无第三方中转后端；密码与令牌保存在操作系统安全存储中，绝不写入日志或外传。
+- **公开版合规边界**：公开校园助手版本面向本人日常学习与生活服务，保留本人手动课堂签到（数字/雷达确认/扫码），默认不启用后台自动代签或跨设备凭据包流转，并拦截明文传输敏感设备密钥的请求。
+- **权限与范围**：课程、成绩、考试、助教与学工财务等数据的可读范围取决于当前登录账号在学校系统的实际权限；地图瓦片缓存不等同于完整离线地图。
 
 ## 下载安装
 
-**[前往最新正式发布页](https://github.com/MidiAug/xmu-rollcall/releases/latest)**，按设备选择文件：
+**[前往最新正式发布页](https://github.com/MidiAug/xmu-hub/releases/latest)**，按设备选择安装包：
 
-| 平台 | 文件结尾 | 安装方式 |
+| 平台 | 文件后缀 | 安装方式 |
 | --- | --- | --- |
-| Android | `-android.apk` | 下载到手机后按系统提示安装，首次可能需要允许此安装来源。 |
-| Windows x64 安装版 | `-windows-x64-setup.exe` | 按向导安装，适合日常使用和应用内更新。 |
-| Windows x64 便携版 | `-windows-x64.zip` | 完整解压后运行 `xmu_rollcall.exe`，保留同目录 DLL 与 `data` 文件夹。 |
+| Android | `-android.apk` | 下载到手机后按系统提示安装，首次可能需要允许当前来源安装应用。 |
+| Windows x64 安装版 | `-windows-x64-setup.exe` | 按向导安装到当前用户目录，适合日常使用、系统通知与应用内更新。 |
+| Windows x64 便携版 | `-windows-x64.zip` | 完整解压后运行 `xmu_hub.exe`，保留同目录 DLL 与 `data` 文件夹。 |
 
-`-android-preview.apk` 是 Actions 测试版，与正式版独立安装，不共享正式版登录数据；正式发布请下载不含 `preview` 的 APK。iOS、macOS 和 Linux 保留工程，但暂无正式安装包及完整实机验收。
+`-android-preview.apk` 为 GitHub Actions 自动构建的预览版（包名 `io.github.midiaug.xmu_hub.preview`），与正式版（`io.github.midiaug.xmu_hub`）独立并存、不共享登录数据；日常使用请下载不含 `preview` 的正式 APK。iOS、macOS 和 Linux 保留工程配置，暂无正式安装包。
 
-### 更新已有版本
+> **自旧版 `厦大签到 (xmu-rollcall)` 迁移提示**：升级为「鹭汐 (`xmu-hub`)」后已切换为全新应用包名与安装目录，请先从发布页下载新版安装并重新登录，确认无误后可直接卸载旧版应用。
 
-- **Windows：** 启动及回到前台时按间隔检查正式更新，发现后可后台下载并校验；下载就绪后在后续回到前台时提示，点击确认才启动安装并退出旧进程。也可到“我的 → 关于”查看进度、重试或手动操作。
-- **Android：** 在“我的 → 关于”检查、下载并校验，由系统交互安装。覆盖安装需使用兼容的原签名，不兼容时请反馈，不要为更新先卸载。
-- **便携版：** 可自行解压新 ZIP 替换程序文件；选择应用内安装器更新会转为安装版。
+### 应用内更新
 
-更新只认 GitHub 最新公开稳定 Release，草稿、标签和预发布版不会被当作正式更新。自动检查成功结果缓存 6 小时，失败退避 30 分钟；下载后核对文件大小与 SHA-256，正式包另附两端 manifest 和 `SHA256SUMS`。旧版本若不支持应用内更新，首次请从发布页手动升级。
-
-Android 使用项目固定签名；Windows 目前没有 Authenticode 发布者签名。不要使用来源不明的改包或签名不兼容的 APK。
+- **Windows**：启动及回到前台时按间隔静默检查正式 Release，下载并完成 SHA-256 校验后提示，确认后自动等待旧进程退出并启动安装向导；也可在「我的 → 关于」手动检查或切换下载加速线路。
+- **Android**：在「我的 → 关于」检查、下载并校验签名与构建号兼容性后唤起系统安装器覆盖升级。
 
 ## 开发与构建
 
-开发基线：**Flutter 3.47.9 / Dart 3.13.7**。Android 需要 Android SDK；Windows 需要 Visual Studio 的 C++ 桌面开发工具。
+开发基线：**Flutter 3.47.9 / Dart 3.13.7**。Android 构建需 Android SDK & JDK 17；Windows 构建需 Visual Studio C++ 桌面开发工具。
 
 ```powershell
-git clone https://github.com/MidiAug/xmu-rollcall.git
-cd xmu-rollcall
+git clone https://github.com/MidiAug/xmu-hub.git
+cd xmu-hub
 
-# 使用与锁文件一致的包源
+# 使用与锁文件一致的镜像包源
 $env:PUB_HOSTED_URL = 'https://pub.flutter-io.cn'
 flutter pub get --enforce-lockfile
 flutter run -d windows
-# 或选择已连接的 Android 设备：flutter run
+# 或连接 Android 设备运行：flutter run
 ```
 
-使用厦大统一身份认证账号登录，验证码、相机和通知权限按页面提示处理。令牌与凭据使用系统安全存储，业务缓存保存在本机。
-
 <details>
-<summary><strong>打包、检查与发布流程</strong></summary>
+<summary><strong>打包、质量门禁与发布流程</strong></summary>
 
-项目打包脚本将产物放到 `dist/`：
+打包脚本将构建产物输出到 `dist/`：
 
 ```powershell
 pwsh -File scripts/package-android.ps1 -NoPub
@@ -143,26 +130,10 @@ flutter analyze --no-pub
 flutter test --no-pub
 ```
 
-Windows 安装器另需 NSIS，脚本可在缺少时下载便携工具。Android 正式签名配置与 `-RequireSigning` 用法见 [CI/CD 文档](.github/CI_CD.md)。本机维护可直接使用 `fvm flutter`、已加入 `PATH` 的 `flutter` 或 `tool/flutter.ps1`（仓库根目录 `.fvmrc` 锁定 Flutter `3.47.9`）。
-
-普通测试使用模拟数据；显式布局测试加载固定的测试字体，截图捕获模式使用 Windows 本机字体，见 [测试字体说明](test/fixtures/fonts/README.md)。截图生成与实看方法见 [预览维护说明](assets/screenshots/README.md)。
-
-GitHub Actions 在 Windows / Linux 运行检查；推送 `main` 后构建预览包。正式版本递增版本号和 Android 构建号，更新 [CHANGELOG.md](CHANGELOG.md)，主分支 CI 通过后推送新版本标签。发布工作流使用固定 Android 签名、验证来源和哈希并生成草稿，再进行正式发布；不移动旧标签或替换已公开安装包。
-
-项目网站、安装指南和 FAQ 的源码位于 [site/](site/)，网站部署与应用发布独立。协议结构与实现边界见 [接口资料](api-reference/README.md)。
+Windows 安装包构建另需 NSIS（缺少时脚本会自动拉取并校验便携版工具）。Android 正式签名配置与自动化发布流详见 [CI/CD 文档](.github/CI_CD.md)。本机日常校验请附加 `--no-pub` 以保护 `pubspec.lock`。
 
 </details>
 
-## 反馈与接口资料
+## 许可与致谢
 
-请在 [Issues](https://github.com/MidiAug/xmu-rollcall/issues) 描述系统版本、复现步骤和预期结果，必要时附截图。“我的 → 数据与诊断”可导出日志；分享前检查内容，不要提交密码、Cookie、登录令牌或他人的个人数据。
-
-[接口流程参考](api-reference/README.md)保留脱敏的畅课、助教作业与信息门户协议结构、请求顺序和字段类型。历史抓包、客户端实现及真实服务器验收分别标注，原始抓包不进入仓库。
-
-## 致谢与许可
-
-- [wilinz/tronclass_plus](https://github.com/wilinz/tronclass_plus)：Flutter 客户端架构、网络与位置交互参考。
-- [KrsMt-0113/XMU-Rollcall-Bot](https://github.com/KrsMt-0113/XMU-Rollcall-Bot)、[dangzitou/xmu-rollcall-bot](https://github.com/dangzitou/xmu-rollcall-bot)：厦大畅课接口参考。
-- [KrsMt-0113/xmulogin](https://github.com/KrsMt-0113/xmulogin)：统一身份认证参考。
-
-项目代码采用 [MIT License](LICENSE)，测试字体等第三方资源遵循各自许可证。本项目与厦门大学及畅课官方无隶属关系。请遵守学校规定，确认签到内容与位置真实有效。
+本项目采用 [MIT License](LICENSE) 开源，由 [MidiAug](https://github.com/MidiAug) 独立开发维护，与厦门大学及畅课（TronClass）官方无隶属关系。使用时请遵守学校相关网络与教学管理规定。

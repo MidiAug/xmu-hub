@@ -1,5 +1,5 @@
 import 'package:cookie_jar/cookie_jar.dart';
-import 'package:xmu_rollcall/features/academic/academic_session.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
 import 'academic_schedule.dart';
 import 'academic_calendar.dart';
 import 'semester_preferences.dart';

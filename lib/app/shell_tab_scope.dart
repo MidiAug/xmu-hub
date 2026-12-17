@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
+import 'package:xmu_hub/app/destinations.dart';
 
 /// Shell → tab pages: which destination is visible, and re-tap signals.
 ///

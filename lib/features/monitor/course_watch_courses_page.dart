@@ -1,12 +1,12 @@
-import 'package:xmu_rollcall/core/cache/course_rollcalls_store.dart';
-import 'package:xmu_rollcall/features/history/history_summary.dart';
+import 'package:xmu_hub/core/cache/course_rollcalls_store.dart';
+import 'package:xmu_hub/features/history/history_summary.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/app_checkbox.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/rollcall/session_block.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/app_checkbox.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/rollcall/session_block.dart';
 import 'course_watch.dart';
 
 class CourseWatchCoursesPage extends StatefulWidget {

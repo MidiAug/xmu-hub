@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/location/campus_story_photos.dart';
-import 'package:xmu_rollcall/features/location/teaching_catalog.dart';
+import 'package:xmu_hub/features/location/campus_story_photos.dart';
+import 'package:xmu_hub/features/location/teaching_catalog.dart';
 
 void main() {
   test(

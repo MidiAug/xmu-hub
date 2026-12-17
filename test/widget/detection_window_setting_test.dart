@@ -1,15 +1,15 @@
 import 'dart:async';
-import 'package:xmu_rollcall/features/monitor/detection_window_store.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window_provider.dart';
+import 'package:xmu_hub/features/monitor/detection_window_store.dart';
+import 'package:xmu_hub/features/monitor/detection_window_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window_setting.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/monitor/detection_window.dart';
+import 'package:xmu_hub/features/monitor/detection_window_setting.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
 import '../fixtures/desktop_ui_capture.dart';
 import '../fixtures/preview_fonts.dart';
 

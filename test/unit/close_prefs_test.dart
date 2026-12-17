@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/platform/close_prefs.dart';
+import 'package:xmu_hub/platform/close_prefs.dart';
 
 void main() {
   group('ClosePrefs', () {

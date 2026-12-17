@@ -8,14 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app.dart';
-import 'package:xmu_rollcall/app/auth_session.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
-import 'package:xmu_rollcall/features/rollcall/desktop_qr_preview.dart';
-import 'package:xmu_rollcall/features/rollcall/desktop_qr_window.dart';
+import 'package:xmu_hub/app/app.dart';
+import 'package:xmu_hub/app/auth_session.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/features/rollcall/desktop_qr_preview.dart';
+import 'package:xmu_hub/features/rollcall/desktop_qr_window.dart';
 
 Future<void> main(List<String> arguments) async {
   final startup = Stopwatch()..start();
@@ -97,7 +97,7 @@ Future<void> main(List<String> arguments) async {
           overrides: [
             authControllerProvider.overrideWith(createAppAuthController),
           ],
-          child: const XmuRollcallApp(),
+          child: const XmuHubApp(),
         ),
       );
     },

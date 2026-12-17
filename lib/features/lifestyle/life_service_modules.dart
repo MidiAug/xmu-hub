@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// 生活服务的模块目录。现在只有小灵龙（校园卡、宿舍电费），以后接入别的服务
 /// 就往这里加模块；页面按顺序渲染，不存在空壳占位模块。

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/app_form_controls.dart';
-import 'package:xmu_rollcall/app/app_hierarchy_choice_page.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/logistics/logistics_form_models.dart';
+import 'package:xmu_hub/app/app_form_controls.dart';
+import 'package:xmu_hub/app/app_hierarchy_choice_page.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/logistics/logistics_form_models.dart';
 import '../fixtures/desktop_ui_capture.dart';
 
 void main() {

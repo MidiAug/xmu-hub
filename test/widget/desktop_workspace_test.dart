@@ -1,9 +1,9 @@
-import 'package:xmu_rollcall/features/rollcall/attendance_count_row.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_hub_page.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_list_page.dart';
-import 'package:xmu_rollcall/features/homework/homework_detail_page.dart';
-import 'package:xmu_rollcall/features/homework/homework_hub_page.dart';
-import 'package:xmu_rollcall/features/history/history_page.dart';
+import 'package:xmu_hub/features/rollcall/attendance_count_row.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_list_page.dart';
+import 'package:xmu_hub/features/homework/homework_detail_page.dart';
+import 'package:xmu_hub/features/homework/homework_hub_page.dart';
+import 'package:xmu_hub/features/history/history_page.dart';
 import '../fixtures/preview_fonts.dart';
 import '../fixtures/layout_test_fonts.dart';
 import '../fixtures/desktop_ui_capture.dart';
@@ -18,41 +18,41 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/adaptive_shell.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/desktop/desktop_page.dart';
-import 'package:xmu_rollcall/app/desktop/desktop_workspace.dart';
-import 'package:xmu_rollcall/app/providers.dart';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/core/session/assist_identity.dart';
-import 'package:xmu_rollcall/core/session/assist_service.dart';
-import 'package:xmu_rollcall/core/session/session_credential.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/assist/assist_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/campus/campus_context_panel.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/homework/homework_overview.dart';
-import 'package:xmu_rollcall/features/homework/homework_providers.dart';
-import 'package:xmu_rollcall/features/homework/homework_submission.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window_setting.dart';
-import 'package:xmu_rollcall/features/rollcall/attendance_count.dart';
-import 'package:xmu_rollcall/features/rollcall/course_catalog_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_repository.dart';
-import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/app_update_controller.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/app/adaptive_shell.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/desktop/desktop_page.dart';
+import 'package:xmu_hub/app/desktop/desktop_workspace.dart';
+import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/session/assist_identity.dart';
+import 'package:xmu_hub/core/session/assist_service.dart';
+import 'package:xmu_hub/core/session/session_credential.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/assist/assist_controller.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/campus/campus_context_panel.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/homework/homework_overview.dart';
+import 'package:xmu_hub/features/homework/homework_providers.dart';
+import 'package:xmu_hub/features/homework/homework_submission.dart';
+import 'package:xmu_hub/features/monitor/detection_window.dart';
+import 'package:xmu_hub/features/monitor/detection_window_setting.dart';
+import 'package:xmu_hub/features/rollcall/attendance_count.dart';
+import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_repository.dart';
+import 'package:xmu_hub/features/schedule/academic_providers.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import '../fixtures/update_fakes.dart';
 
 class _Repo extends Fake implements AuthRepository {}
@@ -496,7 +496,7 @@ void main() {
           findsNothing,
         );
         expect(
-          find.descendant(of: sidebar, matching: find.text('厦大签到')),
+          find.descendant(of: sidebar, matching: find.text('鹭汐')),
           findsNothing,
         );
         expect(find.text('6428'), findsOneWidget);
@@ -814,7 +814,7 @@ void main() {
           expect(
             find.descendant(
               of: find.byType(AppTitleBar),
-              matching: find.text('厦大签到'),
+              matching: find.text('鹭汐'),
             ),
             findsOneWidget,
           );

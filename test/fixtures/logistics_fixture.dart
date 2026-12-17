@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:cookie_jar/cookie_jar.dart';
-import 'package:xmu_rollcall/features/logistics/logistics_client.dart';
+import 'package:xmu_hub/features/logistics/logistics_client.dart';
 
 Map<String, dynamic> logisticsRepairFixture(int index) => {
   'id': 'fixture-$index',

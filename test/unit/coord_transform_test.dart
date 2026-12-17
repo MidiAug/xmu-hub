@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/location/coord_transform.dart';
-import 'package:xmu_rollcall/features/location/location_models.dart';
+import 'package:xmu_hub/features/location/coord_transform.dart';
+import 'package:xmu_hub/features/location/location_models.dart';
 
 void main() {
   test('WGS-84 to GCJ-02 shifts Xiang\'an campus by hundreds of metres', () {

@@ -2,13 +2,13 @@ import 'dart:convert';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/logging/log_redactor.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/core/network/tron_endpoints.dart';
-import 'package:xmu_rollcall/core/session/cookie_codec.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/auth/ids_auth.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/logging/log_redactor.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/network/tron_endpoints.dart';
+import 'package:xmu_hub/core/session/cookie_codec.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/auth/ids_auth.dart';
 
 class AcademicApplicationDenied extends FormatException {
   const AcademicApplicationDenied() : super('当前账号无该成绩应用权限');

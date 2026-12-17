@@ -7,11 +7,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/features/settings/about_page.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/app_update_controller.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/features/settings/about_page.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
 import '../fixtures/update_fakes.dart';
 
 ThemeData _theme(bool dark) {
@@ -66,7 +66,7 @@ void main() {
           addTearDown(tester.view.resetDevicePixelRatio);
           PackageInfo.setMockInitialValues(
             appName: 'test',
-            packageName: 'cn.edu.xmu.rollcall.xmu_rollcall',
+            packageName: 'io.github.midiaug.xmu_hub',
             version: '0.1.1',
             buildNumber: '2',
             buildSignature: '',

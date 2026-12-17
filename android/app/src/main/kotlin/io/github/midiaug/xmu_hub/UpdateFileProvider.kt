@@ -1,4 +1,4 @@
-package cn.edu.xmu.rollcall.xmu_rollcall
+package io.github.midiaug.xmu_hub
 
 import androidx.core.content.FileProvider
 

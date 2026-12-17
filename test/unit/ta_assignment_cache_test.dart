@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/ta_grading/ta_repository.dart';
+import 'package:xmu_hub/features/ta_grading/ta_repository.dart';
 import '../fixtures/ta_http_fixture.dart';
 
 void main() {

@@ -9,15 +9,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/shell_destination_scope.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/features/settings/desktop_notification_settings_page.dart';
-import 'package:xmu_rollcall/platform/desktop_notifications.dart';
-import 'package:xmu_rollcall/features/settings/notification_settings_page.dart';
-import 'package:xmu_rollcall/platform/android_monitor_shell.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/shell_destination_scope.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/features/settings/desktop_notification_settings_page.dart';
+import 'package:xmu_hub/platform/desktop_notifications.dart';
+import 'package:xmu_hub/features/settings/notification_settings_page.dart';
+import 'package:xmu_hub/platform/android_monitor_shell.dart';
 import '../fixtures/preview_fonts.dart';
 
 ThemeData _theme({bool dark = false}) {
@@ -60,7 +60,7 @@ class _DesktopFrame extends StatelessWidget {
     return Scaffold(
       body: Column(
         children: [
-          const AppTitleBar(title: '厦大签到'),
+          const AppTitleBar(title: '鹭汐'),
           Container(height: 1, color: p.border),
           Expanded(
             child: Row(

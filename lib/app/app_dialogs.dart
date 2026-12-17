@@ -3,7 +3,7 @@ import 'app_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'app_glass_surface.dart';
 import 'app_form_controls.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// Shared dialog surface; business pages supply content, not another skin.
 class AppDialogFrame extends StatelessWidget {

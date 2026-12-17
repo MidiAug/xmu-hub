@@ -1,7 +1,7 @@
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/core/cache/history_candidates.dart';
-import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/cache/history_candidates.dart';
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
 
 /// A warm course mirror is refreshed by events, never by its age alone.
 String? homeworkRefreshReason({

@@ -20,7 +20,7 @@ class WindowsStartup {
   final Future<ProcessResult> Function(String, List<String>) _run;
   static const registryKey =
       r'HKCU\Software\Microsoft\Windows\CurrentVersion\Run';
-  static const valueName = 'XmuRollcall';
+  static const valueName = 'XmuHub';
   String get command => '"$executable"';
 
   Future<bool> isEnabled() async {

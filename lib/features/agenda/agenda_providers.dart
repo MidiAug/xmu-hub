@@ -1,54 +1,50 @@
 import 'dart:async';
 
-import 'package:xmu_rollcall/core/cache/cache_revisions.dart';
+import 'package:xmu_hub/core/cache/cache_revisions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_models.dart';
-import 'package:xmu_rollcall/features/campus_card/electricity_provider.dart';
-import 'package:xmu_rollcall/features/exams/exam_cache.dart';
-import 'package:xmu_rollcall/features/exams/exam_models.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/homework/homework_badge.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/schedule/academic_meetings.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
-import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_models.dart';
+import 'package:xmu_hub/features/campus_card/electricity_provider.dart';
+import 'package:xmu_hub/features/exams/exam_cache.dart';
+import 'package:xmu_hub/features/exams/exam_models.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/homework/homework_badge.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/schedule/academic_meetings.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 
 import 'agenda_models.dart';
 
-/// Injectable clock for agenda aggregation and tests.
-final agendaNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+/// Injectable clock for agenda aggregation and tests; defaults to [campusNowProvider].
+final agendaNowProvider = Provider<DateTime Function()>(
+  (ref) => ref.watch(campusNowProvider),
+);
 
-/// Only signals local projections; subscription disposal cancels the timer.
+/// Shares [campusClockProvider] by default so Today and Agenda never allocate
+/// duplicate minute timers; falls back to an isolated minute stream only when
+/// tests override [agendaNowProvider] independently.
 final agendaMinuteProvider = StreamProvider.autoDispose<DateTime>((ref) {
   final clock = ref.watch(agendaNowProvider);
-  final controller = StreamController<DateTime>();
-  Timer? timer;
-  void stop() {
-    timer?.cancel();
-    timer = null;
+  final campusClock = ref.watch(campusNowProvider);
+  if (identical(clock, campusClock)) {
+    final controller = StreamController<DateTime>();
+    ref.listen<AsyncValue<DateTime>>(
+      campusClockProvider,
+      (_, next) {
+        final value = next.valueOrNull;
+        if (value != null && !controller.isClosed) {
+          controller.add(value);
+        }
+      },
+      fireImmediately: true,
+    );
+    ref.onDispose(() => unawaited(controller.close()));
+    return controller.stream;
   }
-
-  void start() {
-    stop();
-    timer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (!controller.isClosed) {
-        controller.add(clock());
-      }
-    });
-  }
-
-  controller.onListen = start;
-  controller.onCancel = stop;
-  ref.onCancel(stop);
-  ref.onResume(start);
-  ref.onDispose(() {
-    stop();
-    unawaited(controller.close());
-  });
-  return controller.stream;
+  return createMinuteClockStream(ref, clock, emitInitial: false);
 });
 
 final agendaTimeProvider = Provider.autoDispose<DateTime>((ref) {

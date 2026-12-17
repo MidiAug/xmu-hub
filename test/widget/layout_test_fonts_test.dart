@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/theme/app_typography.dart';
+import 'package:xmu_hub/core/theme/app_typography.dart';
 
 import '../fixtures/preview_fonts.dart';
 

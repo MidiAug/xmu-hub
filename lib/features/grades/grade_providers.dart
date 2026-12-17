@@ -1,16 +1,16 @@
-import 'package:xmu_rollcall/features/academic/academic_access.dart';
+import 'package:xmu_hub/features/academic/academic_access.dart';
 import 'grade_release_policy.dart';
-import 'package:xmu_rollcall/features/exams/exam_cache.dart';
+import 'package:xmu_hub/features/exams/exam_cache.dart';
 export 'grade_release_policy.dart' show gradeReleaseWindow;
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
-import 'package:xmu_rollcall/core/cache/scoped_swr_notifier.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
-import 'package:xmu_rollcall/features/academic/academic_progress_provider.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/cache/scoped_swr_notifier.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/academic/academic_progress_provider.dart';
 import 'academic_grade_reader.dart';
-import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
+import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 import 'grade_models.dart';
 
 String gradeCacheKey(int owner, int uid) => 'grades_v1_${owner}_$uid';

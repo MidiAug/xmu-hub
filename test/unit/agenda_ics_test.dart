@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/agenda/agenda_ics_exporter.dart';
-import 'package:xmu_rollcall/features/agenda/agenda_models.dart';
-import 'package:xmu_rollcall/features/agenda/agenda_providers.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_models.dart';
-import 'package:xmu_rollcall/features/campus_card/electricity_provider.dart';
-import 'package:xmu_rollcall/features/exams/exam_models.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/agenda/agenda_ics_exporter.dart';
+import 'package:xmu_hub/features/agenda/agenda_models.dart';
+import 'package:xmu_hub/features/agenda/agenda_providers.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_models.dart';
+import 'package:xmu_hub/features/campus_card/electricity_provider.dart';
+import 'package:xmu_hub/features/exams/exam_models.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 
 void main() {
   group('Agenda ICS exporter (RFC 5545)', () {
@@ -42,7 +42,7 @@ void main() {
       expect(ics, contains('PRODID:-//XMU RollCall//Agenda Hub//ZH\r\n'));
       expect(ics, endsWith('END:VCALENDAR\r\n'));
       expect(ics, contains('DTSTAMP:20261130T120000Z\r\n'));
-      expect(ics, contains('UID:class-cs101-20261201-480@xmu-rollcall.local\r\n'));
+      expect(ics, contains('UID:class-cs101-20261201-480@xmu-hub.local\r\n'));
       expect(ics, contains('DTSTART:20261201T000000Z\r\n'));
       expect(ics, contains('DTEND:20261201T014000Z\r\n'));
       expect(ics, contains('SUMMARY:数据结构\r\n'));

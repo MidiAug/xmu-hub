@@ -7,9 +7,9 @@ import 'package:crypto/crypto.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:xmu_rollcall/core/logging/log_record.dart';
-import 'package:xmu_rollcall/core/logging/ndjson_file_sink.dart';
-import 'package:xmu_rollcall/core/logging/log_redactor.dart';
+import 'package:xmu_hub/core/logging/log_record.dart';
+import 'package:xmu_hub/core/logging/ndjson_file_sink.dart';
+import 'package:xmu_hub/core/logging/log_redactor.dart';
 
 class LogExportResult {
   const LogExportResult({
@@ -66,7 +66,7 @@ class LogExporter {
     }
     final stamp = DateTime.now().toUtc().toIso8601String().replaceAll(':', '-');
     final snapDir = Directory('${support.path}/log-export-snap-$stamp');
-    final zipFile = File('${exports.path}/xmu-rollcall-logs-$stamp.zip');
+    final zipFile = File('${exports.path}/xmu-hub-logs-$stamp.zip');
 
     try {
       final copies = await _sink.copyAllTo(snapDir);
@@ -132,7 +132,7 @@ class LogExporter {
         'corruptLineCount': _sink.corruptLineCount,
       };
       final appMeta = {
-        'name': 'xmu_rollcall',
+        'name': 'xmu_hub',
         'version': info.version,
         'buildNumber': info.buildNumber,
       };
@@ -195,7 +195,7 @@ class LogExporter {
           )
           .join('\n');
       final guide =
-          '厦大签到诊断包\n'
+          '鹭汐诊断包\n'
           '应用版本：${info.version}+${info.buildNumber}\n'
           '系统：${Platform.operatingSystem}\n'
           '生成时间（UTC）：$generatedAt\n\n'
@@ -253,7 +253,7 @@ class LogExporter {
         shareStatus = (await _shareFile(
           ShareParams(
             files: [XFile(zipFile.path, mimeType: 'application/zip')],
-            title: '厦大签到诊断日志',
+            title: '鹭汐诊断日志',
             sharePositionOrigin: sharePositionOrigin,
           ),
         )).status;

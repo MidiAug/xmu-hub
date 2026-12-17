@@ -1,4 +1,4 @@
-import 'package:xmu_rollcall/core/text/html_plain_text.dart';
+import 'package:xmu_hub/core/text/html_plain_text.dart';
 
 /// Top-level tab selection for the Courseware & Bulletins center.
 enum CoursewareTab { materials, bulletins }

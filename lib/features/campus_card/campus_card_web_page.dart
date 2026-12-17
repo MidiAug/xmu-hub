@@ -7,16 +7,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/browser/browser_environment.dart';
-import 'package:xmu_rollcall/features/browser/browser_preferences.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
-import 'package:xmu_rollcall/features/browser/campus_web_page.dart'
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/browser/browser_environment.dart';
+import 'package:xmu_hub/features/browser/browser_preferences.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/browser/campus_web_page.dart'
     show CampusWebFrame;
-import 'package:xmu_rollcall/features/lifestyle/card_capture.dart';
-import 'package:xmu_rollcall/features/lifestyle/life_service_balance.dart';
+import 'package:xmu_hub/features/lifestyle/card_capture.dart';
+import 'package:xmu_hub/features/lifestyle/life_service_balance.dart';
 
 import 'card_pay_instruction.dart';
 import 'card_pay_launcher.dart';

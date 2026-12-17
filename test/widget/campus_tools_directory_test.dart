@@ -6,16 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/app_service_tile.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/campus/campus_tools_page.dart';
-import 'package:xmu_rollcall/features/campus/campus_calendar_page.dart';
-import 'package:xmu_rollcall/features/homework/homework_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_hub_page.dart';
+import 'package:xmu_hub/app/app_service_tile.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/campus/campus_tools_page.dart';
+import 'package:xmu_hub/features/campus/campus_calendar_page.dart';
+import 'package:xmu_hub/features/homework/homework_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
 import '../fixtures/desktop_ui_capture.dart';
 import '../fixtures/preview_fonts.dart';
 
@@ -387,7 +387,7 @@ void main() {
               child: Scaffold(
                 body: Column(
                   children: [
-                    const AppTitleBar(title: '厦大签到'),
+                    const AppTitleBar(title: '鹭汐'),
                     Expanded(
                       child: Row(
                         children: [

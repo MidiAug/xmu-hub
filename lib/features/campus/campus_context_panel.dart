@@ -1,15 +1,15 @@
-import 'package:xmu_rollcall/app/chrome.dart';
+import 'package:xmu_hub/app/chrome.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/homework/homework_badge.dart';
-import 'package:xmu_rollcall/features/homework/homework_cache.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/campus/campus_summary.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/homework/homework_badge.dart';
+import 'package:xmu_hub/features/homework/homework_cache.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/schedule/academic_providers.dart';
 
 class CampusContextPanel extends ConsumerWidget {
   const CampusContextPanel({
@@ -30,9 +30,7 @@ class CampusContextPanel extends ConsumerWidget {
         uid != null &&
         ref.watch(academicSyncingUidsProvider.select((s) => s.contains(uid)));
     final cached = ref.watch(campusCachedDataProvider);
-    final now =
-        ref.watch(campusClockProvider).valueOrNull ??
-        ref.read(campusNowProvider)();
+    final now = ref.watch(campusTimeProvider);
     return CampusContextView(
       data:
           (cached.isLoading ? null : cached.valueOrNull) ??
@@ -77,20 +75,7 @@ class CampusContextView extends StatelessWidget {
         : selectCampusCourses(data.schedule!, now);
     final showCourses =
         loading || data.schedule == null || summary.visible.isNotEmpty;
-    final pending =
-        data.homework
-            .where(
-              (item) =>
-                  classifyHomeworkTodo(item, now) != HomeworkTodoKind.excluded,
-            )
-            .toList()
-          ..sort((a, b) {
-            final aDue = a.dueAt, bDue = b.dueAt;
-            if (aDue == null) return bDue == null ? a.id.compareTo(b.id) : 1;
-            if (bDue == null) return -1;
-            final cmp = aDue.compareTo(bDue);
-            return cmp != 0 ? cmp : a.id.compareTo(b.id);
-          });
+    final pending = selectPendingHomeworkTodos(data.homework, now);
     Widget heading(String title, String action, VoidCallback onTap) => Row(
       children: [
         Expanded(

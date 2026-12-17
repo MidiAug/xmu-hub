@@ -7,7 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
 
 /// Authenticated GitHub account snapshot returned after OAuth or PAT verification.
 class GithubAccountInfo {
@@ -23,7 +23,7 @@ class GithubAccountInfo {
 }
 
 /// Handles GitHub browser OAuth (PKCE + local loopback callback on desktop),
-/// PAT verification, and one-tap repository starring for `MidiAug/xmu-rollcall`.
+/// PAT verification, and one-tap repository starring for `MidiAug/xmu-hub`.
 class GithubAuthService {
   GithubAuthService({
     Dio? dio,
@@ -48,7 +48,7 @@ class GithubAuthService {
   static const configuredClientId = String.fromEnvironment('GITHUB_CLIENT_ID');
 
   static const projectOwner = 'MidiAug';
-  static const projectRepo = 'xmu-rollcall';
+  static const projectRepo = 'xmu-hub';
 
   final Dio _dio;
   final String _clientId;
@@ -117,7 +117,7 @@ class GithubAuthService {
       if (error != null) {
         request.response.write(_callbackHtml(
           title: '已取消授权',
-          detail: '你取消了 GitHub 授权，可以关闭此页面并返回厦大签到。',
+          detail: '你取消了 GitHub 授权，可以关闭此页面并返回鹭汐。',
           success: false,
         ));
         await request.response.close();
@@ -141,7 +141,7 @@ class GithubAuthService {
 
       request.response.write(_callbackHtml(
         title: 'GitHub 授权成功',
-        detail: '正在返回厦大签到，你可以安全关闭此浏览器标签页。',
+        detail: '正在返回鹭汐，你可以安全关闭此浏览器标签页。',
         success: true,
       ));
       await request.response.close();
@@ -228,7 +228,7 @@ class GithubAuthService {
     );
   }
 
-  /// Returns `true` if the authenticated user already starred `MidiAug/xmu-rollcall`.
+  /// Returns `true` if the authenticated user already starred `MidiAug/xmu-hub`.
   Future<bool> checkProjectStarred(String token) async {
     final response = await _dio.get<dynamic>(
       'https://api.github.com/user/starred/$projectOwner/$projectRepo',
@@ -239,7 +239,7 @@ class GithubAuthService {
     throw StateError('无法检查 Star 状态（HTTP ${response.statusCode}）');
   }
 
-  /// Stars `MidiAug/xmu-rollcall` on behalf of the authenticated user.
+  /// Stars `MidiAug/xmu-hub` on behalf of the authenticated user.
   Future<void> starProject(String token) async {
     final response = await _dio.put<dynamic>(
       'https://api.github.com/user/starred/$projectOwner/$projectRepo',

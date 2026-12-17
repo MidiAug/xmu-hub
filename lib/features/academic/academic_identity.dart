@@ -1,5 +1,5 @@
 import 'package:cookie_jar/cookie_jar.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
 
 class AcademicIdentity {
   const AcademicIdentity({

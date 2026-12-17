@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_hierarchy_choice_page.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/cache/feature_session_cache.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/app_hierarchy_choice_page.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/cache/feature_session_cache.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'campus_card_client.dart';
 import 'campus_card_providers.dart';
 import 'campus_card_page_session.dart';

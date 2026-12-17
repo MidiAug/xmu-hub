@@ -1,4 +1,4 @@
-import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
 import 'ta_models.dart';
 
 /// Roster and displayed scores belong to a real identity, course and activity.

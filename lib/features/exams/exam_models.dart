@@ -1,5 +1,5 @@
-import 'package:xmu_rollcall/features/academic/academic_parsing.dart';
-import 'package:xmu_rollcall/features/schedule/academic_calendar.dart';
+import 'package:xmu_hub/features/academic/academic_parsing.dart';
+import 'package:xmu_hub/features/schedule/academic_calendar.dart';
 
 enum ExamStatus { unarranged, upcoming, finished }
 

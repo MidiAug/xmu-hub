@@ -2,12 +2,12 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_engine.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_models.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/session_block.dart';
-import 'package:xmu_rollcall/features/monitor/course_watch.dart';
+import 'package:xmu_hub/features/monitor/monitor_engine.dart';
+import 'package:xmu_hub/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/features/monitor/detection_window.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/features/monitor/course_watch.dart';
 
 RollcallItem item(int id) => RollcallItem(
   rollcallId: id,

@@ -55,7 +55,7 @@ if ($SplitPerAbi) {
   foreach ($apk in $apks) {
     if ($apk.Name -match '^app-(.+)-release\.apk$') {
       $abi = $Matches[1]
-      $dest = Join-Path $Root "dist/xmu-rollcall-$ver-android-$abi$suffix.apk"
+      $dest = Join-Path $Root "dist/xmu-hub-$ver-android-$abi$suffix.apk"
     } else {
       $dest = Join-Path $Root "dist/$($apk.Name)"
     }
@@ -66,7 +66,7 @@ if ($SplitPerAbi) {
   $src = Join-Path $apkDir 'app-release.apk'
   if (-not (Test-Path $src)) { throw "APK not found: $src" }
 
-  $dest = Join-Path $Root "dist/xmu-rollcall-$ver-android$suffix.apk"
+  $dest = Join-Path $Root "dist/xmu-hub-$ver-android$suffix.apk"
   Copy-Item -Force $src $dest
   Write-Host "OK: $((Resolve-Path $dest).Path)"
 }

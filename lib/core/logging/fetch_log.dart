@@ -1,5 +1,5 @@
-import 'package:xmu_rollcall/core/logging/log_redactor.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
+import 'package:xmu_hub/core/logging/log_redactor.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
 
 /// Shared pattern for list / detail fetch result logs.
 abstract final class FetchLog {

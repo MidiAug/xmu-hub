@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/rollcall/session_block.dart';
+import 'package:xmu_hub/features/rollcall/session_block.dart';
 
 DateTime _t(int h, int m) => DateTime(2026, 9, 22, h, m); // Tuesday
 

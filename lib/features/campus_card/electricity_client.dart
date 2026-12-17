@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'campus_card_models.dart';
 
 String _text(String html) => html

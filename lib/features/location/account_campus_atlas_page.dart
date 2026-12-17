@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
-import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/schedule/academic_providers.dart';
 import 'campus_atlas_page.dart';
 import 'campus_places.dart';
 import 'college_campuses.dart';

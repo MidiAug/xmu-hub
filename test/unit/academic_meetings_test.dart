@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
-import 'package:xmu_rollcall/features/schedule/academic_meetings.dart';
-import 'package:xmu_rollcall/features/rollcall/session_block.dart';
-import 'package:xmu_rollcall/features/settings/course_period_clock.dart';
-import 'package:xmu_rollcall/features/settings/timetable_grid.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/schedule/academic_meetings.dart';
+import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/features/settings/course_period_clock.dart';
+import 'package:xmu_hub/features/settings/timetable_grid.dart';
 
 AcademicSchedule complexSchedule() => AcademicSchedule.parse(
   term: '20251',

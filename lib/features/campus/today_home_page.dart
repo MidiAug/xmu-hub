@@ -1,28 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/app/app_service_symbol.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/app/shell_navigation.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/agenda/agenda_models.dart';
-import 'package:xmu_rollcall/features/agenda/agenda_page.dart';
-import 'package:xmu_rollcall/features/agenda/agenda_providers.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/campus/campus_search_page.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/classrooms/classroom_page.dart';
-import 'package:xmu_rollcall/features/homework/homework_badge.dart';
-import 'package:xmu_rollcall/features/homework/homework_cache.dart';
-import 'package:xmu_rollcall/features/homework/homework_detail_page.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/location/account_campus_atlas_page.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_hub_page.dart';
-import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/app/shell_navigation.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/agenda/agenda_models.dart';
+import 'package:xmu_hub/features/agenda/agenda_page.dart';
+import 'package:xmu_hub/features/agenda/agenda_providers.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/campus/campus_search_page.dart';
+import 'package:xmu_hub/features/campus/campus_summary.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/classrooms/classroom_page.dart';
+import 'package:xmu_hub/features/homework/homework_badge.dart';
+import 'package:xmu_hub/features/homework/homework_cache.dart';
+import 'package:xmu_hub/features/homework/homework_detail_page.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/location/account_campus_atlas_page.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
+import 'package:xmu_hub/features/schedule/academic_providers.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 
 /// Primary daily dashboard answering:
 /// 1. Current / next class & room
@@ -65,9 +65,7 @@ class TodayHomePage extends ConsumerWidget {
         uid != null &&
         ref.watch(academicSyncingUidsProvider.select((s) => s.contains(uid)));
     final cached = ref.watch(campusCachedDataProvider);
-    final now =
-        ref.watch(campusClockProvider).valueOrNull ??
-        ref.read(campusNowProvider)();
+    final now = ref.watch(campusTimeProvider);
     final agendaAsync = ref.watch(agendaItemsProvider);
     final upcomingExams = (agendaAsync.valueOrNull ?? const <AgendaItem>[])
         .where(
@@ -732,21 +730,9 @@ class _PendingHomeworkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final pending =
-        data.homework
-            .where(
-              (item) =>
-                  classifyHomeworkTodo(item, now) != HomeworkTodoKind.excluded,
-            )
-            .toList()
-          ..sort((a, b) {
-            final aDue = a.dueAt;
-            final bDue = b.dueAt;
-            if (aDue == null) return bDue == null ? a.id.compareTo(b.id) : 1;
-            if (bDue == null) return -1;
-            final cmp = aDue.compareTo(bDue);
-            return cmp != 0 ? cmp : a.id.compareTo(b.id);
-          });
+    final pending = selectPendingHomeworkTodos(data.homework, now);
+    final activeCount = countActiveHomeworkTodos(pending, now);
+    final overdueOnlyCount = pending.length - activeCount;
     final visible = pending.take(maxItems).toList(growable: false);
 
     return Panel(
@@ -769,8 +755,12 @@ class _PendingHomeworkCard extends StatelessWidget {
                     if (!loading && pending.isNotEmpty) ...[
                       const SizedBox(width: AppSpace.xs),
                       AppStatusBadge(
-                        '${pending.length}',
-                        tone: AppStatusTone.accent,
+                        activeCount > 0
+                            ? '$activeCount'
+                            : '$overdueOnlyCount 逾期',
+                        tone: activeCount > 0
+                            ? AppStatusTone.accent
+                            : AppStatusTone.warning,
                         pill: true,
                       ),
                     ],

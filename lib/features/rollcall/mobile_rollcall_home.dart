@@ -1,24 +1,24 @@
-import 'package:xmu_rollcall/features/assist/assist_overview.dart';
-import 'package:xmu_rollcall/features/location/course_meeting.dart';
-import 'package:xmu_rollcall/app/shell_tab_scope.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
+import 'package:xmu_hub/features/assist/assist_overview.dart';
+import 'package:xmu_hub/features/location/course_meeting.dart';
+import 'package:xmu_hub/app/shell_tab_scope.dart';
+import 'package:xmu_hub/app/destinations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/pull_to_refresh.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/network/request_failure.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/login_page.dart';
-import 'package:xmu_rollcall/features/campus/campus_context_panel.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/history/history_summary.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_controller.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_quick_control.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_list_page.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/network/request_failure.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/login_page.dart';
+import 'package:xmu_hub/features/campus/campus_context_panel.dart';
+import 'package:xmu_hub/features/campus/campus_summary.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/history/history_summary.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/monitor/monitor_controller.dart';
+import 'package:xmu_hub/features/monitor/monitor_quick_control.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_list_page.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
 
 /// Mobile presentation of the existing scoped providers, not a second data flow.
 class MobileRollcallHome extends ConsumerStatefulWidget {

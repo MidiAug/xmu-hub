@@ -1,4 +1,7 @@
-/// User-facing product name (launcher, title bar, tray, notifications).
-///
-/// Keep technical IDs as `xmu_rollcall` / `xmu-rollcall` (package, exe, repo).
-const String kAppDisplayName = '厦大签到';
+/// User-facing product brand and canonical repository/package identifiers.
+const String kAppDisplayName = '鹭汐';
+const String kAppSubtitle = '厦大校园助手';
+const String kAppPackageName = 'xmu_hub';
+const String kAppApplicationId = 'io.github.midiaug.xmu_hub';
+const String kAppRepoSlug = 'MidiAug/xmu-hub';
+const String kAppRepoUrl = 'https://github.com/MidiAug/xmu-hub';

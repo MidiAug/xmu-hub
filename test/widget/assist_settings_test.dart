@@ -1,9 +1,9 @@
-import 'package:xmu_rollcall/core/config/app_capabilities.dart';
+import 'package:xmu_hub/core/config/app_capabilities.dart';
 import 'dart:io';
-import 'package:xmu_rollcall/core/session/assist_identity.dart';
-import 'package:xmu_rollcall/core/session/assist_identity_store.dart';
-import 'package:xmu_rollcall/core/session/session_credential.dart';
-import 'package:xmu_rollcall/core/session/assist_service.dart';
+import 'package:xmu_hub/core/session/assist_identity.dart';
+import 'package:xmu_hub/core/session/assist_identity_store.dart';
+import 'package:xmu_hub/core/session/session_credential.dart';
+import 'package:xmu_hub/core/session/assist_service.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -12,25 +12,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:cookie_jar/cookie_jar.dart';
-import 'package:xmu_rollcall/app/app_service_symbol.dart';
-import 'package:xmu_rollcall/app/app_settings_glyph.dart';
-import 'package:xmu_rollcall/app/providers.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/identity/device_identity.dart';
-import 'package:xmu_rollcall/core/network/tron_http_client.dart';
-import 'package:xmu_rollcall/core/session/session_client_registry.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/assist/assist_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/settings/settings_assist_page.dart';
-import 'package:xmu_rollcall/features/settings/settings_page.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/app_update_controller.dart';
-import 'package:xmu_rollcall/features/update/update_download_route_selector.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
+import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/identity/device_identity.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/session/session_client_registry.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/assist/assist_controller.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/settings/settings_assist_page.dart';
+import 'package:xmu_hub/features/settings/settings_page.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
+import 'package:xmu_hub/features/update/update_download_route_selector.dart';
 import '../fixtures/update_fakes.dart';
 import '../fixtures/desktop_ui_capture.dart';
 import '../fixtures/preview_fonts.dart';
@@ -121,7 +121,7 @@ void main() {
     expect(find.byType(UpdateDownloadRouteSelector), findsNothing);
 
     PackageInfo.setMockInitialValues(
-      appName: '厦大签到',
+      appName: '鹭汐',
       packageName: 'test',
       version: '0.1.0',
       buildNumber: '1',

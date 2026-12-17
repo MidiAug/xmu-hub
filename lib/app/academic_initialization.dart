@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/features/academic/academic_progress_provider.dart';
-import 'package:xmu_rollcall/features/academic/academic_student_profile_provider.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
+import 'package:xmu_hub/features/academic/academic_progress_provider.dart';
+import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/schedule/academic_providers.dart';
 
 typedef AcademicScheduleInitialization =
     Future<void> Function(

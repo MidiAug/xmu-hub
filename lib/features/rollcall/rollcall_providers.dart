@@ -1,35 +1,35 @@
-import 'package:xmu_rollcall/features/monitor/detection_window_provider.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
-import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
-import 'package:xmu_rollcall/features/schedule/schedule_detection.dart';
+import 'package:xmu_hub/features/monitor/detection_window_provider.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/schedule/academic_providers.dart';
+import 'package:xmu_hub/features/schedule/schedule_detection.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/core/network/request_failure.dart';
+import 'package:xmu_hub/core/network/request_failure.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/core/cache/course_rollcalls_store.dart';
-import 'package:xmu_rollcall/core/cache/history_candidates.dart';
-import 'package:xmu_rollcall/core/cache/session_memory.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window.dart';
-import 'package:xmu_rollcall/features/rollcall/course_catalog_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_repository_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/session_block.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
-import 'package:xmu_rollcall/features/rollcall/session_prior.dart';
-import 'package:xmu_rollcall/features/rollcall/active_rollcall_cache.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/cache/course_rollcalls_store.dart';
+import 'package:xmu_hub/core/cache/history_candidates.dart';
+import 'package:xmu_hub/core/cache/session_memory.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/monitor/detection_window.dart';
+import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_repository_providers.dart';
+import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/rollcall/session_prior.dart';
+import 'package:xmu_hub/features/rollcall/active_rollcall_cache.dart';
 
-export 'package:xmu_rollcall/core/cache/session_memory.dart'
+export 'package:xmu_hub/core/cache/session_memory.dart'
     show seenInProgressCourseIdsProvider;
-export 'package:xmu_rollcall/features/rollcall/rollcall_repository_providers.dart';
+export 'package:xmu_hub/features/rollcall/rollcall_repository_providers.dart';
 
 final activeRollcallClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,

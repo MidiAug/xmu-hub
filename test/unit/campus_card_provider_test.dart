@@ -1,18 +1,18 @@
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/cache/feature_session_cache.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_records.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/cache/feature_session_cache.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_records.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/remote_course_cache.dart';
-import 'package:xmu_rollcall/features/academic/academic_access.dart';
-import 'package:xmu_rollcall/features/academic/academic_identity.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_providers.dart';
+import 'package:xmu_hub/core/cache/remote_course_cache.dart';
+import 'package:xmu_hub/features/academic/academic_access.dart';
+import 'package:xmu_hub/features/academic/academic_identity.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_providers.dart';
 import '../fixtures/campus_card_fixture.dart';
 
 class _RecordClient extends CampusCardFixtureClient {

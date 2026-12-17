@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/lifestyle/card_capture.dart';
+import 'package:xmu_hub/features/lifestyle/card_capture.dart';
 
 /// 期望值由 .NET 的 SHA1 独立算出，用来交叉验证 Dart 侧的签名实现：
 /// 参数按 key 排序取前三个 → 补 xuefubao=xuefubao → 整体排序拼 `k=v&…` → 小写 SHA1。

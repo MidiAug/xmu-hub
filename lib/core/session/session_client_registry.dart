@@ -1,7 +1,7 @@
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/core/network/tron_http_client.dart';
-import 'package:xmu_rollcall/core/session/session_key.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/session/session_key.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
 
 typedef TronHttpClientFactory = TronHttpClient Function({
   required SecureStore store,

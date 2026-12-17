@@ -3,8 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/close_ask_dialog.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
+import 'package:xmu_hub/app/close_ask_dialog.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
 import '../fixtures/preview_fonts.dart';
 
 void main() {

@@ -23,7 +23,7 @@ def main() -> None:
         return subprocess.check_output(adb + ["shell", *command], encoding="utf-8")
 
     focus = shell("dumpsys", "window")
-    if not any("cn.edu.xmu.rollcall.xmu_rollcall.preview/" in line
+    if not any("io.github.midiaug.xmu_hub.preview/" in line
                for line in focus.splitlines() if "mCurrentFocus=" in line):
         raise SystemExit("The dedicated preview app must be in the foreground.")
     allowed = shell("settings", "get", "global", "sysui_demo_allowed").strip()

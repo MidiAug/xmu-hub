@@ -4,10 +4,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:xmu_rollcall/platform/app_update_installer.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/github_update_service.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
+import 'package:xmu_hub/platform/app_update_installer.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/github_update_service.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
 
 enum UpdateDownloadStatus { idle, downloading, ready, failed }
 
@@ -183,7 +183,7 @@ class AppUpdateController extends ChangeNotifier {
       if (_disposed) return;
       if (target == null) throw const UpdateException('当前平台请从发布页手动更新');
       if (target == UpdateTarget.android &&
-          package.packageName != 'cn.edu.xmu.rollcall.xmu_rollcall') {
+          package.packageName != 'io.github.midiaug.xmu_hub') {
         throw const UpdateException('测试版与正式版独立安装，请从发布页获取正式版');
       }
       final version = AppVersion.parse(

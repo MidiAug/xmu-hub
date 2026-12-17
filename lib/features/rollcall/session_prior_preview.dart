@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/session_block.dart';
-import 'package:xmu_rollcall/features/rollcall/session_prior.dart';
-import 'package:xmu_rollcall/features/rollcall/session_prior_panel.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
+import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/features/rollcall/session_prior.dart';
+import 'package:xmu_hub/features/rollcall/session_prior_panel.dart';
 
 void openSessionPriorPreview(BuildContext context) {
   AppPageRoutes.push(context, const SessionPriorPreviewPage());

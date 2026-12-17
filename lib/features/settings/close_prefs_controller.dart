@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/platform/close_prefs.dart';
+import 'package:xmu_hub/platform/close_prefs.dart';
 
 final closePrefsProvider =
     StateNotifierProvider<ClosePrefsController, ClosePrefs>((ref) {

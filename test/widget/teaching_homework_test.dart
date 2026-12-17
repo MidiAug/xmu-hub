@@ -1,5 +1,5 @@
-import 'package:xmu_rollcall/core/theme/app_icons.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_icons.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
 import '../fixtures/preview_fonts.dart';
 import '../fixtures/desktop_ui_capture.dart';
 import 'package:flutter/material.dart';
@@ -8,21 +8,21 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
-import 'package:xmu_rollcall/features/assist/assist_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
-import 'package:xmu_rollcall/features/homework/homework_course_page.dart';
-import 'package:xmu_rollcall/features/homework/homework_hub_page.dart';
-import 'package:xmu_rollcall/features/homework/homework_list_row.dart';
-import 'package:xmu_rollcall/features/homework/homework_overview.dart';
-import 'package:xmu_rollcall/features/homework/homework_detail_page.dart';
-import 'package:xmu_rollcall/features/homework/homework_submission.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/homework/homework_providers.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/features/assist/assist_controller.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
+import 'package:xmu_hub/features/homework/homework_course_page.dart';
+import 'package:xmu_hub/features/homework/homework_hub_page.dart';
+import 'package:xmu_hub/features/homework/homework_list_row.dart';
+import 'package:xmu_hub/features/homework/homework_overview.dart';
+import 'package:xmu_hub/features/homework/homework_detail_page.dart';
+import 'package:xmu_hub/features/homework/homework_submission.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/homework/homework_providers.dart';
 
 class _Repo extends Fake implements AuthRepository {}
 

@@ -5,12 +5,12 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/core/cache/cache_invalidation.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
-import 'package:xmu_rollcall/features/notices/notice_client.dart';
-import 'package:xmu_rollcall/features/notices/notice_models.dart';
-import 'package:xmu_rollcall/features/notices/notice_providers.dart';
-import 'package:xmu_rollcall/features/notices/notice_sources.dart';
+import 'package:xmu_hub/core/cache/cache_invalidation.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/features/notices/notice_client.dart';
+import 'package:xmu_hub/features/notices/notice_models.dart';
+import 'package:xmu_hub/features/notices/notice_providers.dart';
+import 'package:xmu_hub/features/notices/notice_sources.dart';
 
 class _StubAdapter implements HttpClientAdapter {
   _StubAdapter(this.responses);

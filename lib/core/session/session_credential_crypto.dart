@@ -3,7 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:pointycastle/export.dart';
-import 'package:xmu_rollcall/core/session/session_credential.dart';
+import 'package:xmu_hub/core/session/session_credential.dart';
 
 typedef BytesFactory = Uint8List Function(int length);
 

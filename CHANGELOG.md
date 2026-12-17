@@ -31,6 +31,8 @@
 
 ### Changed
 
+- 品牌与全栈工程标识蜕变为 **鹭汐（`MidiAug/xmu-hub`）**：从早期单一畅课签到工具正式升级为厦门大学第三方开源跨端校园助手；统一 Dart 包名 `xmu_hub`、跨平台应用标识 `io.github.midiaug.xmu_hub`、Windows 主程序 `xmu_hub.exe` 与安装包前缀 `xmu-hub-*`，加固应用内更新器对 GitHub API 仓库 ID 301 跳转的兼容，并全面重写 `README` 与项目官网（`site/`）。
+- 收敛待办作业与日程派生口径（`P2-1`）：将本地磁盘提交状态叠加下沉至 `homework_cache`，统一「今日」首页、上下文面板与底部待办角标的分类排序源（`selectPendingHomeworkTodos` / `countActiveHomeworkTodos`，今日卡片明确区分有效待办数与刚逾期数），并将日程（`agendaMinuteProvider`）默认复用到同一分钟对齐时钟源（`campusClockProvider`），消除双定时器并发。
 - 统一工具工作台与子页交互：整合「学业成绩」「课程与资料」「日程与考试」「通知与动态」四大聚合中枢（`AppWorkspaceHub`），统一桌面端面包屑子页顶栏与自适应弹窗/命令面板（`AppAdaptiveModal` / `showAppCommandPalette`），并修复学工办事快捷服务、教室预约/反馈、宿舍电费、学习资料与 GitHub 授权弹窗中的分组间距问题。
 - 重构全局缓存底座：引入 `ScopedSwrNotifier`、`CacheRegistry`、`CacheInvalidationBus`、`CacheTelemetry` 与有界 LRU + Singleflight `FeatureSessionCache`，将校园卡、宿舍电费、智慧后勤、厦大教室与学术讲座迁移至统一缓存引擎，支持上下文自适应新鲜度（低电费/饭点/活跃工单缩短窗口，内容未变与自动失败指数退避）及跨模块写后失效联动。
 - 已知宿舍进入即自动查询学校免登录电费站，个人房间与公共客厅分别缓存和展示，默认选中个人房间；修改宿舍时再展开选择。

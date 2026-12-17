@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/logging/http_log_summary.dart';
-import 'package:xmu_rollcall/core/logging/log_redactor.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/logging/http_log_summary.dart';
+import 'package:xmu_hub/core/logging/log_redactor.dart';
 
 /// Path-aware HTTP diagnostics → [AppLog]. Does not pass Dio objects through.
 class AppLogDioInterceptor extends Interceptor {

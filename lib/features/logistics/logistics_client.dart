@@ -5,9 +5,9 @@ import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:pointycastle/export.dart';
 import 'package:uuid/uuid.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/core/network/tron_endpoints.dart';
-import 'package:xmu_rollcall/features/auth/ids_auth.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/network/tron_endpoints.dart';
+import 'package:xmu_hub/features/auth/ids_auth.dart';
 
 /// Public web-client wire codec, not an account credential. Matches the
 /// school's account/js app and znbx/js/dencrypt.js (2026-11-25).

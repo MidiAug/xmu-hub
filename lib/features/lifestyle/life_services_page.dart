@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/app/app_settings_glyph.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_detail_page.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_providers.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_records.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_forms.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_power_page.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_cashier.dart';
-import 'package:xmu_rollcall/features/campus_card/electricity_provider.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_detail_page.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_providers.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_records.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_forms.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_power_page.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_cashier.dart';
+import 'package:xmu_hub/features/campus_card/electricity_provider.dart';
 
 class LifeServicesPage extends ConsumerStatefulWidget {
   const LifeServicesPage({super.key, this.embedded = false});

@@ -4,13 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
-import 'package:xmu_rollcall/features/location/campus_map.dart';
-import 'package:xmu_rollcall/features/location/campus_map_config.dart';
-import 'package:xmu_rollcall/features/location/campus_places.dart';
-import 'package:xmu_rollcall/features/location/place_providers.dart';
-import 'package:xmu_rollcall/features/location/saved_locations_page.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/location/campus_map.dart';
+import 'package:xmu_hub/features/location/campus_map_config.dart';
+import 'package:xmu_hub/features/location/campus_places.dart';
+import 'package:xmu_hub/features/location/place_providers.dart';
+import 'package:xmu_hub/features/location/saved_locations_page.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));

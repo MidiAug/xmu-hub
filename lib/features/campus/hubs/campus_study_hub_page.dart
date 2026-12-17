@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/features/courseware/courseware_models.dart';
-import 'package:xmu_rollcall/features/courseware/courseware_page.dart';
-import 'package:xmu_rollcall/features/study_resources/study_resources_page.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/features/courseware/courseware_models.dart';
+import 'package:xmu_hub/features/courseware/courseware_page.dart';
+import 'package:xmu_hub/features/study_resources/study_resources_page.dart';
 
 enum StudyHubTab { courseware, openResources }
 

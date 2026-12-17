@@ -1,19 +1,19 @@
-import 'package:xmu_rollcall/features/academic/academic_identity.dart';
-import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
-import 'package:xmu_rollcall/features/schedule/academic_calendar.dart';
+import 'package:xmu_hub/features/academic/academic_identity.dart';
+import 'package:xmu_hub/features/schedule/semester_preferences.dart';
+import 'package:xmu_hub/features/schedule/academic_calendar.dart';
 import 'dart:async';
 import 'package:cookie_jar/cookie_jar.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/auth/ids_auth.dart';
-import 'package:xmu_rollcall/features/academic/academic_session.dart';
-import 'package:xmu_rollcall/features/schedule/academic_timetable_reader.dart';
-import 'package:xmu_rollcall/features/schedule/academic_sync.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/auth/ids_auth.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
+import 'package:xmu_hub/features/schedule/academic_timetable_reader.dart';
+import 'package:xmu_hub/features/schedule/academic_sync.dart';
 
 const form =
     '<input id="pwdEncryptSalt" value="1234567890123456">'

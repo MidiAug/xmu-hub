@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/rollcall/session_block.dart';
+import 'package:xmu_hub/features/rollcall/session_block.dart';
 
 /// One user-entered meeting, including its own classroom and period range.
 class CourseMeeting {

@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/github_update_service.dart';
-import 'package:xmu_rollcall/platform/app_update_installer.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/github_update_service.dart';
+import 'package:xmu_hub/platform/app_update_installer.dart';
 
 class FakeUpdateService implements UpdateService {
   ReleaseUpdate? result;

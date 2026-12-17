@@ -1,6 +1,6 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/platform/android_monitor_shell.dart';
+import 'package:xmu_hub/platform/android_monitor_shell.dart';
 
 void main() {
   const discovery = AndroidNotificationChannel(

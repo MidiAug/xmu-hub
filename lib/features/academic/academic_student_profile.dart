@@ -1,6 +1,6 @@
-import 'package:xmu_rollcall/features/academic/academic_identity.dart';
-import 'package:xmu_rollcall/features/academic/academic_parsing.dart';
-import 'package:xmu_rollcall/features/academic/academic_session.dart';
+import 'package:xmu_hub/features/academic/academic_identity.dart';
+import 'package:xmu_hub/features/academic/academic_parsing.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
 
 class AcademicStudentProfile {
   static const cacheVersion = 2;

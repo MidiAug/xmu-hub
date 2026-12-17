@@ -1,13 +1,13 @@
-import 'package:xmu_rollcall/app/app_service_symbol.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/app_checkbox.dart';
-import 'package:xmu_rollcall/app/app_dialogs.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/app_checkbox.dart';
+import 'package:xmu_hub/app/app_dialogs.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
 
 Future<void> showLoginDialog(BuildContext context) {
   final reduceMotion = MediaQuery.disableAnimationsOf(context);

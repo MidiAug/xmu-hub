@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
 
 /// On 429 / 5xx, delay then retry using the same [Dio] (keeps CookieJar).
 class BackoffInterceptor extends Interceptor {

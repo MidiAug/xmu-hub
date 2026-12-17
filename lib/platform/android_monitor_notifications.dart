@@ -1,7 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart'
     show FlutterForegroundTask;
-import 'package:xmu_rollcall/app/app_brand.dart';
+import 'package:xmu_hub/app/app_brand.dart';
 
 /// Shared by the UI and the service isolate; no UI navigation dependency.
 class AndroidMonitorNotifications {
@@ -94,7 +94,7 @@ class AndroidMonitorNotifications {
   }) async {
     await plugin.show(
       id: diagnostic ? 2699 : notificationId(runId),
-      title: diagnostic ? '厦大签到  通知测试' : kAppDisplayName,
+      title: diagnostic ? '鹭汐  通知测试' : kAppDisplayName,
       body:
           body ??
           (diagnostic

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// Retain routes and state without relaying every resize through hidden tabs.
 /// Offstage alone still lays out its subtree. The frozen constraints and

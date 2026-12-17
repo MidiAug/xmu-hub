@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/campus/campus_summary.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 
 AcademicSchedule schedule({List<AcademicCourseRow>? rows}) => AcademicSchedule(
   term: '20261',

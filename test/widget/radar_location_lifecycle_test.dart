@@ -6,9 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_answer_page.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_answer_page.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 class _Location extends GeolocatorPlatform {
   Future<bool> Function() service = () async => true;

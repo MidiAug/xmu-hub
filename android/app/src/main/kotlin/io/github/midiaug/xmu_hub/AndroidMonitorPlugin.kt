@@ -1,4 +1,4 @@
-package cn.edu.xmu.rollcall.xmu_rollcall
+package io.github.midiaug.xmu_hub
 
 import android.app.Notification
 import android.app.NotificationManager
@@ -24,7 +24,7 @@ class AndroidMonitorPlugin(private val worker: Boolean = false) :
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
-        channel = MethodChannel(binding.binaryMessenger, "xmu_rollcall/monitor")
+        channel = MethodChannel(binding.binaryMessenger, "xmu_hub/monitor")
         channel.setMethodCallHandler(this)
     }
 

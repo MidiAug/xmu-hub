@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/platform/windows_startup.dart';
+import 'package:xmu_hub/platform/windows_startup.dart';
 
 void main() {
   test(
@@ -10,7 +10,7 @@ void main() {
       final calls = <List<String>>[];
       final startup = WindowsStartup(
         supported: true,
-        executable: r'C:\Program Files\厦大签到\xmu_rollcall.exe',
+        executable: r'C:\Program Files\鹭汐\xmu_hub.exe',
         run: (program, args) async {
           expect(program, 'reg.exe');
           expect(args[1], WindowsStartup.registryKey);
@@ -25,14 +25,14 @@ void main() {
           return ProcessResult(
             1,
             args.first == 'query' && saved == null ? 1 : 0,
-            saved == null ? '' : 'XmuRollcall REG_SZ $saved',
+            saved == null ? '' : 'XmuHub REG_SZ $saved',
             '',
           );
         },
       );
       expect(await startup.isEnabled(), isFalse);
       await startup.setEnabled(true);
-      expect(saved, '"C:\\Program Files\\厦大签到\\xmu_rollcall.exe"');
+      expect(saved, '"C:\\Program Files\\鹭汐\\xmu_hub.exe"');
       expect(await startup.isEnabled(), isTrue);
       await startup.setEnabled(false);
       expect(await startup.isEnabled(), isFalse);

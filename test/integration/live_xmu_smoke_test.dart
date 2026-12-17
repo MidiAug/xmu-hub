@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/network/tron_endpoints.dart';
+import 'package:xmu_hub/core/network/tron_endpoints.dart';
 
 /// Optional live probes against XMU TronClass.
 ///

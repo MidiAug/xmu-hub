@@ -1,6 +1,6 @@
 import 'package:cookie_jar/cookie_jar.dart';
-import 'package:xmu_rollcall/features/academic/academic_parsing.dart';
-import 'package:xmu_rollcall/features/academic/academic_session.dart';
+import 'package:xmu_hub/features/academic/academic_parsing.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
 import 'exam_models.dart';
 
 const _base = '/jwapp/sys/studentWdksapApp/';

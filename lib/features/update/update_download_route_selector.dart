@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/update/update_download_route.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/update/update_download_route.dart';
 
 /// Shared, preset-only download route selector for About and release notes.
 class UpdateDownloadRouteSelector extends StatefulWidget {

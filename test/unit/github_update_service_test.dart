@@ -5,8 +5,8 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/github_update_service.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/github_update_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Adapter implements HttpClientAdapter {
@@ -36,7 +36,7 @@ void main() {
   late Adapter adapter;
   final bytes = utf8.encode('synthetic installer fixture');
   final digest = sha256.convert(bytes).toString();
-  const package = 'xmu-rollcall-0.2.0-android.apk';
+  const package = 'xmu-hub-0.2.0-android.apk';
   Map<String, dynamic> asset(String name, int size) => {
     'name': name,
     'state': 'uploaded',
@@ -148,11 +148,11 @@ void main() {
     },
   );
   test('Windows chooses the installer rather than the portable ZIP', () async {
-    const installer = 'xmu-rollcall-0.2.0-windows-x64-setup.exe';
+    const installer = 'xmu-hub-0.2.0-windows-x64-setup.exe';
     release['assets'] = [
       asset('manifest-windows.json', 1000),
       asset(installer, bytes.length),
-      asset('xmu-rollcall-0.2.0-windows-x64.zip', 20),
+      asset('xmu-hub-0.2.0-windows-x64.zip', 20),
     ];
     manifest.addAll({
       'platform': 'windows',

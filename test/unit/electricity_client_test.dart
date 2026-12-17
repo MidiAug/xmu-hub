@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/features/campus_card/electricity_client.dart';
-import 'package:xmu_rollcall/features/campus_card/campus_card_models.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/features/campus_card/electricity_client.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_models.dart';
 
 const initial =
     '<input type="hidden" name="__VIEWSTATE" value="state-0"><input type="submit" name="dxbtnQuery" value="查询"><select name="drxiaoqu"><option value="55">翔安校区博士后公寓区</option></select>';

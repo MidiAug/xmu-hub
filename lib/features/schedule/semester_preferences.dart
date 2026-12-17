@@ -1,7 +1,7 @@
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/rollcall/session_block.dart';
-import 'package:xmu_rollcall/features/schedule/academic_calendar.dart';
+import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/features/schedule/academic_calendar.dart';
 
 DateTime semesterDate(DateTime value) =>
     DateTime(value.year, value.month, value.day);

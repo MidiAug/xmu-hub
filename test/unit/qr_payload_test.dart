@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/rollcall/qr_payload.dart';
+import 'package:xmu_hub/features/rollcall/qr_payload.dart';
 
 void main() {
   group('parseQrRollcallData', () {

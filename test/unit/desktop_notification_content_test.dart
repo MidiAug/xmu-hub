@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/platform/desktop_notification_content.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/platform/desktop_notification_content.dart';
 
 RollcallItem item(int id, String course, RollcallType type) => RollcallItem(
   rollcallId: id,

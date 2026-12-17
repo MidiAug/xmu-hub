@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:xmu_rollcall/app/app_toast.dart';
+import 'package:xmu_hub/app/app_toast.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -8,11 +8,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/update/update_download_route.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/app_update_section.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/update/update_download_route.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/app_update_section.dart';
 import '../fixtures/update_fakes.dart';
 
 void main() {
@@ -115,7 +115,7 @@ void main() {
                             package: Future.value(
                               PackageInfo(
                                 appName: 'test',
-                                packageName: 'cn.edu.xmu.rollcall.xmu_rollcall',
+                                packageName: 'io.github.midiaug.xmu_hub',
                                 version: '0.1.3',
                                 buildNumber: '4',
                               ),

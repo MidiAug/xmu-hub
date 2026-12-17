@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:xmu_rollcall/app/app_service_symbol.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
 
 /// Top-level categories for open-source study resources.
 enum StudyResourceCategory {

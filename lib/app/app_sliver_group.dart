@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'app_glass_surface.dart';
 
 /// A single group surface that keeps the enclosed list's lazy layout.

@@ -1,5 +1,5 @@
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/features/rollcall/session_block.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/session_block.dart';
 
 /// Aggregated prior for one course session block.
 class SessionPriorSnapshot {

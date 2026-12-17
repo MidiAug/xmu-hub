@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_models.dart';
-import 'package:xmu_rollcall/platform/android_monitor_notifications.dart';
-import 'package:xmu_rollcall/platform/android_monitor_store.dart';
+import 'package:xmu_hub/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/platform/android_monitor_notifications.dart';
+import 'package:xmu_hub/platform/android_monitor_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

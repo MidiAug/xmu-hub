@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 import '../fixtures/preview_fonts.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/features/homework/homework_list_row.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/features/homework/homework_list_row.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
 
 void main() {
   setUpAll(() async {

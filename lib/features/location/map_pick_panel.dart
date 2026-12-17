@@ -5,10 +5,10 @@ import 'campus_places.dart';
 import 'campus_map.dart' show CampusSelector, MapAttributionControls;
 import 'place_matching.dart';
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/app/shell_tab_exit_guard.dart';
+import 'package:xmu_hub/app/shell_tab_exit_guard.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 class MapPickResult {
   const MapPickResult({

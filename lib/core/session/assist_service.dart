@@ -1,22 +1,22 @@
 import 'dart:async';
-import 'package:xmu_rollcall/core/identity/device_identity.dart';
-import 'package:xmu_rollcall/features/auth/auth_models.dart';
+import 'package:xmu_hub/core/identity/device_identity.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
 import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/core/network/request_failure.dart';
+import 'package:xmu_hub/core/network/request_failure.dart';
 
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:uuid/uuid.dart';
-import 'package:xmu_rollcall/core/network/tron_http_client.dart';
-import 'package:xmu_rollcall/core/network/tron_endpoints.dart';
-import 'package:xmu_rollcall/core/session/assist_identity.dart';
-import 'package:xmu_rollcall/core/session/assist_identity_store.dart';
-import 'package:xmu_rollcall/core/session/session_client_registry.dart';
-import 'package:xmu_rollcall/core/session/session_credential.dart';
-import 'package:xmu_rollcall/core/session/session_credential_crypto.dart';
-import 'package:xmu_rollcall/core/session/session_key.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/auth/auth_repository.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/network/tron_endpoints.dart';
+import 'package:xmu_hub/core/session/assist_identity.dart';
+import 'package:xmu_hub/core/session/assist_identity_store.dart';
+import 'package:xmu_hub/core/session/session_client_registry.dart';
+import 'package:xmu_hub/core/session/session_credential.dart';
+import 'package:xmu_hub/core/session/session_credential_crypto.dart';
+import 'package:xmu_hub/core/session/session_key.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
 
 class AssistProfileSnapshot {
   const AssistProfileSnapshot({

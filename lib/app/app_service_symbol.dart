@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// Subtle domain tint for service symbols; keeps low saturation in light mode
 /// and luminous depth in dark mode without loud neon blocks.

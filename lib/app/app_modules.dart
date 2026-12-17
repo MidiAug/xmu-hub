@@ -1,13 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/features/campus/today_home_page.dart';
-import 'package:xmu_rollcall/features/homework/homework_hub_page.dart';
-import 'package:xmu_rollcall/features/settings/settings_page.dart';
-import 'package:xmu_rollcall/features/settings/courses_page.dart';
-import 'package:xmu_rollcall/features/campus/campus_tools_page.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/features/campus/today_home_page.dart';
+import 'package:xmu_hub/features/homework/homework_hub_page.dart';
+import 'package:xmu_hub/features/settings/settings_page.dart';
+import 'package:xmu_hub/features/settings/courses_page.dart';
+import 'package:xmu_hub/features/campus/campus_tools_page.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 
 class AppModule {
   const AppModule({required this.destination, required this.page});

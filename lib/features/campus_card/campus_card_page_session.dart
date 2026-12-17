@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'campus_card_providers.dart';
 
 /// Owns the current-account lifetime of native card operations, not their skin.

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/lifestyle/life_service_balance.dart';
-import 'package:xmu_rollcall/features/lifestyle/life_service_cache.dart';
+import 'package:xmu_hub/features/lifestyle/life_service_balance.dart';
+import 'package:xmu_hub/features/lifestyle/life_service_cache.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

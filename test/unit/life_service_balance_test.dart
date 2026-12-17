@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/lifestyle/life_service_balance.dart';
+import 'package:xmu_hub/features/lifestyle/life_service_balance.dart';
 
 void main() {
   group('校园卡余额', () {

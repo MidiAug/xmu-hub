@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/platform/desktop_notification_content.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/platform/desktop_notification_content.dart';
 
 /// Notification delivery policy independent of native window/plugin APIs.
 class DesktopNotifications extends ChangeNotifier {

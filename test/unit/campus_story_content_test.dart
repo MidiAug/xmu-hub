@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/location/campus_stories.dart';
+import 'package:xmu_hub/features/location/campus_stories.dart';
 
 void main() {
   test(

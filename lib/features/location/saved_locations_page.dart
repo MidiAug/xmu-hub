@@ -1,18 +1,18 @@
-import 'package:xmu_rollcall/app/app_service_symbol.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'location_validation_store.dart';
 import 'course_radar_store.dart';
 import 'place_buildings.dart';
 import 'campus_map_config.dart'
     show campusBoundsFor, kCampusScopedMinZoom, kMapOverlayInset;
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/app_dialogs.dart';
-import 'package:xmu_rollcall/app/shell_tab_exit_guard.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/app_dialogs.dart';
+import 'package:xmu_hub/app/shell_tab_exit_guard.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'campus_map.dart';
 import 'campus_places.dart';
 import 'location_models.dart';

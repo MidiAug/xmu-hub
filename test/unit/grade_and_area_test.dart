@@ -1,15 +1,15 @@
-import 'package:xmu_rollcall/features/monitor/detection_window_store.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window_provider.dart';
+import 'package:xmu_hub/features/monitor/detection_window_store.dart';
+import 'package:xmu_hub/features/monitor/detection_window_provider.dart';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/features/grades/grade_models.dart';
-import 'package:xmu_rollcall/features/location/place_matching.dart';
-import 'package:xmu_rollcall/features/location/location_models.dart';
-import 'package:xmu_rollcall/features/location/location_providers.dart';
-import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
-import 'package:xmu_rollcall/features/monitor/detection_window.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/features/grades/grade_models.dart';
+import 'package:xmu_hub/features/location/place_matching.dart';
+import 'package:xmu_hub/features/location/location_models.dart';
+import 'package:xmu_hub/features/location/location_providers.dart';
+import 'package:xmu_hub/features/schedule/semester_preferences.dart';
+import 'package:xmu_hub/features/monitor/detection_window.dart';
 
 GradeRecord grade(
   String id,

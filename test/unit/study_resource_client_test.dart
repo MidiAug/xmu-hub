@@ -4,16 +4,16 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/cache_invalidation.dart';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
-import 'package:xmu_rollcall/core/cache/remote_course_cache.dart';
+import 'package:xmu_hub/core/cache/cache_invalidation.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/core/cache/remote_course_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
-import 'package:xmu_rollcall/features/study_resources/study_resource_catalog.dart';
-import 'package:xmu_rollcall/features/study_resources/study_resource_github_client.dart';
-import 'package:xmu_rollcall/features/study_resources/study_resource_models.dart';
-import 'package:xmu_rollcall/features/study_resources/study_resource_providers.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/features/study_resources/study_resource_catalog.dart';
+import 'package:xmu_hub/features/study_resources/study_resource_github_client.dart';
+import 'package:xmu_hub/features/study_resources/study_resource_models.dart';
+import 'package:xmu_hub/features/study_resources/study_resource_providers.dart';
 
 class _StubAdapter implements HttpClientAdapter {
   _StubAdapter(this._handler);

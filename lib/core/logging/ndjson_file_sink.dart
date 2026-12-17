@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
-import 'package:xmu_rollcall/core/logging/log_record.dart';
+import 'package:xmu_hub/core/logging/log_record.dart';
 
 /// Serial NDJSON file sink with rotation and retention.
 class NdjsonFileSink {

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/app/app_settings_glyph.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/app_service_tile.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/browser/campus_website.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/app_service_tile.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/browser/campus_website.dart';
 import 'campus_knowledge.dart';
-import 'package:xmu_rollcall/features/academic/academic_progress_page.dart';
+import 'package:xmu_hub/features/academic/academic_progress_page.dart';
 import 'campus_search_match.dart';
 
 String campusGuideTopic(CampusGuide guide) {

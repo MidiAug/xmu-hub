@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/app/desktop/desktop_page.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/desktop/desktop_page.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// A task column and an independent, full-height contextual column.
 /// The page header belongs to the task column, so it cannot push context down.

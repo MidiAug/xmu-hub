@@ -1,8 +1,8 @@
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/schedule/academic_providers.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/schedule/academic_providers.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
 import 'campus_places.dart';
 import 'location_models.dart';
 import 'location_providers.dart';

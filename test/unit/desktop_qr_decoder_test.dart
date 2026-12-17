@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:zxing2/qrcode.dart';
-import 'package:xmu_rollcall/features/rollcall/desktop_qr_decoder.dart';
+import 'package:xmu_hub/features/rollcall/desktop_qr_decoder.dart';
 
 const _payload =
     'https://c-mobile.xmu.edu.cn/j?p=0~%10dx!3~DEVELOPMENT_PREVIEW_ONLY!4~%106y1';

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/app/providers.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/github_auth/github_auth_controller.dart';
-import 'package:xmu_rollcall/features/github_auth/github_auth_service.dart';
-import 'package:xmu_rollcall/features/github_auth/github_star_bubble.dart';
+import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/github_auth/github_auth_controller.dart';
+import 'package:xmu_hub/features/github_auth/github_auth_service.dart';
+import 'package:xmu_hub/features/github_auth/github_star_bubble.dart';
 
 import '../fixtures/preview_fonts.dart';
 

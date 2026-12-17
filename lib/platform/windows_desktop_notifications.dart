@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:xmu_rollcall/app/app_brand.dart';
-import 'package:xmu_rollcall/platform/desktop_notification_content.dart';
+import 'package:xmu_hub/app/app_brand.dart';
+import 'package:xmu_hub/platform/desktop_notification_content.dart';
 
 /// Windows sender identity and payload for compact text-only notifications.
 class WindowsDesktopNotifications {
@@ -25,7 +25,7 @@ class WindowsDesktopNotifications {
       plugin.initialize(
         settings: WindowsInitializationSettings(
           appName: kAppDisplayName,
-          appUserModelId: 'cn.edu.xmu.rollcall',
+          appUserModelId: 'io.github.midiaug.xmu_hub',
           guid: '1a7ff90c-8c39-4cad-9d09-702731e97bba',
           iconPath: File.fromUri(iconUri).path,
         ),

@@ -21,7 +21,7 @@ require(previewBuild || signingEnv.values.none { it.isNotBlank() } || hasRelease
 require(!requireSigning || hasReleaseKey) { "A release signing key is required" }
 
 android {
-    namespace = "cn.edu.xmu.rollcall.xmu_rollcall"
+    namespace = "io.github.midiaug.xmu_hub"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -33,7 +33,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "cn.edu.xmu.rollcall.xmu_rollcall"
+        applicationId = "io.github.midiaug.xmu_hub"
         if (previewBuild) {
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
@@ -44,7 +44,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        manifestPlaceholders["appLabel"] = if (previewBuild) "厦大签到 预览" else "厦大签到"
+        manifestPlaceholders["appLabel"] = if (previewBuild) "鹭汐 预览" else "鹭汐"
     }
 
     signingConfigs {
@@ -63,7 +63,7 @@ android {
             if (!previewBuild) {
                 applicationIdSuffix = ".debug"
                 versionNameSuffix = "-debug"
-                manifestPlaceholders["appLabel"] = "厦大签到 Debug"
+                manifestPlaceholders["appLabel"] = "鹭汐 Debug"
             }
         }
         release {

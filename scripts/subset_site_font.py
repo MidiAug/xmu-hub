@@ -23,13 +23,13 @@ def main() -> None:
     subsetter.populate(text="".join(texts))
     subsetter.subset(font)
     # Give the modified subset its own family name; retain copyright and license.
-    names = {1: "Rollcall Web", 3: "RollcallWeb-Regular", 4: "Rollcall Web Regular",
-             6: "RollcallWeb-Regular", 16: "Rollcall Web", 17: "Regular"}
+    names = {1: "LuXi Web", 3: "LuXiWeb-Regular", 4: "LuXi Web Regular",
+             6: "LuXiWeb-Regular", 16: "LuXi Web", 17: "Regular"}
     for record in list(font["name"].names):
         if record.nameID in names:
             font["name"].setName(names[record.nameID], record.nameID,
                                  record.platformID, record.platEncID, record.langID)
-    target = ROOT / "site/fonts/rollcall-web.woff2"
+    target = ROOT / "site/fonts/luxi-web.woff2"
     target.parent.mkdir(parents=True, exist_ok=True)
     subset.save_font(font, str(target), options)
     print(f"Created {target.name}: {target.stat().st_size:,} bytes")

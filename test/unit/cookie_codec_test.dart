@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/session/cookie_codec.dart';
+import 'package:xmu_hub/core/session/cookie_codec.dart';
 
 void main() {
   group('CookieCodec', () {

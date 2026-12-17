@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/shuttle/shuttle_models.dart';
-import 'package:xmu_rollcall/features/shuttle/shuttle_providers.dart';
-import 'package:xmu_rollcall/features/shuttle/shuttle_schedule_data.dart';
+import 'package:xmu_hub/features/shuttle/shuttle_models.dart';
+import 'package:xmu_hub/features/shuttle/shuttle_providers.dart';
+import 'package:xmu_hub/features/shuttle/shuttle_schedule_data.dart';
 
 void main() {
   final eastToXiangan = shuttleRoutes.firstWhere(

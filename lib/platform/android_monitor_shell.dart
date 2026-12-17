@@ -4,15 +4,15 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:uuid/uuid.dart';
-import 'package:xmu_rollcall/app/shell_navigation.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_models.dart';
-import 'package:xmu_rollcall/platform/android_monitor_notifications.dart';
-import 'package:xmu_rollcall/platform/android_monitor_platform.dart';
-import 'package:xmu_rollcall/platform/android_monitor_store.dart';
-import 'package:xmu_rollcall/platform/android_monitor_task.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
+import 'package:xmu_hub/app/shell_navigation.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/platform/android_monitor_notifications.dart';
+import 'package:xmu_hub/platform/android_monitor_platform.dart';
+import 'package:xmu_hub/platform/android_monitor_store.dart';
+import 'package:xmu_hub/platform/android_monitor_task.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
 
 class AndroidMonitorShell {
   AndroidMonitorShell._();
@@ -230,7 +230,7 @@ class AndroidMonitorShell {
       final result = await FlutterForegroundTask.startService(
         serviceId: 2601,
         serviceTypes: const [ForegroundServiceTypes.dataSync],
-        notificationTitle: run.diagnosticOnly ? '厦大签到  后台测试' : '厦大签到检测中',
+        notificationTitle: run.diagnosticOnly ? '鹭汐  后台测试' : '鹭汐检测中',
         notificationText: run.diagnosticOnly ? '等待发送测试通知' : '正在开始检测',
         notificationButtons: const [NotificationButton(id: 'stop', text: '停止')],
         callback: androidMonitorTaskCallback,

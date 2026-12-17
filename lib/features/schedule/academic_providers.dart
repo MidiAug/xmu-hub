@@ -1,14 +1,14 @@
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/features/academic/academic_access.dart';
-import 'package:xmu_rollcall/features/schedule/academic_schedule.dart';
-import 'package:xmu_rollcall/features/schedule/academic_calendar.dart';
-import 'package:xmu_rollcall/features/schedule/semester_preferences.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/features/academic/academic_access.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/schedule/academic_calendar.dart';
+import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/providers.dart';
+import 'package:xmu_hub/app/providers.dart';
 import 'academic_sync.dart';
 import 'academic_timetable_reader.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 
 final academicRevisionProvider = StateProvider<int>((ref) => 0);
 final academicSyncingUidsProvider = StateProvider<Set<int>>((ref) => const {});

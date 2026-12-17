@@ -22,7 +22,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Use the same identity as the notification sender before creating any UI.
   // Otherwise Windows may resolve the small header icon from an inferred ID.
   if (FAILED(::SetCurrentProcessExplicitAppUserModelID(xmu::kNotificationAppId))) {
-    ::OutputDebugStringW(L"Could not set xmu-rollcall AppUserModelID.\n");
+    ::OutputDebugStringW(L"Could not set xmu-hub AppUserModelID.\n");
   }
 
   std::vector<std::string> command_line_arguments =
@@ -49,7 +49,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"厦大签到", origin, size)) {
+  if (!window.Create(L"鹭汐", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

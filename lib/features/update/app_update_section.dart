@@ -3,17 +3,17 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:xmu_rollcall/app/app_settings_glyph.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/app_dialogs.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/update/app_release.dart';
-import 'package:xmu_rollcall/features/update/app_update_controller.dart';
-import 'package:xmu_rollcall/features/update/github_update_service.dart';
-import 'package:xmu_rollcall/platform/app_update_installer.dart';
-import 'package:xmu_rollcall/features/update/update_download_route_selector.dart';
-import 'package:xmu_rollcall/features/update/release_notes_dialog.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/app_dialogs.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/update/app_release.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
+import 'package:xmu_hub/features/update/github_update_service.dart';
+import 'package:xmu_hub/platform/app_update_installer.dart';
+import 'package:xmu_hub/features/update/update_download_route_selector.dart';
+import 'package:xmu_hub/features/update/release_notes_dialog.dart';
 
 enum _UpdatePhase { available, downloading, ready, installing, failed }
 

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/features/location/location_models.dart';
-import 'package:xmu_rollcall/features/location/location_picker.dart';
-import 'package:xmu_rollcall/features/location/map_pick_panel.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/features/location/location_models.dart';
+import 'package:xmu_hub/features/location/location_picker.dart';
+import 'package:xmu_hub/features/location/map_pick_panel.dart';
 
-export 'package:xmu_rollcall/features/location/map_pick_panel.dart';
+export 'package:xmu_hub/features/location/map_pick_panel.dart';
 
 /// Tap map to choose a point. Uses 高德 raster tiles (OSM often blank in CN).
 class MapPickPage extends StatelessWidget {

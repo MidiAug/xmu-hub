@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/platform/platform_hooks.dart';
+import 'package:xmu_hub/platform/platform_hooks.dart';
 
 /// Keeps adjacent Windows tooltip anchors in separate semantics containers.
 /// The embedder can otherwise reject a merged AXTree (flutter/flutter#182444).

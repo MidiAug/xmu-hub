@@ -1,4 +1,4 @@
-import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
 import 'ta_models.dart';
 
 /// Summaries only. Real user IDs isolate owner logins and assisted accounts.

@@ -5,7 +5,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart'
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/platform/android_monitor_notifications.dart';
+import 'package:xmu_hub/platform/android_monitor_notifications.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

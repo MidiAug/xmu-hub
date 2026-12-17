@@ -5,11 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:uuid/uuid.dart';
-import 'package:xmu_rollcall/core/logging/log_exporter.dart';
-import 'package:xmu_rollcall/core/logging/log_record.dart';
-import 'package:xmu_rollcall/core/logging/log_redactor.dart';
-import 'package:xmu_rollcall/core/logging/memory_log_index.dart';
-import 'package:xmu_rollcall/core/logging/ndjson_file_sink.dart';
+import 'package:xmu_hub/core/logging/log_exporter.dart';
+import 'package:xmu_hub/core/logging/log_record.dart';
+import 'package:xmu_hub/core/logging/log_redactor.dart';
+import 'package:xmu_hub/core/logging/memory_log_index.dart';
+import 'package:xmu_hub/core/logging/ndjson_file_sink.dart';
 
 /// Cross-platform diagnostic log facade (Windows / Android same API).
 ///

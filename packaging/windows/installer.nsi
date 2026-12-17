@@ -1,10 +1,10 @@
-﻿; xmu-rollcall Windows NSIS installer (current-user, no publisher cert).
+﻿; xmu-hub Windows NSIS installer (current-user, no publisher cert).
 ; Align with xmu-sports: program dir under %LOCALAPPDATA%\Programs\...
 ;
 ; Build via scripts\package-windows.ps1 which passes:
 ;   /DPRODUCT_VERSION=0.1.0
 ;   /DRELEASE_DIR=...\build\windows\x64\runner\Release
-;   /DOUT_FILE=...\dist\xmu-rollcall-0.1.0-windows-x64-setup.exe
+;   /DOUT_FILE=...\dist\xmu-hub-0.1.0-windows-x64-setup.exe
 
 Unicode true
 ManifestDPIAware true
@@ -19,9 +19,9 @@ ManifestDPIAware true
   !error "OUT_FILE must be defined"
 !endif
 
-!define PRODUCT_NAME "厦大签到"
-!define PRODUCT_FOLDER "xmu-rollcall"
-!define MAIN_EXE "xmu_rollcall.exe"
+!define PRODUCT_NAME "鹭汐"
+!define PRODUCT_FOLDER "xmu-hub"
+!define MAIN_EXE "xmu_hub.exe"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_FOLDER}"
 
 Name "${PRODUCT_NAME}"
@@ -58,7 +58,7 @@ SetCompressor /SOLID lzma
 VIProductVersion "${PRODUCT_VERSION}.0"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "${PRODUCT_NAME}"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "FileDescription" "${PRODUCT_NAME}"
-VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "xmu-rollcall"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "MidiAug (xmu-hub)"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "FileVersion" "${PRODUCT_VERSION}"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductVersion" "${PRODUCT_VERSION}"
 
@@ -79,7 +79,7 @@ Function .onInit
   ${EndIf}
   FindWindow $0 "FLUTTER_RUNNER_WIN32_WINDOW" "${PRODUCT_NAME}"
   ${If} $0 != 0
-    MessageBox MB_OK|MB_ICONEXCLAMATION "请先从窗口或系统托盘退出厦大签到，再运行安装程序。" /SD IDOK
+    MessageBox MB_OK|MB_ICONEXCLAMATION "请先从窗口或系统托盘退出鹭汐，再运行安装程序。" /SD IDOK
     Abort
   ${EndIf}
 FunctionEnd
@@ -123,7 +123,7 @@ Section "Install"
 
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "${PRODUCT_NAME}"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${PRODUCT_VERSION}"
-  WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "xmu-rollcall"
+  WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "MidiAug"
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\${MAIN_EXE}"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

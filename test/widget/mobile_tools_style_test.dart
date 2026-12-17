@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/destinations.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/features/campus/campus_tools_page.dart';
-import 'package:xmu_rollcall/features/campus/hubs/campus_academic_hub_page.dart';
-import 'package:xmu_rollcall/features/grades/gpa_page.dart';
-import 'package:xmu_rollcall/features/grades/grade_models.dart';
-import 'package:xmu_rollcall/features/grades/grade_providers.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/features/campus/campus_tools_page.dart';
+import 'package:xmu_hub/features/campus/hubs/campus_academic_hub_page.dart';
+import 'package:xmu_hub/features/grades/gpa_page.dart';
+import 'package:xmu_hub/features/grades/grade_models.dart';
+import 'package:xmu_hub/features/grades/grade_providers.dart';
 import '../fixtures/preview_fonts.dart';
 
 class _Grades extends GradeNotifier {

@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/academic/academic_session.dart';
-import 'package:xmu_rollcall/features/grades/academic_grade_reader.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
+import 'package:xmu_hub/features/grades/academic_grade_reader.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
 
 class GradeAdapter implements HttpClientAdapter {
   GradeAdapter({

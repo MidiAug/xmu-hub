@@ -3,20 +3,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:xmu_rollcall/app/app_settings_glyph.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/app/app_service_symbol.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/update/app_update_section.dart';
-import 'package:xmu_rollcall/features/update/github_update_service.dart';
-import 'package:xmu_rollcall/features/update/app_update_controller.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/update/app_update_section.dart';
+import 'package:xmu_hub/features/update/github_update_service.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
 
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key, this.updateService, this.updateController});
   final UpdateService? updateService;
   final AppUpdateController? updateController;
-  static const repository = 'https://github.com/MidiAug/xmu-rollcall';
+  static const repository = 'https://github.com/MidiAug/xmu-hub';
 
   @override
   State<AboutPage> createState() => _AboutPageState();
@@ -65,7 +65,7 @@ class _AboutPageState extends State<AboutPage> {
             ),
             const SizedBox(height: 14),
             Text(
-              '厦大签到',
+              '鹭汐',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 24,
@@ -105,7 +105,7 @@ class _AboutPageState extends State<AboutPage> {
                 SettingsRow(
                   leading: const AppSettingsGlyph(AppSettingsGlyphKind.code),
                   title: 'GitHub 仓库',
-                  subtitle: 'MidiAug/xmu-rollcall',
+                  subtitle: 'MidiAug/xmu-hub',
                   subtitleMaxLines: 1,
                   onTap: _openRepository,
                   trailing: Tooltip(

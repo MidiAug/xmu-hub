@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
-import 'package:xmu_rollcall/core/config/app_capabilities.dart';
-import 'package:xmu_rollcall/core/network/rate_limiter.dart';
-import 'package:xmu_rollcall/core/network/tron_endpoints.dart';
+import 'package:xmu_hub/core/config/app_capabilities.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/network/tron_endpoints.dart';
 import 'lecture_models.dart';
 export 'lecture_models.dart';
 

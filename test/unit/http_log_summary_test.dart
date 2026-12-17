@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/core/logging/http_log_summary.dart';
-import 'package:xmu_rollcall/core/logging/log_redactor.dart';
+import 'package:xmu_hub/core/logging/http_log_summary.dart';
+import 'package:xmu_hub/core/logging/log_redactor.dart';
 
 void main() {
   group('HttpLogSummary', () {

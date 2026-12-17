@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
 
 /// Cross-module cache invalidation event encoding dependency edges.
 class CacheInvalidationEvent {

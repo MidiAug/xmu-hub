@@ -19,7 +19,7 @@ class DesktopCapture : public flutter::Plugin {
       : registrar_(registrar), root_(GetAncestor(registrar->GetView()->GetNativeWindow(), GA_ROOT)) {
     if (primary) main_window = root_;
     channel_ = std::make_unique<flutter::MethodChannel<Value>>(registrar->messenger(),
-        "xmu_rollcall/desktop_capture", &flutter::StandardMethodCodec::GetInstance());
+        "xmu_hub/desktop_capture", &flutter::StandardMethodCodec::GetInstance());
     channel_->SetMethodCallHandler([this](const auto& call, auto result) {
       if (call.method_name() == "configure") {
         Configure();
@@ -85,7 +85,7 @@ class DesktopCapture : public flutter::Plugin {
  private:
   void Configure() {
     configured_ = true;
-    SetWindowTextW(root_, L"厦大签到 · 扫码签到");
+    SetWindowTextW(root_, L"鹭汐 - 扫码签到");
     LONG_PTR style = GetWindowLongPtr(root_, GWL_STYLE);
     SetWindowLongPtr(root_, GWL_STYLE, (style & ~(WS_CAPTION | WS_MAXIMIZEBOX | WS_MINIMIZEBOX)) | WS_THICKFRAME);
     SetWindowLongPtr(root_, GWL_EXSTYLE, (GetWindowLongPtr(root_, GWL_EXSTYLE) & ~WS_EX_TOOLWINDOW) | WS_EX_APPWINDOW);

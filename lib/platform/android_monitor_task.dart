@@ -1,5 +1,5 @@
-import 'package:xmu_rollcall/features/location/location_validation_store.dart';
-import 'package:xmu_rollcall/features/schedule/schedule_detection.dart';
+import 'package:xmu_hub/features/location/location_validation_store.dart';
+import 'package:xmu_hub/features/schedule/schedule_detection.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -8,19 +8,19 @@ import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:xmu_rollcall/core/identity/device_identity.dart';
-import 'package:xmu_rollcall/core/logging/app_log.dart';
-import 'package:xmu_rollcall/core/logging/ndjson_file_sink.dart';
-import 'package:xmu_rollcall/core/network/tron_http_client.dart';
-import 'package:xmu_rollcall/core/storage/secure_store.dart';
-import 'package:xmu_rollcall/features/monitor/monitor_engine.dart';
-import 'package:xmu_rollcall/features/monitor/automatic_rollcall_answer.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_repository.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
-import 'package:xmu_rollcall/platform/android_monitor_notifications.dart';
-import 'package:xmu_rollcall/platform/android_monitor_platform.dart';
-import 'package:xmu_rollcall/platform/android_monitor_store.dart';
-import 'package:xmu_rollcall/features/location/course_radar_store.dart';
+import 'package:xmu_hub/core/identity/device_identity.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/core/logging/ndjson_file_sink.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/monitor/monitor_engine.dart';
+import 'package:xmu_hub/features/monitor/automatic_rollcall_answer.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_repository.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/platform/android_monitor_notifications.dart';
+import 'package:xmu_hub/platform/android_monitor_platform.dart';
+import 'package:xmu_hub/platform/android_monitor_store.dart';
+import 'package:xmu_hub/features/location/course_radar_store.dart';
 
 String formatMonitorCountdown(DateTime? nextPollAt, {DateTime? now}) {
   final secs = nextPollAt?.difference(now ?? DateTime.now()).inSeconds ?? 0;
@@ -121,7 +121,7 @@ class AndroidMonitorTaskHandler extends TaskHandler {
           await FlutterForegroundTask.stopService();
         } else if (current.length > 1) {
           await AndroidMonitorPlatform.updateCountdown(
-            title: '厦大签到检测中',
+            title: '鹭汐检测中',
             text: '${current.length} 个账号独立检测，发现签到后另发提醒',
             deadlineMs: null,
           );
@@ -593,10 +593,10 @@ class _AndroidAccountMonitorTask {
           : '下次检测倒计时  发现签到后另发提醒';
       await AndroidMonitorPlatform.updateCountdown(
         title: run.diagnosticOnly
-            ? '厦大签到  后台测试'
+            ? '鹭汐  后台测试'
             : _snapshot['discovering'] == false
-            ? '厦大签到  自动签到处理中'
-            : '厦大签到检测中',
+            ? '鹭汐  自动签到处理中'
+            : '鹭汐检测中',
         text: text,
         deadlineMs: run.diagnosticOnly ? (diagnostic?['atMs'] as int?) : ms,
       );

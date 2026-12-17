@@ -1,4 +1,4 @@
-package cn.edu.xmu.rollcall.xmu_rollcall
+package io.github.midiaug.xmu_hub
 
 import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
@@ -34,7 +34,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.plugins.add(AndroidMonitorPlugin())
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xmu_rollcall/update")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xmu_hub/update")
             .setMethodCallHandler(AppUpdateInstaller(this))
     }
 }

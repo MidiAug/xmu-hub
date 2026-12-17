@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/features/ta_grading/ta_models.dart';
+import 'package:xmu_hub/features/ta_grading/ta_models.dart';
 import '../fixtures/ta_http_fixture.dart';
 
 void main() {

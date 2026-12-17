@@ -1,19 +1,19 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/core/cache/cache_policy.dart';
-import 'package:xmu_rollcall/core/cache/course_catalog_store.dart';
-import 'package:xmu_rollcall/core/logging/fetch_log.dart';
-import 'package:xmu_rollcall/core/storage/json_disk_cache.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/homework/homework_models.dart';
-import 'package:xmu_rollcall/features/homework/homework_candidates.dart';
-import 'package:xmu_rollcall/features/homework/homework_providers.dart';
-import 'package:xmu_rollcall/features/homework/homework_submission.dart';
-import 'package:xmu_rollcall/features/homework/homework_cache.dart';
-import 'package:xmu_rollcall/core/cache/cache_revisions.dart';
-import 'package:xmu_rollcall/features/rollcall/course_catalog_providers.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/logging/fetch_log.dart';
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/homework/homework_candidates.dart';
+import 'package:xmu_hub/features/homework/homework_providers.dart';
+import 'package:xmu_hub/features/homework/homework_submission.dart';
+import 'package:xmu_hub/features/homework/homework_cache.dart';
+import 'package:xmu_hub/core/cache/cache_revisions.dart';
+import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 
 final homeworkClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
@@ -98,6 +98,7 @@ class HomeworkOverviewNotifier
     CourseCatalogSnapshot? catalog;
     var failed = 0;
     var needsNetwork = false;
+    final now = ref.read(homeworkClockProvider)();
     var todos = <HomeworkItem>[];
     try {
       if (!cacheOnly) {
@@ -113,7 +114,7 @@ class HomeworkOverviewNotifier
       todos = await ref.read(homeworkTodosProvider.future);
       final todoAt = ref.read(homeworkTodosProvider.notifier).lastUpdatedAt;
       if (todoAt == null ||
-          DateTime.now().difference(todoAt) >= HomeworkTodosNotifier.ttl) {
+          now.difference(todoAt) >= HomeworkTodosNotifier.ttl) {
         needsNetwork = true;
       }
       for (final item in todos) {
@@ -143,7 +144,7 @@ class HomeworkOverviewNotifier
           disk: disk,
           course: course,
           todos: todos,
-          now: DateTime.now(),
+          now: ref.read(homeworkClockProvider)(),
         );
         if (reason != null) needsNetwork = true;
         if (!cacheOnly && reason != null) {
@@ -180,10 +181,7 @@ class HomeworkOverviewNotifier
       failed++;
     }
     final items = mergeHomeworkItems(merged, catalog)
-      ..sort(
-        (a, b) =>
-            (a.dueAt ?? DateTime(9999)).compareTo(b.dueAt ?? DateTime(9999)),
-      );
+      ..sort(compareHomeworkTodos);
     if (failed == 0 && (!cacheOnly || !needsNetwork)) {
       _checkedAt = ref.read(homeworkClockProvider)();
     }

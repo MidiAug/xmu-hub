@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/network/request_failure.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/network/request_failure.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'ta_models.dart';
 
 bool taIsMobile(BuildContext context) => switch (Theme.of(context).platform) {

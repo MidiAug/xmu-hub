@@ -3,9 +3,9 @@ import 'location_validation_store.dart';
 import 'campus_places.dart';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_rollcall/features/location/location_models.dart';
-import 'package:xmu_rollcall/features/location/course_meeting.dart';
-import 'package:xmu_rollcall/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/location/location_models.dart';
+import 'package:xmu_hub/features/location/course_meeting.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 Future<CourseRadarPref?> Function(RollcallItem)
 createAutomaticRadarLocationReader({

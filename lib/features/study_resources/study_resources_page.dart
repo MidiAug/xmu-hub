@@ -2,17 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_rollcall/app/app_page_routes.dart';
-import 'package:xmu_rollcall/app/app_settings_glyph.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/academic/academic_student_profile_provider.dart';
-import 'package:xmu_rollcall/features/auth/auth_controller.dart';
-import 'package:xmu_rollcall/features/browser/campus_website.dart';
-import 'package:xmu_rollcall/features/campus/campus_search_match.dart';
-import 'package:xmu_rollcall/features/github_auth/github_auth_controller.dart';
-import 'package:xmu_rollcall/features/github_auth/github_star_bubble.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
+import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/browser/campus_website.dart';
+import 'package:xmu_hub/features/campus/campus_search_match.dart';
+import 'package:xmu_hub/features/github_auth/github_auth_controller.dart';
+import 'package:xmu_hub/features/github_auth/github_star_bubble.dart';
 
 import 'study_repo_browser_page.dart';
 import 'study_resource_card.dart';

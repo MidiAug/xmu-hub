@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_rollcall/app/app_toast.dart';
-import 'package:xmu_rollcall/app/chrome.dart';
-import 'package:xmu_rollcall/core/theme/app_theme.dart';
-import 'package:xmu_rollcall/core/theme/app_tokens.dart';
-import 'package:xmu_rollcall/features/agenda/agenda_models.dart';
-import 'package:xmu_rollcall/features/agenda/agenda_nudge_bar.dart';
-import 'package:xmu_rollcall/features/agenda/agenda_page.dart';
-import 'package:xmu_rollcall/features/agenda/agenda_providers.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_theme.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/agenda/agenda_models.dart';
+import 'package:xmu_hub/features/agenda/agenda_nudge_bar.dart';
+import 'package:xmu_hub/features/agenda/agenda_page.dart';
+import 'package:xmu_hub/features/agenda/agenda_providers.dart';
 
 import '../fixtures/preview_fonts.dart';
 

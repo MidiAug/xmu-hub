@@ -622,7 +622,7 @@ void main() {
       expect(find.text('设置'), findsNothing);
       expect(find.text('信息学院'), findsNothing);
       expect(find.byType(CircleAvatar), findsNothing);
-      expect(tester.widget<Text>(find.text('测试同学')).style?.fontSize, 16);
+      expect(tester.widget<Text>(find.text('测试同学')).style?.fontSize, 18);
       expect(find.text('退出'), findsNothing);
 
       final container = ProviderScope.containerOf(

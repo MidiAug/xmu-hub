@@ -1,10 +1,17 @@
 import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
+import 'package:xmu_hub/features/campus/today_shortcuts_editor_sheet.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_providers.dart';
+import 'package:xmu_hub/features/homework/homework_badge.dart';
+import 'package:xmu_hub/features/homework/homework_hub_page.dart';
+import 'package:xmu_hub/features/lifestyle/life_services_page.dart';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/core/config/app_capabilities.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/features/auth/auth_models.dart';
@@ -338,19 +345,37 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     final android = platform == TargetPlatform.android;
     final assist = ref.watch(assistControllerProvider);
     final capabilities = ref.watch(appCapabilitiesProvider);
+    final uid = auth.profile?.id;
+    final cachedSchedule = auth.isSignedIn && uid != null
+        ? ref.watch(academicCachedScheduleProvider(uid)).valueOrNull
+        : null;
+    final courseCount = cachedSchedule?.rows
+        .map((r) => r.courseId)
+        .toSet()
+        .length;
+    final homeworkCount = auth.isSignedIn
+        ? ref
+              .watch(homeworkBadgeCountProvider)
+              .whenOrNull(skipLoadingOnReload: true, data: (count) => count)
+        : null;
+    final card = auth.isSignedIn
+        ? ref.watch(campusCardCachedInfoProvider).valueOrNull
+        : null;
+
     Widget row(
-      AppSettingsGlyphKind glyph,
+      IconData icon,
+      AppServiceTone tone,
       String title,
       VoidCallback onTap, {
       Widget? trailing,
     }) => SettingsRow(
-      leading: AppSettingsGlyph(glyph),
+      leading: AppServiceSymbol(icon: icon, size: 30, tone: tone),
       title: title,
       trailing: trailing ?? Icon(AppIcons.right, color: p.muted, size: 18),
       onTap: onTap,
     );
     Widget group(List<Widget> rows) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: SettingsSection(padTop: false, children: rows),
     );
     final appearance = AppShellSelect<ThemePreference>(
@@ -371,7 +396,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       width: double.infinity,
       triggerBuilder: (context, open, toggle, focus) => SettingsRow(
         focusNode: focus,
-        leading: const AppSettingsGlyph(AppSettingsGlyphKind.sun),
+        leading: const AppServiceSymbol(
+          icon: CupertinoIcons.sun_max_fill,
+          size: 30,
+          tone: AppServiceTone.amber,
+        ),
         title: '外观',
         onTap: toggle,
         trailing: Row(
@@ -391,6 +420,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           ref.read(themePreferenceProvider.notifier).set(value),
     );
     final canPop = Navigator.maybeOf(context)?.canPop() ?? false;
+    final radius = BorderRadius.circular(AppMobileUi.panelRadius);
     final body = AppContentColumn(
       child: ColoredBox(
         color: p.mobileCanvas,
@@ -398,102 +428,208 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           controller: _scroll,
           padding: EdgeInsets.only(
             top: 12,
-            bottom: 24 + MediaQuery.paddingOf(context).bottom,
+            bottom: 28 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SettingsSection(
-                padTop: false,
-                children: [
-                  SettingsRow(
-                    key: const ValueKey('android-profile-summary'),
-                    leadingSize: 44,
-                    leading: AppIdentityAvatar(
-                      name: auth.isSignedIn ? auth.profile?.name : null,
-                      size: 44,
+              child: Panel(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppHoverSurface(
+                      key: const ValueKey('android-profile-summary'),
+                      outlined: false,
+                      backgroundColor: Colors.transparent,
+                      borderRadius: auth.isSignedIn
+                          ? BorderRadius.vertical(top: radius.topLeft)
+                          : radius,
+                      padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+                      onTap: () => auth.isSignedIn
+                          ? _showAccount(context)
+                          : showLoginDialog(context),
+                      child: Row(
+                        children: [
+                          AppIdentityAvatar(
+                            name: auth.isSignedIn ? auth.profile?.name : null,
+                            size: 52,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AppTruncatedText(
+                                  auth.isSignedIn ? auth.profile!.name : '未登录',
+                                  style: AppTypography.cardTitle.copyWith(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.ink,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  auth.isSignedIn
+                                      ? ['主账号', auth.profile?.studentNo]
+                                            .whereType<String>()
+                                            .where((v) => v.isNotEmpty)
+                                            .join('  ')
+                                      : subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.caption.copyWith(
+                                    fontSize: 12.5,
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(AppIcons.right, size: 16, color: p.subtle),
+                        ],
+                      ),
                     ),
-                    title: auth.isSignedIn ? auth.profile!.name : '未登录',
-                    subtitle: auth.isSignedIn
-                        ? ['主账号', auth.profile?.studentNo]
-                              .whereType<String>()
-                              .where((v) => v.isNotEmpty)
-                              .join('  ')
-                        : subtitle,
-                    trailing: Icon(AppIcons.right, size: 18, color: p.muted),
-                    onTap: () => auth.isSignedIn
-                        ? _showAccount(context)
-                        : showLoginDialog(context),
-                  ),
-                ],
+                    if (auth.isSignedIn) ...[
+                      Divider(height: 1, thickness: 1, color: p.divider),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _ProfileStatCell(
+                                label: '本学期课程',
+                                value: courseCount == null
+                                    ? '—'
+                                    : '$courseCount 门',
+                                onTap: () => AppPageRoutes.push(
+                                  context,
+                                  const CoursesPage(),
+                                ),
+                              ),
+                            ),
+                            Container(width: 1, height: 24, color: p.divider),
+                            Expanded(
+                              child: _ProfileStatCell(
+                                label: '待办作业',
+                                value: homeworkCount == null
+                                    ? '—'
+                                    : '$homeworkCount 项',
+                                highlight: (homeworkCount ?? 0) > 0,
+                                onTap: () => AppPageRoutes.push(
+                                  context,
+                                  const HomeworkHubPage(),
+                                ),
+                              ),
+                            ),
+                            Container(width: 1, height: 24, color: p.divider),
+                            Expanded(
+                              child: _ProfileStatCell(
+                                label: '校园卡',
+                                value: card == null
+                                    ? '—'
+                                    : '¥${card.balanceYuan.toStringAsFixed(2)}',
+                                onTap: () => AppPageRoutes.push(
+                                  context,
+                                  const LifeServicesPage(),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
-              group([
+            group([
+              row(
+                AppIcons.serviceCalendar,
+                AppServiceTone.primary,
+                '本学期课表',
+                () => AppPageRoutes.push(context, const CoursesPage()),
+              ),
+              row(
+                CupertinoIcons.square_grid_2x2_fill,
+                AppServiceTone.indigo,
+                '今日快捷入口',
+                () => showTodayShortcutsEditor(context),
+              ),
+              row(
+                AppIcons.serviceMap,
+                AppServiceTone.emerald,
+                '地点管理',
+                () => AppPageRoutes.push(context, const SavedLocationsPage()),
+              ),
+              if (capabilities.assistIdentities)
                 row(
-                  AppSettingsGlyphKind.calendar,
-                  '本学期课表',
-                  () => AppPageRoutes.push(context, const CoursesPage()),
-                ),
-                row(
-                  AppSettingsGlyphKind.mapPin,
-                  '地点管理',
-                  () => AppPageRoutes.push(context, const SavedLocationsPage()),
-                ),
-                if (capabilities.assistIdentities)
-                  row(
-                    AppSettingsGlyphKind.user,
-                    '协助同学',
-                    () =>
-                        AppPageRoutes.push(context, const SettingsAssistPage()),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          assist.ready
-                              ? '已导入 ${assist.identities.length} 人'
-                              : '…',
-                          style: AppTypography.body.copyWith(color: p.muted),
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(AppIcons.right, size: 18, color: p.muted),
-                      ],
-                    ),
+                  CupertinoIcons.person_2_fill,
+                  AppServiceTone.teal,
+                  '协助同学',
+                  () => AppPageRoutes.push(context, const SettingsAssistPage()),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        assist.ready ? '已导入 ${assist.identities.length} 人' : '…',
+                        style: AppTypography.body.copyWith(color: p.muted),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(AppIcons.right, size: 18, color: p.muted),
+                    ],
                   ),
-                if (!capabilities.assistIdentities &&
-                    assist.identities.isNotEmpty)
-                  _legacyAssistCleanup(assist),
-              ]),
-              if ({
-                TargetPlatform.windows,
-                TargetPlatform.macOS,
-                TargetPlatform.linux,
-              }.contains(platform))
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: StartupSettings(),
                 ),
-              group([
-                appearance,
-                if (android && capabilities.backgroundMonitor)
-                  row(
-                    AppSettingsGlyphKind.bell,
-                    '后台提醒',
-                    () => AppPageRoutes.push(
-                      context,
-                      const NotificationSettingsPage(),
-                    ),
-                  ),
+              if (!capabilities.assistIdentities &&
+                  assist.identities.isNotEmpty)
+                _legacyAssistCleanup(assist),
+            ]),
+            if ({
+              TargetPlatform.windows,
+              TargetPlatform.macOS,
+              TargetPlatform.linux,
+            }.contains(platform))
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: StartupSettings(),
+              ),
+            group([
+              appearance,
+              if (android && capabilities.backgroundMonitor)
                 row(
-                  AppSettingsGlyphKind.database,
-                  '数据与诊断',
-                  () => AppPageRoutes.push(context, const SettingsDataPage()),
+                  AppIcons.serviceNotices,
+                  AppServiceTone.primary,
+                  '后台提醒',
+                  () => AppPageRoutes.push(
+                    context,
+                    const NotificationSettingsPage(),
+                  ),
                 ),
-                const AboutSettingsRow(),
-              ]),
-            ],
-          ),
+              row(
+                CupertinoIcons.tray_full_fill,
+                AppServiceTone.teal,
+                '数据与诊断',
+                () => AppPageRoutes.push(context, const SettingsDataPage()),
+              ),
+              const AboutSettingsRow(),
+            ]),
+            Padding(
+              padding: const EdgeInsets.only(top: 24, bottom: 8),
+              child: Center(
+                child: Text(
+                  '鹭汐  XMU Hub',
+                  style: AppTypography.caption.copyWith(
+                    fontSize: 12,
+                    color: p.subtle,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-      );
+      ),
+    );
     if (canPop) {
       return SubpageScaffold(title: '设置', body: body);
     }
@@ -719,6 +855,58 @@ class _AccountManagementPage extends ConsumerWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ProfileStatCell extends StatelessWidget {
+  const _ProfileStatCell({
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.highlight = false,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return AppHoverSurface(
+      outlined: false,
+      backgroundColor: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w700,
+              color: highlight ? p.primary : p.ink,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.caption.copyWith(
+              fontSize: 11.5,
+              color: p.muted,
+            ),
+          ),
+        ],
       ),
     );
   }

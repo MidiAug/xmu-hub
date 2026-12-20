@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/text/html_plain_text.dart';
 
 import 'notice_models.dart';
@@ -26,7 +27,9 @@ class CampusNoticeClient {
                 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
               },
             ),
-          );
+          ) {
+    attachCampusHttpGuards(_dio, sendTimeout: const Duration(seconds: 10));
+  }
 
   final Dio _dio;
   final bool _ownsDio;

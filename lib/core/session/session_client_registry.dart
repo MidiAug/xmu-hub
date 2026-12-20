@@ -54,6 +54,7 @@ class SessionClientRegistry {
     final client = _clients.remove(key.storageId);
     if (client != null) {
       await client.clearSession();
+      client.dio.close(force: true);
     } else {
       await store.delete(key.secureCookieKey);
     }

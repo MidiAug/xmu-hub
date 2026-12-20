@@ -1,11 +1,22 @@
 import 'dart:async';
 import 'dart:collection';
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
+import 'package:flutter/foundation.dart';
+import 'package:xmu_hub/core/logging/app_log_dio_interceptor.dart';
 
 enum RequestPriority { background, normal, submission }
 
+class _ActiveSlot {
+  _ActiveSlot(this.background);
+  final bool background;
+  bool held = true;
+}
+
 /// Shared start-rate gate with bounded concurrency and priority for submissions.
 class RateLimiter {
+  static final Object _slotZoneKey = Object();
+
   RateLimiter({
     this.maxPerMinute = 30,
     this.minInterval = const Duration(milliseconds: 200),
@@ -72,16 +83,81 @@ class RateLimiter {
       if (index == null) return;
       final request = _pending.removeAt(index);
       final background = request.priority == RequestPriority.background;
+      final slot = _ActiveSlot(background);
       _active++;
       if (background) _activeBackground++;
       unawaited(
-        request.run().whenComplete(() {
-          _active--;
-          if (background) _activeBackground--;
+        runZoned(
+          request.run,
+          zoneValues: {_slotZoneKey: (limiter: this, slot: slot)},
+        ).whenComplete(() {
+          if (slot.held) {
+            slot.held = false;
+            _active--;
+            if (background) _activeBackground--;
+          }
           _drain();
         }),
       );
     }
+  }
+
+  /// Releases the current concurrency slot (if held by this limiter) while
+  /// sleeping for [delay], then re-acquires a slot and start-rate budget.
+  /// Prevents background 429/5xx retries from starving high-priority requests.
+  Future<void> pauseDuringBackoff(
+    Duration delay, {
+    CancelToken? cancelToken,
+    RequestPriority priority = RequestPriority.normal,
+  }) async {
+    final activeEntry =
+        Zone.current[_slotZoneKey] as ({RateLimiter limiter, _ActiveSlot slot})?;
+    final slot =
+        activeEntry != null && identical(activeEntry.limiter, this)
+        ? activeEntry.slot
+        : null;
+    if (slot != null && slot.held) {
+      slot.held = false;
+      _active--;
+      if (slot.background) _activeBackground--;
+      _drain();
+    }
+    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    await Future.any<void>([
+      Future<void>.delayed(delay),
+      if (cancelToken != null)
+        cancelToken.whenCancel.then<void>((error) => throw error),
+    ]);
+    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    if (slot != null) {
+      final acquired = Completer<void>();
+      final effectivePriority =
+          slot.background ? RequestPriority.background : priority;
+      late final _PendingRequest waiter;
+      waiter = _PendingRequest(effectivePriority, () async {
+        // Transfer the newly drained slot back to the caller's existing handle.
+        slot.held = true;
+        if (!acquired.isCompleted) acquired.complete();
+        // Wait until the caller finishes; the original schedule() whenComplete
+        // will release `slot.held`, so return immediately without double-release.
+      });
+      final cancellation = cancelToken?.whenCancel.asStream().listen((error) {
+        _pending.remove(waiter);
+        if (!acquired.isCompleted) acquired.completeError(error);
+      });
+      _pending.add(waiter);
+      _drain();
+      try {
+        await acquired.future;
+      } finally {
+        unawaited(cancellation?.cancel());
+      }
+      // _drain() incremented _active for waiter and will decrement when waiter
+      // completes; compensate so slot.held owns exactly 1 active count.
+      _active++;
+      if (slot.background) _activeBackground++;
+    }
+    await waitForStart(cancelToken: cancelToken, priority: priority);
   }
 
   /// Admission checks are synchronous until the sleep, so no lock is held while
@@ -129,4 +205,104 @@ class _PendingRequest {
   _PendingRequest(this.priority, this.run);
   final RequestPriority priority;
   final Future<void> Function() run;
+}
+
+/// Process-wide per-host & XMU Unified Auth (`ids.xmu.edu.cn`) start-rate gate.
+///
+/// Ensures independent feature clients cannot concurrently hammer SSO or any
+/// single campus backend during startup prewarm or rapid page switches.
+class HostRateGate {
+  HostRateGate._();
+  static final HostRateGate instance = HostRateGate._();
+
+  static const String ssoHost = 'ids.xmu.edu.cn';
+
+  final Map<String, RateLimiter> _limiters = {};
+
+  RateLimiter limiterForHost(String rawHost) {
+    final host = rawHost.trim().toLowerCase();
+    return _limiters.putIfAbsent(host, () {
+      if (host == ssoHost) {
+        return RateLimiter(
+          maxPerMinute: 20,
+          minInterval: const Duration(milliseconds: 350),
+          maxConcurrent: 1,
+          foregroundReserve: 4,
+        );
+      }
+      if (host.endsWith('.xmu.edu.cn') || host == 'xmu.edu.cn') {
+        return RateLimiter(
+          maxPerMinute: 45,
+          minInterval: const Duration(milliseconds: 150),
+          maxConcurrent: 3,
+          foregroundReserve: 6,
+        );
+      }
+      return RateLimiter(
+        maxPerMinute: 60,
+        minInterval: const Duration(milliseconds: 100),
+        maxConcurrent: 4,
+        foregroundReserve: 6,
+      );
+    });
+  }
+
+  Future<void> waitForHost(
+    String host, {
+    CancelToken? cancelToken,
+    RequestPriority priority = RequestPriority.normal,
+  }) {
+    if (host.trim().isEmpty) return Future<void>.value();
+    return limiterForHost(
+      host,
+    ).waitForStart(cancelToken: cancelToken, priority: priority);
+  }
+
+  @visibleForTesting
+  void reset() => _limiters.clear();
+}
+
+/// Dio interceptor enforcing [HostRateGate] on real IO connections.
+class HostRateLimitInterceptor extends Interceptor {
+  HostRateLimitInterceptor(this._dio, {HostRateGate? gate})
+    : _gate = gate ?? HostRateGate.instance;
+
+  final Dio _dio;
+  final HostRateGate _gate;
+
+  @override
+  Future<void> onRequest(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
+    // Skip synthetic mock adapters in unit tests; enforce on all real sockets.
+    if (_dio.httpClientAdapter is! IOHttpClientAdapter) {
+      return handler.next(options);
+    }
+    try {
+      await _gate.waitForHost(
+        options.uri.host,
+        cancelToken: options.cancelToken,
+      );
+      handler.next(options);
+    } on DioException catch (e) {
+      handler.reject(e);
+    }
+  }
+}
+
+/// Attaches the shared XMU SSO/host rate gate, `sendTimeout`, and metadata-only
+/// [AppLogDioInterceptor] to a campus feature [Dio] instance.
+void attachCampusHttpGuards(
+  Dio dio, {
+  bool logRequests = true,
+  Duration sendTimeout = const Duration(seconds: 20),
+}) {
+  dio.options.sendTimeout ??= sendTimeout;
+  if (!dio.interceptors.any((i) => i is HostRateLimitInterceptor)) {
+    dio.interceptors.insert(0, HostRateLimitInterceptor(dio));
+  }
+  if (logRequests && !dio.interceptors.any((i) => i is AppLogDioInterceptor)) {
+    dio.interceptors.add(AppLogDioInterceptor(logAllHosts: true));
+  }
 }

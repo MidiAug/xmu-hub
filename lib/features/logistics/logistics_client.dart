@@ -58,6 +58,7 @@ class LogisticsClient {
     this.dio.options.connectTimeout = const Duration(seconds: 20);
     this.dio.options.receiveTimeout = const Duration(seconds: 30);
     this.dio.interceptors.add(CookieManager(jar));
+    attachCampusHttpGuards(this.dio);
   }
   final Dio dio;
   final RateLimiter limiter;

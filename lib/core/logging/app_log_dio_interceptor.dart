@@ -5,8 +5,15 @@ import 'package:xmu_hub/core/logging/log_redactor.dart';
 
 /// Path-aware HTTP diagnostics → [AppLog]. Does not pass Dio objects through.
 class AppLogDioInterceptor extends Interceptor {
+  AppLogDioInterceptor({this.logAllHosts = false});
+
+  /// When true, emits metadata-only `http.*` logs for every host/path
+  /// (never body/cookies) so non-TronClass campus clients are observable.
+  final bool logAllHosts;
+
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    options.extra.remove('_applog_error_logged');
     options.extra.putIfAbsent('requestId', AppLog.newOpId);
     options.extra.putIfAbsent(
       '_applog_total_t0',
@@ -24,6 +31,7 @@ class AppLogDioInterceptor extends Interceptor {
         fields: {
           'requestId': options.extra['requestId'],
           'queueMs': options.extra['queueMs'],
+          'host': options.uri.host,
           'method': options.method,
           'path': _cleanPath(options.uri),
           'query': HttpLogSummary.filterQuery(options.uri),
@@ -55,6 +63,7 @@ class AppLogDioInterceptor extends Interceptor {
         fields: {
           'requestId': options.extra['requestId'],
           'queueMs': options.extra['queueMs'],
+          'host': options.uri.host,
           'method': options.method,
           'path': path,
           'status': response.statusCode,
@@ -74,7 +83,8 @@ class AppLogDioInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     final options = err.requestOptions;
-    if (_shouldLog(options)) {
+    if (_shouldLog(options) && options.extra['_applog_error_logged'] != true) {
+      options.extra['_applog_error_logged'] = true;
       final t0 = options.extra['_applog_t0'] as int?;
       final latency = t0 == null
           ? null
@@ -92,6 +102,7 @@ class AppLogDioInterceptor extends Interceptor {
         fields: {
           'requestId': options.extra['requestId'],
           'queueMs': options.extra['queueMs'],
+          'host': options.uri.host,
           'method': options.method,
           'path': path,
           'status': err.response?.statusCode,
@@ -115,6 +126,7 @@ class AppLogDioInterceptor extends Interceptor {
   }
 
   bool _shouldLog(RequestOptions options) {
+    if (logAllHosts) return true;
     return HttpLogSummary.shouldLog(
       path: options.uri.path,
       opId: options.extra['opId'] as String?,

@@ -836,9 +836,14 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
       return const [];
     }
 
-    for (final id in ids) {
-      final snap = await CourseRollcallsStore.read(userId, id);
-      if (revision != _revision) return const [];
+    final idList = ids.toList(growable: false);
+    final snaps = await Future.wait([
+      for (final id in idList) CourseRollcallsStore.read(userId, id),
+    ]);
+    if (revision != _revision) return const [];
+    for (var i = 0; i < idList.length; i++) {
+      final id = idList[i];
+      final snap = snaps[i];
       if (snap != null) {
         _courseSnaps[id] = snap.courseTitle.isEmpty && titles[id] != null
             ? snap.copyWith(courseTitle: titles[id])
@@ -965,10 +970,14 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
     final catalog = ref.read(_catalogProvider).valueOrNull;
     final titles = catalog?.attendanceTitlesById ?? <String, String>{};
     _attendanceCourseIds = titles.keys.toSet();
-    for (final id in titles.keys) {
-      // Session prior shares this store and may have fetched since page build.
-      final disk = await CourseRollcallsStore.read(uid, id);
-      if (revision != _revision) return;
+    final titleIds = titles.keys.toList(growable: false);
+    final diskSnaps = await Future.wait([
+      for (final id in titleIds) CourseRollcallsStore.read(uid, id),
+    ]);
+    if (revision != _revision) return;
+    for (var i = 0; i < titleIds.length; i++) {
+      final id = titleIds[i];
+      final disk = diskSnaps[i];
       if (disk != null) _courseSnaps[id] = disk;
       _courseSnaps.putIfAbsent(
         id,

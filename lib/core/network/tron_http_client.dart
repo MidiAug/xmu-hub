@@ -66,6 +66,7 @@ class TronHttpClient {
     _dio.options
       ..baseUrl = TronEndpoints.baseUrl
       ..connectTimeout = const Duration(seconds: 20)
+      ..sendTimeout = const Duration(seconds: 20)
       ..receiveTimeout = const Duration(seconds: 30)
       ..headers = {
         'User-Agent': TronEndpoints.userAgent,
@@ -73,6 +74,7 @@ class TronHttpClient {
       };
     _dio.interceptors
       ..clear()
+      ..add(HostRateLimitInterceptor(_dio))
       ..add(CookieManager(_jar!))
       ..add(
         InterceptorsWrapper(

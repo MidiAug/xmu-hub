@@ -23,6 +23,7 @@ Future<void> main(List<String> arguments) async {
     () async {
       WidgetsFlutterBinding.ensureInitialized();
       if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+        PaintingBinding.instance.imageCache.maximumSizeBytes = 50 << 20;
         final view =
             WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
         if (view != null &&

@@ -197,6 +197,7 @@ class StudentAffairsClient {
     this.dio.interceptors.add(CookieManager(jar));
     this.dio.options.connectTimeout = const Duration(seconds: 20);
     this.dio.options.receiveTimeout = const Duration(seconds: 35);
+    attachCampusHttpGuards(this.dio);
   }
 
   static final origin = Uri.parse('https://xmuxg.xmu.edu.cn');

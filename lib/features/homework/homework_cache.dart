@@ -65,12 +65,19 @@ Future<CachedHomeworkSnapshot> readCachedHomework(
     for (final row in todos?.items ?? <Map<String, dynamic>>[])
       HomeworkItem.fromJson(row),
   ];
-  for (final course
-      in catalog?.courses.where((c) => !c.isTeaching) ?? <CatalogCourse>[]) {
-    final cid = int.tryParse(course.id);
-    if (cid == null) continue;
-    totalCourses++;
-    final disk = await JsonDiskCache.readList('course_homework_${uid}_$cid');
+  final studentCourses = [
+    for (final course
+        in catalog?.courses.where((c) => !c.isTeaching) ?? <CatalogCourse>[])
+      if (int.tryParse(course.id) != null) (course: course, cid: int.parse(course.id)),
+  ];
+  totalCourses = studentCourses.length;
+  final disks = await Future.wait([
+    for (final entry in studentCourses)
+      JsonDiskCache.readList('course_homework_${uid}_${entry.cid}'),
+  ]);
+  for (var i = 0; i < studentCourses.length; i++) {
+    final entry = studentCourses[i];
+    final disk = disks[i];
     if (disk != null) {
       cachedCourses++;
       if (lastUpdatedAt == null || disk.fetchedAt.isAfter(lastUpdatedAt)) {
@@ -81,7 +88,7 @@ Future<CachedHomeworkSnapshot> readCachedHomework(
       items.add(
         HomeworkItem.fromJson(
           row,
-        ).copyWith(courseId: cid, courseName: course.title),
+        ).copyWith(courseId: entry.cid, courseName: entry.course.title),
       );
     }
   }
@@ -114,19 +121,24 @@ Future<CachedHomeworkSnapshot> readPendingCachedHomework(
   CourseCatalogSnapshot? catalog,
 ) async {
   final homework = await readCachedHomework(uid, catalog);
+  final candidates = [
+    for (final item in homework.items)
+      if (isOpenHomeworkCandidate(item)) item,
+  ];
+  final submissions = await Future.wait([
+    for (final item in candidates)
+      JsonDiskCache.readList('homework_submission_${uid}_${item.id}'),
+  ]);
   final pending = <HomeworkItem>[];
-  for (final item in homework.items) {
-    if (!isOpenHomeworkCandidate(item)) continue;
-    final submission = await JsonDiskCache.readList(
-      'homework_submission_${uid}_${item.id}',
-    );
+  for (var i = 0; i < candidates.length; i++) {
+    final submission = submissions[i];
     if (submission != null &&
         submission.items.isNotEmpty &&
         HomeworkSubmissionState.fromJson(submission.items.first).submission ==
             HomeworkSubmission.submitted) {
       continue;
     }
-    pending.add(item);
+    pending.add(candidates[i]);
   }
   return (
     items: pending,

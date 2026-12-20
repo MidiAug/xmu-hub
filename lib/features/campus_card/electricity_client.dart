@@ -490,6 +490,7 @@ class ElectricityClient {
     this.dio.interceptors.add(CookieManager(CookieJar()));
     this.dio.options.connectTimeout = const Duration(seconds: 15);
     this.dio.options.receiveTimeout = const Duration(seconds: 25);
+    attachCampusHttpGuards(this.dio);
   }
   static const endpoint =
       'https://elec.xmu.edu.cn/PdmlWebSetup/Pages/SMSMain.aspx';

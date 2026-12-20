@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Injectable clock for cache freshness, throttling, and backoff calculations.
@@ -277,8 +279,18 @@ class CacheRuntimeState {
   DateTime? backoffUntil;
   int consecutiveAutoFailures = 0;
   int unchangedStreak = 0;
-  String? lastContentHash;
+  String? _lastContentHash;
   DateTime? lastMutationAt;
+
+  String? get lastContentHash => _lastContentHash;
+
+  set lastContentHash(String? value) {
+    if (value == null || value.length <= 64) {
+      _lastContentHash = value;
+    } else {
+      _lastContentHash = sha256.convert(utf8.encode(value)).toString();
+    }
+  }
 
   void resetBackoffAndStreak() {
     backoffUntil = null;

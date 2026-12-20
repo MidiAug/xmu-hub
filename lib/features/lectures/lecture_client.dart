@@ -24,6 +24,7 @@ class LectureClient {
        limiter = limiter ?? RateLimiter() {
     this.dio.options.connectTimeout = const Duration(seconds: 15);
     this.dio.options.receiveTimeout = const Duration(seconds: 25);
+    attachCampusHttpGuards(this.dio);
   }
   static final origin = Uri.parse('http://unify.xmu.edu.cn');
   static final authorizationEntry = origin.resolve('/r/RcR21D');

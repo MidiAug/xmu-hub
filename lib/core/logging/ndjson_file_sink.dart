@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path_provider/path_provider.dart';
 import 'package:xmu_hub/core/logging/log_record.dart';
 
-/// Serial NDJSON file sink with rotation and retention.
+/// Serial NDJSON file sink with rotation, retention, and debounced flush.
 class NdjsonFileSink {
   NdjsonFileSink({
     Directory? logsDir,
@@ -13,6 +14,7 @@ class NdjsonFileSink {
     this.maxTotalBytes = 8 * 1048576,
     this.maxAge = const Duration(days: 7),
     this.activeFileName = 'app.ndjson',
+    this.flushInterval = const Duration(milliseconds: 500),
   }) : _injectedDir = logsDir;
 
   final Directory? _injectedDir;
@@ -20,12 +22,15 @@ class NdjsonFileSink {
   final int maxTotalBytes;
   final Duration maxAge;
   final String activeFileName;
+  final Duration flushInterval;
 
   Directory? _dir;
   IOSink? _ioSink;
   File? _activeFile;
   int _activeBytes = 0;
   Future<void> _chain = Future.value();
+  Timer? _flushTimer;
+  bool _dirty = false;
 
   bool healthy = true;
   int droppedCount = 0;
@@ -53,16 +58,27 @@ class NdjsonFileSink {
 
   Future<void> open() => enqueue(() => _openActive(reopen: true));
 
+  void _scheduleFlush() {
+    if (_flushTimer != null) return;
+    _flushTimer = Timer(flushInterval, () {
+      _flushTimer = null;
+      if (_dirty) unawaited(flush());
+    });
+  }
+
   Future<void> appendLine(String line) => enqueue(() async {
         await _ensureOpen();
         try {
           _ioSink!.writeln(line);
-          await _ioSink!.flush();
+          _dirty = true;
           // Dart IOSink.writeln always writes a single '\n' byte.
           _activeBytes += utf8.encode(line).length + 1;
           final rotated = await _rotateIfNeeded();
           if (rotated) {
+            _dirty = false;
             await _enforceRetention();
+          } else {
+            _scheduleFlush();
           }
         } catch (_) {
           healthy = false;
@@ -72,34 +88,57 @@ class NdjsonFileSink {
       });
 
   Future<void> flush() => enqueue(() async {
+        _flushTimer?.cancel();
+        _flushTimer = null;
+        if (!_dirty && _ioSink == null) return;
         await _ioSink?.flush();
+        _dirty = false;
       });
+
+  static ({List<LogRecord> records, int corrupt}) _parseLinesNewestFirst(
+    String text,
+    int remaining,
+  ) {
+    final lines = const LineSplitter().convert(text);
+    final parsed = <LogRecord>[];
+    var corrupt = 0;
+    for (var i = lines.length - 1; i >= 0; i--) {
+      if (parsed.length >= remaining) break;
+      final rec = LogRecord.tryParse(lines[i]);
+      if (rec == null) {
+        if (lines[i].trim().isNotEmpty) corrupt++;
+        continue;
+      }
+      parsed.add(rec);
+    }
+    return (records: parsed, corrupt: corrupt);
+  }
 
   /// Newest-first valid records from all NDJSON files (active + rotated).
   Future<List<LogRecord>> readNewest({required int limit}) =>
       enqueue(() async {
         await _ensureOpen();
+        if (_dirty) {
+          await _ioSink?.flush();
+          _dirty = false;
+        }
         final files = await _listNdjsonNewestFirst();
         final out = <LogRecord>[];
         for (final file in files) {
           if (out.length >= limit) break;
-          List<String> lines;
+          String text;
           try {
-            final text = await file.readAsString();
-            lines = const LineSplitter().convert(text);
+            text = await file.readAsString();
           } catch (_) {
             corruptLineCount++;
             continue;
           }
-          for (var i = lines.length - 1; i >= 0; i--) {
-            if (out.length >= limit) break;
-            final rec = LogRecord.tryParse(lines[i]);
-            if (rec == null) {
-              if (lines[i].trim().isNotEmpty) corruptLineCount++;
-              continue;
-            }
-            out.add(rec);
-          }
+          final remaining = limit - out.length;
+          final result = text.length > 16384
+              ? await Isolate.run(() => _parseLinesNewestFirst(text, remaining))
+              : _parseLinesNewestFirst(text, remaining);
+          corruptLineCount += result.corrupt;
+          out.addAll(result.records);
         }
         return out;
       });
@@ -127,7 +166,10 @@ class NdjsonFileSink {
       });
 
   Future<void> close() => enqueue(() async {
+        _flushTimer?.cancel();
+        _flushTimer = null;
         await _ioSink?.flush();
+        _dirty = false;
         await _ioSink?.close();
         _ioSink = null;
       });

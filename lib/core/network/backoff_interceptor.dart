@@ -5,6 +5,8 @@ import 'package:xmu_hub/core/network/rate_limiter.dart';
 
 /// On 429 / 5xx, delay then retry using the same [Dio] (keeps CookieJar).
 class BackoffInterceptor extends Interceptor {
+  static const maxRetryAfter = Duration(seconds: 60);
+
   BackoffInterceptor(
     this._dio, {
     this.maxRetries = 3,
@@ -67,16 +69,20 @@ class BackoffInterceptor extends Interceptor {
           }
         }
         if (serverDelay != null && serverDelay > retryDelay) {
-          retryDelay = serverDelay;
+          retryDelay = serverDelay > maxRetryAfter ? maxRetryAfter : serverDelay;
         }
       }
       final token = opts.cancelToken;
       if (token?.isCancelled == true) throw token!.cancelError!;
-      await Future.any<void>([
-        Future<void>.delayed(retryDelay),
-        if (token != null) token.whenCancel.then<void>((error) => throw error),
-      ]);
-      await rateLimiter?.waitForStart(cancelToken: token);
+      if (rateLimiter != null) {
+        await rateLimiter!.pauseDuringBackoff(retryDelay, cancelToken: token);
+      } else {
+        await Future.any<void>([
+          Future<void>.delayed(retryDelay),
+          if (token != null)
+            token.whenCancel.then<void>((error) => throw error),
+        ]);
+      }
       if (token?.isCancelled == true) throw token!.cancelError!;
       opts.extra['backoff_attempt'] = prior + 1;
       final response = await _dio.fetch(opts);

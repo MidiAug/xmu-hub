@@ -98,6 +98,11 @@ abstract final class AppLog {
     _lifecycle = AppLifecycleListener(
       onStateChange: (state) {
         event('app.lifecycle', level: 'D', fields: {'state': state.name});
+        if (state == AppLifecycleState.paused ||
+            state == AppLifecycleState.inactive ||
+            state == AppLifecycleState.detached) {
+          unawaited(flush());
+        }
       },
     );
   }
@@ -141,9 +146,9 @@ abstract final class AppLog {
       fields: redacted,
     );
     if (!_ready) {
-      _pending.insert(0, record);
+      _pending.add(record);
       if (_pending.length > _pendingCap) {
-        _pending.removeLast();
+        _pending.removeAt(0);
         _pendingDropped++;
       }
       if (kDebugMode) {

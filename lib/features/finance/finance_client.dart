@@ -317,6 +317,7 @@ class FinanceClient {
     this.dio.interceptors.add(CookieManager(jar));
     this.dio.options.connectTimeout = const Duration(seconds: 20);
     this.dio.options.receiveTimeout = const Duration(seconds: 30);
+    attachCampusHttpGuards(this.dio);
   }
 
   static final origin = Uri.parse('https://cwcxsjf.xmu.edu.cn');

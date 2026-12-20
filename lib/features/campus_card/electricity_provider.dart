@@ -155,6 +155,7 @@ class ElectricityNotifier
         areaChoices,
         campus: dorm.campus,
         area: dorm.area,
+        building: dorm.building,
       );
       if (area == null) {
         AppLog.event(

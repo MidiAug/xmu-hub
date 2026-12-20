@@ -135,6 +135,14 @@ void main() {
       ElectricityClient.matchAreaHint(
         areas,
         campus: '翔安校区',
+        area: '笃行片区',
+      )?.id,
+      '40',
+    );
+    expect(
+      ElectricityClient.matchAreaHint(
+        areas,
+        campus: '翔安校区',
         area: '映雪园区',
       )?.id,
       '52',

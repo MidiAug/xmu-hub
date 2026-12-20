@@ -175,15 +175,22 @@ class ElectricityClient {
     List<CardChoice> choices, {
     required String campus,
     required String area,
+    String building = '',
   }) {
     String clean(String value) {
       var text = value
           .replaceAll(RegExp(r'[\s\-_/（）()]'), '')
           .replaceAll('学生公寓', '')
+          .replaceAll('博士后公寓', '博士后')
           .replaceAll('公寓', '')
           .replaceAll('校区', '')
+          .replaceAll('生活区', '')
+          .replaceAll('宿舍区', '')
+          .replaceAll('片区', '')
           .replaceAll('园区', '')
-          .replaceAll(RegExp(r'[一二三四]期'), '');
+          .replaceAll('宿舍', '')
+          .replaceAll('新区', '')
+          .replaceAll(RegExp(r'[一二四]期'), '');
       if (text.length > 2 && (text.endsWith('区') || text.endsWith('园'))) {
         text = text.substring(0, text.length - 1);
       }
@@ -194,19 +201,37 @@ class ElectricityClient {
     final targetCampus = clean(campus);
     if (targetArea.isEmpty) return null;
 
-    final byArea = choices.where((v) {
+    List<CardChoice> narrowByCampus(List<CardChoice> list) {
+      if (list.length <= 1 || targetCampus.isEmpty) return list;
+      final narrowed = list
+          .where((v) => clean(v.path.join()).contains(targetCampus))
+          .toList();
+      return narrowed.isEmpty ? list : narrowed;
+    }
+
+    var candidates = choices.where((v) {
       final full = clean(v.path.join());
       final leaf = clean(v.name);
       return leaf == targetArea ||
           full.endsWith(targetArea) ||
           full.contains(targetArea);
     }).toList();
-    if (byArea.length == 1) return byArea.single;
-    if (byArea.length > 1 && targetCampus.isNotEmpty) {
-      final narrowed = byArea
-          .where((v) => clean(v.path.join()).contains(targetCampus))
-          .toList();
-      if (narrowed.length == 1) return narrowed.single;
+    candidates = narrowByCampus(candidates);
+    if (candidates.length == 1) return candidates.single;
+
+    // Handle multi-subzone areas like 翔安三期H区 / 翔安三期K区 using building letter.
+    if (candidates.length > 1 && building.isNotEmpty) {
+      final letters = RegExp(r'[A-Za-z]+')
+          .allMatches(building)
+          .map((m) => m[0]!.toUpperCase())
+          .toSet();
+      if (letters.length == 1) {
+        final letter = letters.single;
+        final byLetter = candidates
+            .where((v) => v.name.toUpperCase().contains(letter))
+            .toList();
+        if (byLetter.length == 1) return byLetter.single;
+      }
     }
     return null;
   }
@@ -252,8 +277,10 @@ class ElectricityClient {
     CardChoice source, {
     bool sameDirectory = false,
   }) {
-    String normal(String value) =>
-        value.replaceAll('园区', '').replaceAll(RegExp(r'[\s#号楼幢栋]'), '');
+    String normal(String value) => value
+        .replaceAll('片区', '')
+        .replaceAll('园区', '')
+        .replaceAll(RegExp(r'[\s#号楼幢栋]'), '');
     var building = buildings
         .where(
           (v) =>

@@ -5,11 +5,18 @@ import 'package:xmu_hub/core/logging/log_redactor.dart';
 
 /// Path-aware HTTP diagnostics → [AppLog]. Does not pass Dio objects through.
 class AppLogDioInterceptor extends Interceptor {
-  AppLogDioInterceptor({this.logAllHosts = false});
+  AppLogDioInterceptor({
+    this.logAllHosts = false,
+    this.slowThresholdMs = 3000,
+  });
 
   /// When true, emits metadata-only `http.*` logs for every host/path
   /// (never body/cookies) so non-TronClass campus clients are observable.
   final bool logAllHosts;
+
+  /// Requests with latency >= [slowThresholdMs] emit a `W`-level `http.slow`
+  /// event so sluggish campus gateways stand out in exported logs.
+  final int slowThresholdMs;
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
@@ -76,6 +83,22 @@ class AppLogDioInterceptor extends Interceptor {
             'rollcallId': options.extra['rollcallId'],
         },
       );
+      if (latency != null && latency >= slowThresholdMs) {
+        AppLog.event(
+          'http.slow',
+          level: 'W',
+          opId: options.extra['opId'] as String?,
+          fields: {
+            'requestId': options.extra['requestId'],
+            'host': options.uri.host,
+            'method': options.method,
+            'path': path,
+            'status': response.statusCode,
+            'latencyMs': latency,
+            'totalMs': _totalMs(options),
+          },
+        );
+      }
     }
     handler.next(response);
   }

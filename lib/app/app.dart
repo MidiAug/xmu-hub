@@ -12,6 +12,7 @@ import 'package:xmu_hub/app/app_brand.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/app/session_lifecycle.dart';
+import 'package:xmu_hub/core/logging/route_log_observer.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
@@ -41,6 +42,7 @@ class XmuHubApp extends ConsumerStatefulWidget {
 class _XmuHubAppState extends ConsumerState<XmuHubApp>
     with WidgetsBindingObserver {
   bool _lockedPhoneOrientation = false;
+  final _routeLogObserver = AppRouteLogObserver();
 
   @override
   void initState() {
@@ -103,6 +105,7 @@ class _XmuHubAppState extends ConsumerState<XmuHubApp>
 
     Widget app = MaterialApp(
       navigatorKey: _rootNavigatorKey,
+      navigatorObservers: [_routeLogObserver],
       builder: (context, child) => AppDensityScope(
         child: DesktopBackNavigation(
           navigatorKey: _rootNavigatorKey,

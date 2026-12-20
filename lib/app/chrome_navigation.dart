@@ -525,7 +525,7 @@ class _MobileItemState extends State<_MobileItem> {
                 if (widget.count > 0)
                   Badge(
                     key: const ValueKey('mobile-nav-count'),
-                    offset: const Offset(2, -4),
+                    offset: const Offset(9, -5),
                     isLabelVisible: widget.count > 0,
                     label: Text(widget.count > 99 ? '99+' : '${widget.count}'),
                     backgroundColor: p.danger,
@@ -580,7 +580,7 @@ class _NavigationIcon extends StatelessWidget {
       child: Badge(
         backgroundColor: AppPalette.of(context).primary,
         smallSize: dotSize,
-        offset: const Offset(1, -1),
+        offset: const Offset(4, -2),
         child: child,
       ),
     );

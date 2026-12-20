@@ -161,47 +161,33 @@ class _CoursesPageState extends ConsumerState<CoursesPage>
             ),
           )
         : null;
-    final mobileRangeHeader = selector == null
-        ? null
-        : Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpace.pageXOf(context),
-              12,
-              AppSpace.pageXOf(context),
-              12,
+    final mobileSubtitle = _semester
+        ? (info?.start != null
+              ? '${info!.start!.year % 100}年${info.start!.month}月${info.start!.day}日起'
+              : info != null
+              ? semesterLabel(info.term)
+              : '全部课程')
+        : (info?.weekLabel(now) ?? '本周');
+    final mobileSelector = auth.isSignedIn
+        ? SizedBox(
+            width:
+                (112.0 * MediaQuery.textScalerOf(context).scale(1)).clamp(
+                  112.0,
+                  156.0,
+                ),
+            child: AppSegmentedControl<bool>(
+              expanded: true,
+              compact: true,
+              segments: const [
+                AppSegment(value: false, label: '本周'),
+                AppSegment(value: true, label: '学期'),
+              ],
+              trackOnTouch: true,
+              value: _semester,
+              onChanged: (value) => setState(() => _semester = value),
             ),
-            child: LayoutBuilder(
-              builder: (context, bounds) {
-                final scale = MediaQuery.textScalerOf(context).scale(1);
-                final metadata = Text(
-                  key: const ValueKey('timetable-range-meta'),
-                  !_semester && AppDensity.isTouch(context)
-                      ? '${info?.weekLabel(now) ?? '本周'} ${monday.month}/${monday.day}–${sunday.month}/${sunday.day}'
-                      : meta,
-                  style: AppTypography.caption.copyWith(color: p.muted),
-                );
-                if (bounds.maxWidth < 320 * scale) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [selector, const SizedBox(height: 8), metadata],
-                  );
-                }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    selector,
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: metadata,
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          );
+          )
+        : null;
     final content = !auth.isSignedIn
         ? EmptyHint(
             icon: AppIcons.lock,
@@ -353,13 +339,10 @@ class _CoursesPageState extends ConsumerState<CoursesPage>
     }
     return SubpageScaffold(
       title: widget.accountName == null ? '课表' : '${widget.accountName}的课表',
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ?mobileRangeHeader,
-          Expanded(child: content),
-        ],
-      ),
+      subtitle: auth.isSignedIn ? mobileSubtitle : null,
+      subtitleKey: const ValueKey('timetable-range-meta'),
+      actions: mobileSelector == null ? null : [mobileSelector],
+      body: content,
     );
   }
 }

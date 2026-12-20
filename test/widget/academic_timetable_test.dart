@@ -206,13 +206,16 @@ void main() {
         final meta = find.byKey(
           ValueKey(windows ? 'timetable-header-meta' : 'timetable-range-meta'),
         );
-        expect(
-          tester.getRect(meta).bottom,
-          closeTo(
-            tester.getRect(find.byType(AppSegmentedControl<bool>)).bottom,
-            .1,
-          ),
-        );
+        final segRect = tester.getRect(find.byType(AppSegmentedControl<bool>));
+        if (windows) {
+          expect(tester.getRect(meta).bottom, closeTo(segRect.bottom, .1));
+        } else {
+          final metaRect = tester.getRect(meta);
+          final titleRect = tester.getRect(find.text('课表'));
+          expect(metaRect.top, greaterThanOrEqualTo(titleRect.bottom - 1));
+          expect(metaRect.right, lessThanOrEqualTo(segRect.left));
+          expect(tester.widget<Text>(meta).data, '第1周');
+        }
         expect(
           find.text('本周没有课程安排'),
           mode == 'empty' ? findsOneWidget : findsNothing,
@@ -228,6 +231,9 @@ void main() {
         }
         await tester.tap(find.text('学期'));
         await tester.pumpAndSettle();
+        if (!windows) {
+          expect(find.text('26年11月23日起'), findsOneWidget);
+        }
         expect(find.text('本周课程已全部结束'), findsNothing);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -694,7 +700,7 @@ void main() {
         expect(find.byType(PopupMenuButton<String>), findsNothing);
         expect(find.text('补全安排'), findsNothing);
         expect(find.text('关联课程'), findsNothing);
-        expect(find.text('第$currentWeek周'), findsOneWidget);
+        expect(find.text('第$currentWeek周'), findsAtLeastNWidgets(1));
         final lastBlock = find.byWidgetPredicate(
           (w) =>
               w.key is ValueKey<String> &&

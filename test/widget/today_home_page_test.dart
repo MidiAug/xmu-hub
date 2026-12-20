@@ -1,4 +1,8 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
@@ -67,11 +71,14 @@ Future<void> _pumpToday(
   final effectivePlatform =
       platform ?? (size.width < 600 ? TargetPlatform.iOS : TargetPlatform.windows);
   await tester.pumpWidget(
-    MaterialApp(
-      theme: (dark ? AppTheme.dark() : AppTheme.light()).copyWith(
-        platform: effectivePlatform,
+    RepaintBoundary(
+      key: const ValueKey('today-capture-root'),
+      child: MaterialApp(
+        theme: (dark ? AppTheme.dark() : AppTheme.light()).copyWith(
+          platform: effectivePlatform,
+        ),
+        home: AppDensityScope(child: child),
       ),
-      home: AppDensityScope(child: child),
     ),
   );
   await tester.pumpAndSettle();
@@ -154,6 +161,24 @@ void main() {
             expect(find.text('体系结构设计报告'), findsOneWidget);
             expect(find.text('近期考试'), findsOneWidget);
             expect(tester.takeException(), isNull);
+            if (Platform.environment['CAPTURE_TODAY_UI'] == '1' && width < 600) {
+              await tester.runAsync(() async {
+                final boundary =
+                    tester.renderObject(
+                          find.byKey(const ValueKey('today-capture-root')),
+                        )
+                        as RenderRepaintBoundary;
+                final image = await boundary.toImage();
+                final bytes = await image.toByteData(
+                  format: ui.ImageByteFormat.png,
+                );
+                await Directory('build/today-preview').create(recursive: true);
+                await File(
+                  'build/today-preview/mobile-${dark ? 'dark' : 'light'}.png',
+                ).writeAsBytes(bytes!.buffer.asUint8List());
+                image.dispose();
+              });
+            }
           },
         );
       }

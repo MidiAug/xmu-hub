@@ -30,3 +30,4 @@
 -dontwarn javax.annotation.**
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn android.webkit.**
+-dontwarn com.google.android.play.core.**

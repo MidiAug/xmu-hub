@@ -104,14 +104,15 @@ class SubpageScaffold extends StatelessWidget {
                               ),
                             Padding(
                               padding: EdgeInsets.symmetric(
-                                horizontal: hasActions ? 64 : 60,
+                                horizontal: hasActions
+                                    ? (actions!.length > 1 ? 104 : 64)
+                                    : 60,
                               ),
                               child: Align(
-                                alignment: hasActions
-                                    ? Alignment.centerLeft
-                                    : Alignment.center,
+                                alignment: Alignment.center,
                                 child: Text(
                                   title,
+                                  textAlign: TextAlign.center,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(

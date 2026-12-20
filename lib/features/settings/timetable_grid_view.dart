@@ -160,16 +160,19 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
             innerH <= headerH) {
           return const SizedBox.shrink();
         }
-        final gridW = math.max(
-          innerW,
-          // Keep semester stacks compact on mobile while still leaving room
-          // for a readable title beside the corner swap icon.
-          axisW +
-              days.length *
-                  (touch ? (hasStack ? 72.0 : 56.0) : 108.0) *
-                  scale *
-                  maxColumns,
-        );
+        final fitMobileScreen = touch && w >= 300 && maxColumns == 1;
+        final gridW = fitMobileScreen
+            ? innerW
+            : math.max(
+                innerW,
+                // On desktop or ultra-narrow (<360px) / multi-column overlaps,
+                // keep horizontal scrolling rather than squeezing targets.
+                axisW +
+                    days.length *
+                        (touch ? (hasStack ? 72.0 : 56.0) : 108.0) *
+                        scale *
+                        maxColumns,
+              );
         final dayW = (gridW - axisW) / days.length;
         final breakCount = _breakCount;
         final periodCount = _periodCount;
@@ -913,57 +916,66 @@ class _TimetableStackState extends State<_TimetableStack> {
     final block = all[index % all.length];
     final multiple = all.length > 1;
     final p = AppPalette.of(context);
-    final controlExtent = AppDensity.isTouch(context) ? 44.0 : 32.0;
-    return Stack(
-      children: [
-        if (multiple)
-          Positioned.fill(
-            left: 7,
-            top: 7,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: timetableTintForCourseId(
-                  all[(index + 1) % all.length].course.id,
+    final touch = AppDensity.isTouch(context);
+    final controlExtent = touch ? 44.0 : 32.0;
+    final stackPeek = touch ? 4.0 : 7.0;
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        // On mobile when columns fit one screen cleanly, cells are ~48-68px
+        // wide: tapping anywhere on a stacked card opens the variant sheet, so
+        // only render the inline corner swap button when there is room for both
+        // the button and a readable title.
+        final showCornerSwap = multiple && (!touch || bounds.maxWidth >= 82);
+        return Stack(
+          children: [
+            if (multiple)
+              Positioned.fill(
+                left: stackPeek,
+                top: stackPeek,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: timetableTintForCourseId(
+                      all[(index + 1) % all.length].course.id,
+                      brightness: Theme.of(context).brightness,
+                    ).fill,
+                    border: Border.all(color: p.primary.withValues(alpha: .25)),
+                    borderRadius: BorderRadius.circular(AppRadii.control),
+                  ),
+                ),
+              ),
+            Positioned.fill(
+              right: multiple ? stackPeek : 0,
+              bottom: multiple ? stackPeek : 0,
+              child: _CourseBlockChip(
+                key: ValueKey(
+                  'course-${block.course.id}-${block.weekday}-${block.block.id}${block.weekLabel == null ? '' : '-${block.weekLabel}-$index'}',
+                ),
+                block: block,
+                controlInset: showCornerSwap ? controlExtent : 0,
+                tint: timetableTintForCourseId(
+                  block.course.id,
                   brightness: Theme.of(context).brightness,
-                ).fill,
-                border: Border.all(color: p.primary.withValues(alpha: .25)),
-                borderRadius: BorderRadius.circular(AppRadii.control),
+                ),
+                onTap: () =>
+                    multiple ? _showVariants(context) : widget.onOpen(block),
               ),
             ),
-          ),
-        Positioned.fill(
-          right: multiple ? 7 : 0,
-          bottom: multiple ? 7 : 0,
-          child: _CourseBlockChip(
-            key: ValueKey(
-              'course-${block.course.id}-${block.weekday}-${block.block.id}${block.weekLabel == null ? '' : '-${block.weekLabel}-$index'}',
-            ),
-            block: block,
-            controlInset: multiple
-                ? (AppDensity.isTouch(context) ? 20.0 : 28.0)
-                : 0,
-            tint: timetableTintForCourseId(
-              block.course.id,
-              brightness: Theme.of(context).brightness,
-            ),
-            onTap: () =>
-                multiple ? _showVariants(context) : widget.onOpen(block),
-          ),
-        ),
-        if (multiple)
-          Positioned(
-            top: 0,
-            right: 0,
-            child: AppIconButton(
-              tooltip: '切换课次（${index + 1}/${all.length}）',
-              extent: controlExtent,
-              padding: EdgeInsets.zero,
-              onPressed: () =>
-                  setState(() => _selected = (index + 1) % all.length),
-              icon: Icon(AppIcons.swap, size: 15, color: p.primary),
-            ),
-          ),
-      ],
+            if (showCornerSwap)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: AppIconButton(
+                  tooltip: '切换课次（${index + 1}/${all.length}）',
+                  extent: controlExtent,
+                  padding: EdgeInsets.zero,
+                  onPressed: () =>
+                      setState(() => _selected = (index + 1) % all.length),
+                  icon: Icon(AppIcons.swap, size: 15, color: p.primary),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -1039,10 +1051,10 @@ class _CourseBlockChip extends StatelessWidget {
                 ),
               Padding(
                 padding: EdgeInsets.fromLTRB(
-                  touch ? 6 : 15,
-                  compact ? (touch ? 2 : 4) : (touch ? 6 : 8),
-                  touch ? 6 : 10,
-                  compact ? (touch ? 2 : 4) : (touch ? 6 : 8),
+                  touch ? 4 : 15,
+                  compact ? (touch ? 2 : 4) : (touch ? 5 : 8),
+                  touch ? 4 : 10,
+                  compact ? (touch ? 2 : 4) : (touch ? 5 : 8),
                 ),
                 child: LayoutBuilder(
                   builder: (context, bounds) {

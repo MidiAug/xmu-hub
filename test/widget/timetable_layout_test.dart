@@ -357,10 +357,12 @@ void main() {
           }
           await tester.tap(find.byTooltip('关闭课程详情'));
           await tester.pumpAndSettle();
-          expect(find.byTooltip('切换课次（1/2）'), findsOneWidget);
-          await tester.tap(find.byTooltip('切换课次（1/2）'));
-          await tester.pumpAndSettle();
-          expect(find.byTooltip('切换课次（2/2）'), findsOneWidget);
+          if (width >= 960) {
+            expect(find.byTooltip('切换课次（1/2）'), findsOneWidget);
+            await tester.tap(find.byTooltip('切换课次（1/2）'));
+            await tester.pumpAndSettle();
+            expect(find.byTooltip('切换课次（2/2）'), findsOneWidget);
+          }
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox());
         },

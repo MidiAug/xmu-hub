@@ -1,4 +1,5 @@
 import 'package:xmu_hub/app/app_service_symbol.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:flutter/material.dart';
@@ -92,7 +93,13 @@ class HomeworkDetailPage extends ConsumerWidget {
         skipLoadingOnRefresh: async.hasValue,
         loading: () => ListView(
           padding: pad,
-          children: [_DetailBody(item: seed, loadingDetail: true)],
+          children: [
+            _DetailBody(
+              item: seed,
+              loadingDetail: true,
+              inInspector: inInspector,
+            ),
+          ],
         ),
         error: (e, _) => ListView(
           padding: inInspector
@@ -127,13 +134,13 @@ class HomeworkDetailPage extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpace.md),
-            _DetailBody(item: seed),
+            _DetailBody(item: seed, inInspector: inInspector),
           ],
         ),
         data: (item) => ListView(
           padding: pad,
           children: [
-            _DetailBody(item: item),
+            _DetailBody(item: item, inInspector: inInspector),
             if (courseId == null || courseId <= 0) ...[
               const SizedBox(height: AppSpace.md),
               Text(
@@ -171,10 +178,15 @@ class HomeworkDetailPage extends ConsumerWidget {
 }
 
 class _DetailBody extends StatelessWidget {
-  const _DetailBody({required this.item, this.loadingDetail = false});
+  const _DetailBody({
+    required this.item,
+    this.loadingDetail = false,
+    this.inInspector = false,
+  });
 
   final HomeworkItem item;
   final bool loadingDetail;
+  final bool inInspector;
 
   @override
   Widget build(BuildContext context) {
@@ -192,65 +204,67 @@ class _DetailBody extends StatelessWidget {
           children: [
             Text(
               item.title.isEmpty ? '未命名作业' : item.title,
-              style: AppTypography.pageTitle.copyWith(color: p.ink),
+              style: AppTypography.cardTitle.copyWith(color: p.ink),
             ),
-            const SizedBox(height: AppSpace.sm),
+            const SizedBox(height: 6),
             AppTruncatedText(
               item.courseName.isEmpty ? '课程未提供' : item.courseName,
-              style: AppTypography.body.copyWith(color: p.muted),
+              style: AppTypography.control.copyWith(
+                fontWeight: FontWeight.w400,
+                color: p.muted,
+              ),
             ),
-            const SizedBox(height: AppSpace.lg),
+            const SizedBox(height: AppSpace.md),
             SettingsSection(
+              inset: inInspector,
               padTop: false,
-              hasLeading: false,
+              hasLeading: true,
               children: [
-                Padding(
-                  padding: const EdgeInsets.all(AppSpace.md),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '截止时间',
-                        style: AppTypography.body.copyWith(color: p.muted),
-                      ),
-                      const SizedBox(width: AppSpace.md),
-                      Expanded(
-                        child: Text(
-                          item.dueAt == null
-                              ? item.dueLabel
-                              : '截止 ${item.dueLabel}',
-                          textAlign: TextAlign.end,
-                          style: AppTypography.body.copyWith(color: p.ink),
+                SettingsRow(
+                  leading: const AppSettingsGlyph(AppSettingsGlyphKind.clock),
+                  title: '截止时间',
+                  expandTitle: false,
+                  trailing: Expanded(
+                    child: Text(
+                      item.dueAt == null
+                          ? item.dueLabel
+                          : '截止 ${item.dueLabel}',
+                      textAlign: TextAlign.end,
+                      style: AppTypography.tabular(
+                        AppTypography.body.copyWith(
+                          color: p.ink,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(AppSpace.md),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '提交状态',
-                        style: AppTypography.body.copyWith(color: p.muted),
-                      ),
-                      const SizedBox(width: AppSpace.md),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: HomeworkStatusBadges(item: item),
-                        ),
-                      ),
-                    ],
+                SettingsRow(
+                  leading: const AppSettingsGlyph(
+                    AppSettingsGlyphKind.shieldCheck,
+                  ),
+                  title: '提交状态',
+                  expandTitle: false,
+                  trailing: Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: HomeworkStatusBadges(item: item),
+                    ),
                   ),
                 ),
                 if (item.type.isNotEmpty && !item.isHomework)
-                  Padding(
-                    padding: const EdgeInsets.all(AppSpace.md),
-                    child: Text(
-                      '课程活动',
-                      style: AppTypography.caption.copyWith(color: p.muted),
+                  SettingsRow(
+                    leading: const AppSettingsGlyph(
+                      AppSettingsGlyphKind.calendar,
+                    ),
+                    title: '活动类型',
+                    expandTitle: false,
+                    trailing: Expanded(
+                      child: Text(
+                        '课程活动',
+                        textAlign: TextAlign.end,
+                        style: AppTypography.body.copyWith(color: p.muted),
+                      ),
                     ),
                   ),
               ],
@@ -258,16 +272,29 @@ class _DetailBody extends StatelessWidget {
           ],
         ),
         if (!hasReadingContent && !loadingDetail) ...[
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            '暂无作业说明和附件',
-            style: AppTypography.caption.copyWith(color: p.muted),
+          const SizedBox(height: AppSpace.md),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: inInspector ? p.insetSurface : p.surface,
+              borderRadius: BorderRadius.circular(AppRadii.card),
+              border: Border.all(color: p.divider),
+            ),
+            child: Text(
+              '暂无作业说明和附件',
+              textAlign: TextAlign.center,
+              style: AppTypography.control.copyWith(
+                fontWeight: FontWeight.w400,
+                color: p.muted,
+              ),
+            ),
           ),
         ] else if (loadingDetail && !hasReadingContent) ...[
-          const SizedBox(height: AppSpace.lg),
+          const SizedBox(height: AppSpace.md),
           Panel(
             key: ValueKey('homework-detail-skeleton-${item.id}'),
-            lifted: true,
+            inset: inInspector,
+            outlined: !inInspector,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -276,7 +303,7 @@ class _DetailBody extends StatelessWidget {
                   height: 12,
                   decoration: BoxDecoration(
                     color: p.content,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(AppRadii.xs),
                   ),
                 ),
                 const SizedBox(height: AppSpace.sm),
@@ -285,7 +312,7 @@ class _DetailBody extends StatelessWidget {
                   height: 12,
                   decoration: BoxDecoration(
                     color: p.content,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(AppRadii.xs),
                   ),
                 ),
                 const SizedBox(height: AppSpace.xs),
@@ -294,7 +321,7 @@ class _DetailBody extends StatelessWidget {
                   height: 12,
                   decoration: BoxDecoration(
                     color: p.content,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(AppRadii.xs),
                   ),
                 ),
               ],
@@ -302,82 +329,78 @@ class _DetailBody extends StatelessWidget {
           ),
         ] else ...[
           const SizedBox(height: AppSpace.lg),
-          const SizedBox(height: AppSpace.md),
         ],
         if (description.isNotEmpty) ...[
-          Text('作业说明', style: AppTypography.control.copyWith(color: p.ink)),
-          const SizedBox(height: AppSpace.xs),
+          const AppSectionHeading(inset: 0, child: Text('作业说明')),
           Panel(
-            lifted: true,
+            inset: inInspector,
+            outlined: !inInspector,
+            padding: const EdgeInsets.all(16),
             child: SelectableText(
               description,
               key: ValueKey('homework-description-${item.id}'),
-              style: AppTypography.body.copyWith(color: p.ink, height: 1.7),
+              style: AppTypography.body.copyWith(color: p.ink, height: 1.65),
             ),
           ),
         ],
         if (item.attachments.isNotEmpty) ...[
           if (description.isNotEmpty) const SizedBox(height: AppSpace.lg),
-          Text(
-            '附件（${item.attachments.length}）',
-            style: AppTypography.control.copyWith(color: p.ink),
+          AppSectionHeading(
+            inset: 0,
+            child: Text('附件（${item.attachments.length}）'),
           ),
-          const SizedBox(height: AppSpace.xs),
-        ],
-        for (final file in item.attachments)
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: p.surface,
-              borderRadius: BorderRadius.circular(AppRadii.card),
-              border: Border.all(color: p.border),
-            ),
-            child: Row(
-              children: [
-                const AppServiceSymbol(icon: AppIcons.document, size: 38),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(file.name, style: TextStyle(color: p.ink)),
-                      if (file.size != null)
-                        Text(
-                          '${(file.size! / 1024).toStringAsFixed(1)} KB',
-                          style: TextStyle(color: p.muted, fontSize: 12),
-                        ),
-                      if (file.url == null)
-                        Text(
-                          '平台未提供下载链接',
-                          style: TextStyle(color: p.muted, fontSize: 12),
-                        ),
-                    ],
+          SettingsSection(
+            inset: inInspector,
+            padTop: false,
+            hasLeading: true,
+            children: [
+              for (final file in item.attachments)
+                SettingsRow(
+                  leading: const AppServiceSymbol(
+                    icon: AppIcons.document,
+                    size: 32,
                   ),
+                  title: file.name,
+                  subtitle: file.size != null
+                      ? '${(file.size! / 1024).toStringAsFixed(1)} KB'
+                      : (file.url == null ? '平台未提供下载链接' : null),
+                  trailing: file.url != null
+                      ? AppIconButton(
+                          tooltip: '下载附件',
+                          icon: Icon(
+                            AppIcons.download,
+                            size: 18,
+                            color: p.primary,
+                          ),
+                          onPressed: () async {
+                            try {
+                              if (!await launchUrl(
+                                    file.url!,
+                                    mode: LaunchMode.externalApplication,
+                                  ) &&
+                                  context.mounted) {
+                                AppToast.show(
+                                  context,
+                                  '无法打开附件下载链接',
+                                  error: true,
+                                );
+                              }
+                            } catch (_) {
+                              if (context.mounted) {
+                                AppToast.show(
+                                  context,
+                                  '无法打开附件下载链接',
+                                  error: true,
+                                );
+                              }
+                            }
+                          },
+                        )
+                      : null,
                 ),
-                if (file.url != null)
-                  AppIconButton(
-                    tooltip: '下载附件',
-                    icon: const Icon(AppIcons.download, size: 20),
-                    onPressed: () async {
-                      try {
-                        if (!await launchUrl(
-                              file.url!,
-                              mode: LaunchMode.externalApplication,
-                            ) &&
-                            context.mounted) {
-                          AppToast.show(context, '无法打开附件下载链接', error: true);
-                        }
-                      } catch (_) {
-                        if (context.mounted) {
-                          AppToast.show(context, '无法打开附件下载链接', error: true);
-                        }
-                      }
-                    },
-                  ),
-              ],
-            ),
+            ],
           ),
+        ],
       ],
     );
   }

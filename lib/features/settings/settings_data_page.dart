@@ -8,11 +8,13 @@ import 'package:xmu_hub/features/exams/exam_providers.dart';
 import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 import 'package:file_selector/file_selector.dart' as file_selector;
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
@@ -37,6 +39,19 @@ import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
 import 'package:xmu_hub/features/rollcall/desktop_qr_preview.dart';
 import 'package:xmu_hub/features/lifestyle/card_capture_page.dart';
 import 'package:xmu_hub/features/update/update_preview_page.dart';
+
+Widget _dataLeading(
+  BuildContext context, {
+  required AppSettingsGlyphKind glyph,
+  required IconData mobileIcon,
+  required AppServiceTone tone,
+  Color? desktopColor,
+}) {
+  if (AppMobileUi.useTouchChrome(context)) {
+    return AppServiceSymbol(icon: mobileIcon, size: 30, tone: tone);
+  }
+  return AppSettingsGlyph(glyph, color: desktopColor);
+}
 
 /// 我的 → 数据与诊断。
 class SettingsDataPage extends ConsumerWidget {
@@ -86,9 +101,12 @@ class SettingsDataPage extends ConsumerWidget {
               header: '本机数据',
               children: [
                 SettingsRow(
-                  leading: AppSettingsGlyph(
-                    AppSettingsGlyphKind.trash,
-                    color: p.danger,
+                  leading: _dataLeading(
+                    context,
+                    glyph: AppSettingsGlyphKind.trash,
+                    mobileIcon: CupertinoIcons.trash_fill,
+                    tone: AppServiceTone.amber,
+                    desktopColor: p.danger,
                   ),
                   title: '清除本机课程数据',
                   destructive: true,
@@ -120,8 +138,11 @@ class SettingsDataPage extends ConsumerWidget {
                     }
 
                     return SettingsRow(
-                      leading: const AppSettingsGlyph(
-                        AppSettingsGlyphKind.window,
+                      leading: _dataLeading(
+                        context,
+                        glyph: AppSettingsGlyphKind.window,
+                        mobileIcon: CupertinoIcons.device_phone_portrait,
+                        tone: AppServiceTone.indigo,
                       ),
                       title: '本机标识',
                       subtitleWidget: Text(
@@ -150,8 +171,11 @@ class SettingsDataPage extends ConsumerWidget {
                   },
                 ),
                 SettingsRow(
-                  leading: const AppSettingsGlyph(
-                    AppSettingsGlyphKind.fileText,
+                  leading: _dataLeading(
+                    context,
+                    glyph: AppSettingsGlyphKind.fileText,
+                    mobileIcon: CupertinoIcons.doc_text_fill,
+                    tone: AppServiceTone.indigo,
                   ),
                   title: '最近日志',
                   trailing: Icon(AppIcons.right, color: p.muted, size: 18),
@@ -166,7 +190,12 @@ class SettingsDataPage extends ConsumerWidget {
                 header: '开发采集',
                 children: [
                   SettingsRow(
-                    leading: const Icon(AppIcons.serviceCard),
+                    leading: _dataLeading(
+                      context,
+                      glyph: AppSettingsGlyphKind.wallet,
+                      mobileIcon: CupertinoIcons.creditcard_fill,
+                      tone: AppServiceTone.amber,
+                    ),
                     title: '校园卡数据采集',
                     subtitle: '连接校园网后采集配置与只读接口，保存到本机',
                     trailing: Icon(AppIcons.right, size: 18, color: p.muted),
@@ -182,7 +211,12 @@ class SettingsDataPage extends ConsumerWidget {
                 header: '开发预览',
                 children: [
                   SettingsRow(
-                    leading: const Icon(AppIcons.radar),
+                    leading: _dataLeading(
+                      context,
+                      glyph: AppSettingsGlyphKind.mapPin,
+                      mobileIcon: CupertinoIcons.location_fill,
+                      tone: AppServiceTone.primary,
+                    ),
                     title: PlatformHooks.isDesktop ? '电脑端签到与状态' : '签到首页',
                     subtitle: '完整首页、多方式与状态组合，模拟提交',
                     trailing: Icon(AppIcons.right, size: 18, color: p.muted),
@@ -192,7 +226,12 @@ class SettingsDataPage extends ConsumerWidget {
                     ),
                   ),
                   SettingsRow(
-                    leading: const Icon(AppIcons.download),
+                    leading: _dataLeading(
+                      context,
+                      glyph: AppSettingsGlyphKind.trayDown,
+                      mobileIcon: CupertinoIcons.arrow_down_circle_fill,
+                      tone: AppServiceTone.teal,
+                    ),
                     title: '更新流程',
                     subtitle: '说明、检查、下载、线路与安装确认',
                     trailing: Icon(AppIcons.right, size: 18, color: p.muted),
@@ -201,7 +240,12 @@ class SettingsDataPage extends ConsumerWidget {
                   ),
                   if (PlatformHooks.isWindows)
                     SettingsRow(
-                      leading: const Icon(AppIcons.qr),
+                      leading: _dataLeading(
+                        context,
+                        glyph: AppSettingsGlyphKind.window,
+                        mobileIcon: CupertinoIcons.qrcode,
+                        tone: AppServiceTone.indigo,
+                      ),
                       title: '电脑扫码  透明浮窗',
                       subtitle: '屏幕识别  拖入图片  选择图片，不提交签到',
                       trailing: Icon(AppIcons.right, size: 18, color: p.muted),
@@ -211,7 +255,12 @@ class SettingsDataPage extends ConsumerWidget {
                       ),
                     ),
                   SettingsRow(
-                    leading: const Icon(AppIcons.radar),
+                    leading: _dataLeading(
+                      context,
+                      glyph: AppSettingsGlyphKind.mapPin,
+                      mobileIcon: CupertinoIcons.location_circle_fill,
+                      tone: AppServiceTone.teal,
+                    ),
                     title: '雷达签到  空态',
                     subtitle: '无本课记忆，确认卡为空',
                     trailing: Icon(AppIcons.right, color: p.muted, size: 18),
@@ -222,7 +271,12 @@ class SettingsDataPage extends ConsumerWidget {
                     ),
                   ),
                   SettingsRow(
-                    leading: const Icon(AppIcons.bookmark),
+                    leading: _dataLeading(
+                      context,
+                      glyph: AppSettingsGlyphKind.mapPin,
+                      mobileIcon: CupertinoIcons.bookmark_fill,
+                      tone: AppServiceTone.amber,
+                    ),
                     title: '雷达签到  记忆预设',
                     subtitle: '预填「翔安教学楼」',
                     trailing: Icon(AppIcons.right, color: p.muted, size: 18),
@@ -233,7 +287,12 @@ class SettingsDataPage extends ConsumerWidget {
                     ),
                   ),
                   SettingsRow(
-                    leading: const Icon(AppIcons.location),
+                    leading: _dataLeading(
+                      context,
+                      glyph: AppSettingsGlyphKind.mapPin,
+                      mobileIcon: CupertinoIcons.compass_fill,
+                      tone: AppServiceTone.emerald,
+                    ),
                     title: '雷达签到  记忆定位',
                     subtitle: '预填系统定位坐标',
                     trailing: Icon(AppIcons.right, color: p.muted, size: 18),
@@ -244,14 +303,24 @@ class SettingsDataPage extends ConsumerWidget {
                     ),
                   ),
                   SettingsRow(
-                    leading: const Icon(AppIcons.data),
+                    leading: _dataLeading(
+                      context,
+                      glyph: AppSettingsGlyphKind.database,
+                      mobileIcon: CupertinoIcons.chart_bar_fill,
+                      tone: AppServiceTone.indigo,
+                    ),
                     title: '上课段先验',
                     subtitle: '符合 / 突然数字 / 样本不足 / 无课表',
                     trailing: Icon(AppIcons.right, color: p.muted, size: 18),
                     onTap: () => openSessionPriorPreview(context),
                   ),
                   SettingsRow(
-                    leading: const Icon(AppIcons.week),
+                    leading: _dataLeading(
+                      context,
+                      glyph: AppSettingsGlyphKind.calendar,
+                      mobileIcon: CupertinoIcons.calendar,
+                      tone: AppServiceTone.primary,
+                    ),
                     title: '课表样式',
                     subtitle: '周末列  有无 10–11 节  假数据',
                     trailing: Icon(AppIcons.right, color: p.muted, size: 18),
@@ -259,7 +328,12 @@ class SettingsDataPage extends ConsumerWidget {
                   ),
                   if (PlatformHooks.isDesktop || PlatformHooks.isAndroid) ...[
                     SettingsRow(
-                      leading: const Icon(AppIcons.notification),
+                      leading: _dataLeading(
+                        context,
+                        glyph: AppSettingsGlyphKind.bell,
+                        mobileIcon: CupertinoIcons.bell_fill,
+                        tone: AppServiceTone.amber,
+                      ),
                       title: PlatformHooks.isDesktop
                           ? '托盘  立即测试通知'
                           : 'Android  立即测试发现通知',
@@ -270,7 +344,12 @@ class SettingsDataPage extends ConsumerWidget {
                       onTap: () => ShellDebugPreview.notifyNow(context),
                     ),
                     SettingsRow(
-                      leading: const Icon(AppIcons.clock),
+                      leading: _dataLeading(
+                        context,
+                        glyph: AppSettingsGlyphKind.clock,
+                        mobileIcon: CupertinoIcons.clock_fill,
+                        tone: AppServiceTone.amber,
+                      ),
                       title: PlatformHooks.isDesktop
                           ? '托盘  10s 模拟发现'
                           : 'Android  30s 模拟发现',
@@ -403,7 +482,12 @@ class _TimetableRefreshRowState extends ConsumerState<_TimetableRefreshRow> {
         : baseStyle;
     return SettingsRow(
       key: const ValueKey('academic-timetable-update-row'),
-      leading: const AppSettingsGlyph(AppSettingsGlyphKind.calendar),
+      leading: _dataLeading(
+        context,
+        glyph: AppSettingsGlyphKind.calendar,
+        mobileIcon: CupertinoIcons.calendar,
+        tone: AppServiceTone.primary,
+      ),
       title: '教务课表',
       subtitleWidget: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -534,7 +618,12 @@ class _ExportLogsRowState extends ConsumerState<_ExportLogsRow> {
 
   @override
   Widget build(BuildContext context) => SettingsRow(
-    leading: const AppSettingsGlyph(AppSettingsGlyphKind.trayUp),
+    leading: _dataLeading(
+      context,
+      glyph: AppSettingsGlyphKind.trayUp,
+      mobileIcon: CupertinoIcons.share_solid,
+      tone: AppServiceTone.teal,
+    ),
     title: _busy ? '正在准备诊断日志…' : '导出诊断日志',
     subtitle: PlatformHooks.isDesktop
         ? '打包请求流水和错误详情，另存为 ZIP'
@@ -697,10 +786,15 @@ class _AcademicUpdateRowState extends ConsumerState<_AcademicUpdateRow> {
             ? '尚未缓存${grades ? '成绩' : '考试安排'}'
             : '上次更新 ${at.year}/${at.month}/${at.day} ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
         return SettingsRow(
-          leading: AppSettingsGlyph(
-            grades
+          leading: _dataLeading(
+            context,
+            glyph: grades
                 ? AppSettingsGlyphKind.chartBar
                 : AppSettingsGlyphKind.fileText,
+            mobileIcon: grades
+                ? CupertinoIcons.chart_bar_fill
+                : CupertinoIcons.doc_checkmark_fill,
+            tone: grades ? AppServiceTone.emerald : AppServiceTone.amber,
           ),
           title: grades ? '成绩' : '考试安排',
           stackSubtitleOnNarrow: true,

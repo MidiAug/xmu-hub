@@ -25,14 +25,15 @@ class HomeworkListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final touch = AppDensity.isTouch(context);
     return AppHoverSurface(
       onTap: onTap,
       outlined: false,
       quiet: true,
       borderRadius: BorderRadius.zero,
-      padding: const EdgeInsets.symmetric(
+      padding: EdgeInsets.symmetric(
         horizontal: AppSpace.md,
-        vertical: AppSpace.md,
+        vertical: touch ? 10 : 12,
       ),
       child: LayoutBuilder(
         builder: (context, bounds) {
@@ -48,26 +49,32 @@ class HomeworkListRow extends StatelessWidget {
                   children: [
                     AppTruncatedText(
                       item.title.isEmpty ? '未命名作业' : item.title,
-                      style: AppTypography.body.copyWith(
-                        fontSize: AppDensity.isTouch(context) ? 16 : 14,
-                        fontWeight: FontWeight.w600,
+                      style: AppTypography.listTitle.copyWith(
+                        fontSize: touch ? 15 : 14,
+                        height: 1.3,
                         color: p.ink,
                       ),
                     ),
                     if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       AppTruncatedText(
                         subtitle,
-                        style: AppTypography.caption.copyWith(color: p.muted),
+                        style: AppTypography.caption.copyWith(
+                          height: 1.35,
+                          color: p.muted,
+                        ),
                       ),
                     ],
                     if (!wide) ...[
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       AppTruncatedText(
                         item.dueAt == null
                             ? item.dueLabel
                             : '${item.dueLabel} 截止',
-                        style: AppTypography.caption.copyWith(color: p.muted),
+                        style: AppTypography.caption.copyWith(
+                          height: 1.35,
+                          color: p.muted,
+                        ),
                       ),
                     ],
                   ],
@@ -81,8 +88,8 @@ class HomeworkListRow extends StatelessWidget {
                 const SizedBox(width: AppSpace.xl),
                 SizedBox(width: 264 * scale, child: metadata),
               ],
-              const SizedBox(width: AppSpace.md),
-              const Icon(AppIcons.right),
+              const SizedBox(width: AppSpace.sm),
+              Icon(AppIcons.right, size: 18, color: p.muted),
             ],
           );
         },

@@ -231,7 +231,6 @@ void main() {
         'lib/features/settings/course_schedule_editor.dart',
         'lib/features/settings/desktop_notification_settings_page.dart',
         'lib/features/settings/notification_settings_page.dart',
-        'lib/features/settings/settings_data_page.dart',
       };
       final files = _scanDartFiles(const ['lib/features/settings']);
       expect(files, isNotEmpty);

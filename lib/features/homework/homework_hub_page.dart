@@ -198,7 +198,7 @@ class _HomeworkHubPageState extends ConsumerState<HomeworkHubPage>
       ),
     );
     if (canPop) {
-      return SubpageScaffold(title: '作业待办', body: viewport);
+      return SubpageScaffold(title: '作业', body: viewport);
     }
     return PageScaffold(
       title: '作业',
@@ -420,12 +420,12 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
     return Column(
       children: [
         Padding(
-          padding:
-              contentInsets +
-              EdgeInsets.symmetric(
-                horizontal: pageX,
-                vertical: desktop ? AppSpace.md : 4,
-              ),
+          padding: EdgeInsets.fromLTRB(
+            contentInsets.left + pageX,
+            desktop ? AppSpace.md : 4,
+            contentInsets.right + pageX,
+            desktop ? AppSpace.sm : 4,
+          ),
           child: Row(
             children: [
               if (desktop || !widget.showToolbar) ...[

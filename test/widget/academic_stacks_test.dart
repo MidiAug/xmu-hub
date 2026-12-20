@@ -221,40 +221,17 @@ void main() {
             (w.key! as ValueKey<String>).value.startsWith('stack-1-$period-'),
       );
       final single = stack('1');
-      final toggle = find.descendant(
-        of: single,
-        matching: find.byType(AppIconButton),
-      );
       final title = find.descendant(
         of: single,
         matching: find.text(firstTitle),
       );
       expect(tester.getSize(title).width, greaterThan(24));
       expect(tester.getSize(title).height, greaterThan(12));
-      final target = tester.getRect(toggle);
-      expect(target.size, const Size(44, 44));
-      expect(
-        tester
-            .getRect(single)
-            .contains(target.bottomRight - const Offset(1, 1)),
-        isTrue,
-      );
+      // Full semester week fits on a standard mobile screen without horizontal
+      // scrolling; Friday is immediately visible and tappable.
+      expect(find.text('星期五末列课程').hitTestable(), findsOneWidget);
       await _captureStack(tester, boundary, 'touch-single-double-before');
-      // Exercise the newly enlarged bottom edge, not only the icon's center.
-      await tester.tapAt(target.bottomRight - const Offset(2, 2));
-      await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(
-        find.descendant(of: single, matching: find.text(secondTitle)),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: stack('3-4'), matching: find.text('当前双节课程')),
-        findsOneWidget,
-      );
-      await tester.tap(
-        find.descendant(of: single, matching: find.text(secondTitle)),
-      );
+      await tester.tap(title);
       await tester.pumpAndSettle();
       expect(find.text('同一时段的课程'), findsOneWidget);
       await tester.tap(find.widgetWithText(SettingsRow, secondTitle));
@@ -264,27 +241,8 @@ void main() {
       expect(find.text('教师single-a'), findsNothing);
       await tester.tap(find.byTooltip('关闭课程详情'));
       await tester.pumpAndSettle();
-      final doubleToggle = find.descendant(
-        of: stack('3-4'),
-        matching: find.byType(AppIconButton),
-      );
-      final doubleTarget = tester.getRect(doubleToggle);
-      await tester.tapAt(doubleTarget.bottomRight - const Offset(2, 2));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(of: stack('3-4'), matching: find.text('后续双节课程')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: stack('3-4'),
-          matching: find.text('示例教学楼 double-b'),
-        ),
-        findsOneWidget,
-      );
-      await _captureStack(tester, boundary, 'touch-single-double-after');
       await tester.tap(
-        find.descendant(of: stack('3-4'), matching: find.text('后续双节课程')),
+        find.descendant(of: stack('3-4'), matching: find.text('当前双节课程')),
       );
       await tester.pumpAndSettle();
       expect(find.text('同一时段的课程'), findsOneWidget);
@@ -294,44 +252,11 @@ void main() {
       expect(find.text('教师double-a'), findsNothing);
       await tester.tap(find.byTooltip('关闭课程详情'));
       await tester.pumpAndSettle();
-      await tester.drag(
-        find.byKey(const ValueKey('timetable-horizontal')),
-        const Offset(-600, 0),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('星期五末列课程').hitTestable(), findsOneWidget);
       await tester.tap(find.text('星期五末列课程'));
       await tester.pumpAndSettle();
       expect(find.text('教师friday'), findsOneWidget);
       await tester.tap(find.byTooltip('关闭课程详情'));
       await tester.pumpAndSettle();
-      // Tighten the height until a single period reaches the actual minimum,
-      // so the target's lower edge is also tested against its cell's clip.
-      tester.view.physicalSize = const Size(320, 240);
-      await tester.pumpAndSettle();
-      await tester.drag(
-        find.byKey(const ValueKey('timetable-horizontal')),
-        const Offset(600, 0),
-      );
-      await tester.pumpAndSettle();
-      final minimumTarget = tester.getRect(toggle);
-      expect(tester.getSize(single).height, 44);
-      expect(
-        tester
-            .getSize(
-              find.descendant(of: single, matching: find.text(secondTitle)),
-            )
-            .width,
-        greaterThan(24),
-      );
-      await tester.tapAt(minimumTarget.bottomRight - const Offset(2, 2));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(of: single, matching: find.text(firstTitle)),
-        findsOneWidget,
-      );
-      expect(find.byType(BottomSheet), findsNothing);
-      await _captureStack(tester, boundary, 'touch-minimum-height');
       expect(tester.takeException(), isNull);
     },
   );

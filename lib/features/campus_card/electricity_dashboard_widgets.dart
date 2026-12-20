@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
@@ -60,6 +59,11 @@ class ElectricityBentoMetrics extends StatelessWidget {
         : isLow
         ? p.warning.withValues(alpha: p.isDark ? 0.22 : 0.14)
         : p.accentSoft;
+    final heroBorder = isCritical
+        ? p.dangerRim
+        : isLow
+        ? p.warning.withValues(alpha: p.isDark ? 0.45 : 0.35)
+        : p.heroRim;
 
     final daysText = estDays == null
         ? '—'
@@ -82,9 +86,24 @@ class ElectricityBentoMetrics extends StatelessWidget {
         children: [
           Expanded(
             flex: 11,
-            child: Panel(
-              outlined: true,
+            child: Container(
               padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: isCritical
+                      ? [p.surface, p.dangerSoft.withValues(alpha: 0.65)]
+                      : isLow
+                      ? [
+                          p.surface,
+                          p.warning.withValues(alpha: p.isDark ? 0.16 : 0.08),
+                        ]
+                      : [p.heroColors.first, p.heroColors.last],
+                ),
+                borderRadius: BorderRadius.circular(AppMobileUi.panelRadius),
+                border: Border.all(color: heroBorder),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -106,8 +125,8 @@ class ElectricityBentoMetrics extends StatelessWidget {
                           borderRadius: BorderRadius.circular(9),
                         ),
                         child: Icon(
-                          CupertinoIcons.bolt_fill,
-                          size: 15,
+                          Icons.bolt_rounded,
+                          size: 17,
                           color: heroAccent,
                         ),
                       ),
@@ -181,11 +200,11 @@ class ElectricityBentoMetrics extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  CupertinoIcons.plus_circle_fill,
-                                  size: 13,
+                                  Icons.add_rounded,
+                                  size: 13.5,
                                   color: p.primary,
                                 ),
-                                const SizedBox(width: 3),
+                                const SizedBox(width: 2),
                                 Text(
                                   '充值',
                                   style: AppTypography.caption.copyWith(
@@ -213,6 +232,7 @@ class ElectricityBentoMetrics extends StatelessWidget {
                 Expanded(
                   child: _BentoMiniCard(
                     label: '预计可用',
+                    icon: Icons.schedule_rounded,
                     value: daysText,
                     footnote: estDays == null ? '暂无日均数据' : '按近 7 日均量',
                     highlightColor: isCritical
@@ -226,6 +246,7 @@ class ElectricityBentoMetrics extends StatelessWidget {
                 Expanded(
                   child: _BentoMiniCard(
                     label: '近期已用',
+                    icon: Icons.bar_chart_rounded,
                     value: recentText,
                     footnote: recentFootnote,
                   ),
@@ -242,12 +263,14 @@ class ElectricityBentoMetrics extends StatelessWidget {
 class _BentoMiniCard extends StatelessWidget {
   const _BentoMiniCard({
     required this.label,
+    required this.icon,
     required this.value,
     required this.footnote,
     this.highlightColor,
   });
 
   final String label;
+  final IconData icon;
   final String value;
   final String footnote;
   final Color? highlightColor;
@@ -274,12 +297,18 @@ class _BentoMiniCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: AppTypography.caption.copyWith(
-              color: accent ?? p.muted,
-              fontWeight: FontWeight.w500,
-            ),
+          Row(
+            children: [
+              Text(
+                label,
+                style: AppTypography.caption.copyWith(
+                  color: accent ?? p.muted,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const Spacer(),
+              Icon(icon, size: 14, color: accent ?? p.subtle),
+            ],
           ),
           const SizedBox(height: 6),
           FittedBox(
@@ -421,25 +450,52 @@ class _ElectricityTrendCardState extends State<ElectricityTrendCard> {
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 116,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            height: 118,
+            child: Stack(
               children: [
-                for (var i = 0; i < entries.length; i++)
-                  Expanded(
-                    child: _TrendBarColumn(
-                      entry: entries[i],
-                      ratio: (entries[i].kwh / maxKwh).clamp(0.06, 1.0),
-                      selected: i == activeIndex,
-                      showLabel:
-                          entries.length <= 7 ||
-                          i == activeIndex ||
-                          i == 0 ||
-                          i == entries.length - 1 ||
-                          i % 3 == 0,
-                      onTap: () => setState(() => _selectedIndex = i),
-                    ),
+                Positioned.fill(
+                  bottom: 22,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Divider(
+                        height: 1,
+                        thickness: 0.75,
+                        color: p.divider.withValues(alpha: 0.75),
+                      ),
+                      Divider(
+                        height: 1,
+                        thickness: 0.75,
+                        color: p.divider.withValues(alpha: 0.75),
+                      ),
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: p.divider,
+                      ),
+                    ],
                   ),
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (var i = 0; i < entries.length; i++)
+                      Expanded(
+                        child: _TrendBarColumn(
+                          entry: entries[i],
+                          ratio: (entries[i].kwh / maxKwh).clamp(0.08, 1.0),
+                          selected: i == activeIndex,
+                          showLabel:
+                              entries.length <= 7 ||
+                              i == activeIndex ||
+                              i == 0 ||
+                              i == entries.length - 1 ||
+                              i % 3 == 0,
+                          onTap: () => setState(() => _selectedIndex = i),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -498,7 +554,7 @@ class _TrendBarColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    const maxBarHeight = 84.0;
+    const maxBarHeight = 86.0;
     final barHeight = math.max(8.0, maxBarHeight * ratio);
 
     return GestureDetector(
@@ -518,9 +574,19 @@ class _TrendBarColumn extends StatelessWidget {
                   width: selected ? 14 : 10,
                   height: barHeight,
                   decoration: BoxDecoration(
+                    gradient: selected
+                        ? LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              p.primary,
+                              Color.lerp(p.primary, p.accentSoft, 0.25)!,
+                            ],
+                          )
+                        : null,
                     color: selected
-                        ? p.primary
-                        : p.primary.withValues(alpha: p.isDark ? 0.28 : 0.22),
+                        ? null
+                        : p.primary.withValues(alpha: p.isDark ? 0.28 : 0.20),
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
@@ -615,7 +681,7 @@ class ElectricityRechargeCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           if (visible.isEmpty)
             Text(
               '暂无近期充值记录',
@@ -623,7 +689,7 @@ class ElectricityRechargeCard extends StatelessWidget {
             )
           else
             for (var i = 0; i < visible.length; i++) ...[
-              if (i > 0) Divider(height: 16, thickness: 1, color: p.divider),
+              if (i > 0) Divider(height: 18, thickness: 1, color: p.divider),
               _RechargeRow(record: visible[i]),
             ],
         ],
@@ -642,6 +708,20 @@ class _RechargeRow extends StatelessWidget {
     final p = AppPalette.of(context);
     return Row(
       children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: p.successSurface,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(
+            Icons.south_west_rounded,
+            size: 14,
+            color: p.success,
+          ),
+        ),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -652,6 +732,7 @@ class _RechargeRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.caption.copyWith(
                   color: p.inkBody,
+                  fontWeight: FontWeight.w500,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -752,7 +833,7 @@ class ElectricityRechargesPage extends StatelessWidget {
                   children: [
                     for (var i = 0; i < recharges.length; i++) ...[
                       if (i > 0)
-                        Divider(height: 16, thickness: 1, color: p.divider),
+                        Divider(height: 18, thickness: 1, color: p.divider),
                       _RechargeRow(record: recharges[i]),
                     ],
                   ],

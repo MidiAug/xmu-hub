@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_hierarchy_choice_page.dart';
@@ -262,37 +261,61 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
                       kind.label,
                       style: AppTypography.caption.copyWith(color: p.muted),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      displayAddress,
-                      style: AppTypography.body.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: p.ink,
-                      ),
+                    const SizedBox(height: 3),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            displayAddress,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: p.ink,
+                            ),
+                          ),
+                        ),
+                        if (hasOtherSaved) ...[
+                          const SizedBox(width: 6),
+                          Semantics(
+                            button: true,
+                            label: '修改宿舍',
+                            child: AppHoverSurface(
+                              outlined: false,
+                              backgroundColor: p.pillMuted,
+                              borderRadius: BorderRadius.circular(999),
+                              padding: const EdgeInsets.all(5),
+                              onTap: busy
+                                  ? null
+                                  : () => beginEditing(targetKind: kind),
+                              child: Icon(
+                                Icons.edit_outlined,
+                                size: 13.5,
+                                color: p.muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: AppSpace.sm),
-              if (hasOtherSaved) ...[
+              if (hasOtherSaved)
                 AppButton(
                   label: otherKind == CardElectricRoomKind.shared
                       ? '切换客厅'
                       : '切换个人',
+                  icon: AppIcons.swap,
                   compact: true,
                   kind: AppButtonKind.secondary,
                   onPressed: busy
                       ? null
                       : () => setState(() => selectSaved(otherKind)),
-                ),
-                const SizedBox(width: 4),
-                AppIconButton(
-                  tooltip: '修改宿舍',
-                  extent: 34,
-                  onPressed: busy ? null : () => beginEditing(targetKind: kind),
-                  icon: Icon(CupertinoIcons.pencil, size: 15, color: p.muted),
-                ),
-              ] else
+                )
+              else
                 AppButton(
                   label: '修改宿舍',
                   compact: true,

@@ -895,6 +895,9 @@ class ElectricityClient {
     throw const FormatException('两个查询站的楼栋尚未对应，请核对楼栋');
   }
 
+  static String _formatQueryDate(DateTime d) =>
+      '${d.year}年${d.month.toString().padLeft(2, '0')}月${d.day.toString().padLeft(2, '0')}日';
+
   Future<ElectricReading> read(CardElectricRoom room) async {
     final area = matchArea(await areas(), room.area);
     final building = matchBuilding(
@@ -902,14 +905,59 @@ class ElectricityClient {
       room.building,
       sameDirectory: room.application.id == directory.id,
     );
+    final baseFields = _fields(await _areaPage(area));
     final html = await _request({
-      ..._fields(await _areaPage(area)),
+      ...baseFields,
       'drxiaoqu': area.id,
       'drlou': building.id,
       'txtRoomid': room.id,
       'dxbtnQuery': '查询',
     });
-    return parseElectricReading(html, room);
+    final reading = parseElectricReading(html, room);
+    // SMSMain.aspx defaults dxdateStart to the 1st of the current month.
+    // When few/no recharges exist in the current month, issue one extra query
+    // spanning the past 365 days to backfill historical recharge records while
+    // preserving the primary recent dailyUsage window.
+    if (reading.recharges.length < 5 &&
+        (baseFields.containsKey('dxdateStart_Raw') ||
+            baseFields.containsKey('dxdateStart'))) {
+      try {
+        final now = DateTime.now();
+        final yearAgo = DateTime.utc(now.year - 1, now.month, now.day);
+        final historyHtml = await _request({
+          ...baseFields,
+          'dxdateStart_Raw': '${yearAgo.millisecondsSinceEpoch}',
+          'dxdateStart': _formatQueryDate(yearAgo),
+          'drxiaoqu': area.id,
+          'drlou': building.id,
+          'txtRoomid': room.id,
+          'dxbtnQuery': '查询',
+        });
+        final history = parseElectricReading(historyHtml, room);
+        if (history.recharges.length > reading.recharges.length) {
+          final seen = <String>{};
+          final merged = <ElectricRechargeRecord>[];
+          for (final rec in [...reading.recharges, ...history.recharges]) {
+            final key =
+                '${rec.time}|${rec.amountYuan.toStringAsFixed(2)}|${rec.channel}';
+            if (seen.add(key)) merged.add(rec);
+          }
+          merged.sort((a, b) => b.time.compareTo(a.time));
+          return ElectricReading(
+            room: reading.room,
+            balance: reading.balance,
+            kwh: reading.kwh,
+            checkedAt: reading.checkedAt,
+            reportedAt: reading.reportedAt,
+            dailyUsage: reading.dailyUsage,
+            recharges: merged,
+          );
+        }
+      } catch (_) {
+        // Keep the primary reading if historical backfill fails.
+      }
+    }
+    return reading;
   }
 
   void close() => dio.close(force: true);

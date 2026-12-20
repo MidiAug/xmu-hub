@@ -199,14 +199,24 @@ class ElectricityBentoMetrics extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.add_rounded,
-                                  size: 13.5,
-                                  color: p.primary,
-                                ),
-                                const SizedBox(width: 2),
+                                if (rechargeBusy)
+                                  SizedBox(
+                                    width: 12,
+                                    height: 12,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 1.8,
+                                      color: p.primary,
+                                    ),
+                                  )
+                                else
+                                  Icon(
+                                    Icons.add_rounded,
+                                    size: 13.5,
+                                    color: p.primary,
+                                  ),
+                                const SizedBox(width: 4),
                                 Text(
-                                  '充值',
+                                  rechargeBusy ? '准备中' : '充值',
                                   style: AppTypography.caption.copyWith(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,

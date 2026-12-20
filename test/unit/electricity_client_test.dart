@@ -387,6 +387,47 @@ void main() {
       expect(reading.recharges.single.amountYuan, 10.66);
     },
   );
+  test(
+    'backfills 1-year historical recharges when current month has fewer than 5 records',
+    () async {
+      final calls = <RequestOptions>[];
+      final wire = _CallbackWire((o) {
+        calls.add(o);
+        if (o.method == 'GET') {
+          return '<input type="hidden" name="__VIEWSTATE" value="s0">'
+              '<input type="hidden" name="dxdateStart_Raw" value="1796083200000">'
+              '<input name="dxdateStart" value="2026年12月01日">'
+              '<select name="drxiaoqu"><option value="55">翔安校区博士后公寓区</option></select>';
+        }
+        final data = o.data as Map;
+        if (data['txtRoomid'] == '') {
+          return '<input type="hidden" name="__VIEWSTATE" value="s1">'
+              '<input type="hidden" name="dxdateStart_Raw" value="1796083200000">'
+              '<input name="dxdateStart" value="2026年12月01日">'
+              '<select name="drlou"><option value="DX1">DX1</option></select>';
+        }
+        if (data['dxdateStart_Raw'] == '1796083200000') {
+          return '<label id="lableft">账户余额：42.50元 剩余电量：80.00度</label>'
+              '<tr id="dxgvElec_DXDataRow0"><td>0301</td><td>2026-12-20</td><td>DX1</td><td>2.00</td><td>3.77</td><td>80.00</td></tr>';
+        }
+        return '<label id="lableft">账户余额：42.50元 剩余电量：80.00度</label>'
+            '<tr id="dxgvElec_DXDataRow0"><td>0301</td><td>2025-12-25</td><td>DX1</td><td>1.00</td><td>1.88</td><td>50.00</td></tr>'
+            '<tr id="dxgvSubInfo_DXDataRow0"><td>0301</td><td>2026-10-05 12:00:00</td><td>支付宝</td><td>DX1</td><td>100.00</td></tr>'
+            '<tr id="dxgvSubInfo_DXDataRow1"><td>0301</td><td>2026-08-18 09:30:00</td><td>支付宝</td><td>DX1</td><td>50.00</td></tr>';
+      });
+      final client = ElectricityClient(
+        dio: Dio()..httpClientAdapter = wire,
+        limiter: RateLimiter(minInterval: Duration.zero),
+      );
+      addTearDown(client.close);
+      final reading = await client.read(room('0301'));
+      expect(calls, hasLength(4));
+      expect(reading.dailyUsage.single.date, '2026-12-20');
+      expect(reading.recharges, hasLength(2));
+      expect(reading.recharges.first.time, '2026-10-05 12:00:00');
+      expect(reading.recharges.last.amountYuan, 50.0);
+    },
+  );
 }
 
 class _CallbackWire implements HttpClientAdapter {

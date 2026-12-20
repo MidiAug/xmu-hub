@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -27,6 +28,7 @@ class CampusCardClient {
     attachCampusHttpGuards(_dio);
   }
   static const baseUrl = 'https://ecardpay.xmu.edu.cn';
+  static const _hardRequestTimeout = Duration(seconds: 18);
   static final ecardiasPreloginUri = Uri.parse(
     'https://ecardias.xmu.edu.cn/ias/prelogin?sysid=FWDT',
   );
@@ -127,6 +129,13 @@ class CampusCardClient {
                   '',
             },
           ),
+        ).timeout(
+          _hardRequestTimeout,
+          onTimeout: () => throw DioException(
+            requestOptions: RequestOptions(path: '$baseUrl$path'),
+            type: DioExceptionType.receiveTimeout,
+            message: '校园卡请求超时',
+          ),
         );
       }, priority: write ? RequestPriority.submission : RequestPriority.normal);
       await _guard();
@@ -177,6 +186,13 @@ class CampusCardClient {
             validateStatus: (s) =>
                 s != null && (s < 400 || s == 401 || s == 403),
             headers: {'User-Agent': TronEndpoints.userAgent},
+          ),
+        ).timeout(
+          _hardRequestTimeout,
+          onTimeout: () => throw DioException(
+            requestOptions: RequestOptions(path: uri.toString()),
+            type: DioExceptionType.receiveTimeout,
+            message: '校园卡连接超时',
           ),
         );
       });
@@ -248,6 +264,13 @@ class CampusCardClient {
           followRedirects: false,
           validateStatus: (s) => s != null && s < 500,
           headers: {'User-Agent': TronEndpoints.userAgent, ...?extraHeaders},
+        ),
+      ).timeout(
+        _hardRequestTimeout,
+        onTimeout: () => throw DioException(
+          requestOptions: RequestOptions(path: uri.toString()),
+          type: DioExceptionType.receiveTimeout,
+          message: '统一认证连接超时',
         ),
       );
     });

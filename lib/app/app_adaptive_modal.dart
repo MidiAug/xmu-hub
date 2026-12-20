@@ -288,7 +288,6 @@ Future<T?> _showAdaptiveSheet<T>({
     ),
     backgroundColor: Colors.transparent,
     builder: (ctx) {
-      final p = AppPalette.of(ctx);
       return Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: _FrostedModalFrame(
@@ -296,12 +295,12 @@ Future<T?> _showAdaptiveSheet<T>({
           subtitle: subtitle,
           headerActions: headerActions,
           expandBody: expandBody,
-          showDragHandle: false,
-          dragHandleColor: p.subtle.withValues(alpha: 0.45),
           borderRadius: const BorderRadius.vertical(
             top: Radius.circular(AppRadii.dialog),
           ),
-          blur: 22,
+          // Opaque sheet surface avoids per-frame BackdropFilter jank during
+          // bottom-sheet slide-up / drag transitions.
+          blur: 0,
           child: Builder(builder: builder),
         ),
       );
@@ -315,8 +314,6 @@ class _FrostedModalFrame extends StatelessWidget {
     this.subtitle,
     this.headerActions = const [],
     required this.expandBody,
-    this.showDragHandle = false,
-    this.dragHandleColor,
     required this.borderRadius,
     required this.blur,
     required this.child,
@@ -326,8 +323,6 @@ class _FrostedModalFrame extends StatelessWidget {
   final String? subtitle;
   final List<Widget> headerActions;
   final bool expandBody;
-  final bool showDragHandle;
-  final Color? dragHandleColor;
   final BorderRadius borderRadius;
   final double blur;
   final Widget child;
@@ -337,7 +332,7 @@ class _FrostedModalFrame extends StatelessWidget {
     final p = AppPalette.of(context);
     return AppGlassSurface(
       blur: blur,
-      opacity: 0.94,
+      opacity: blur > 0 ? 0.94 : 1.0,
       elevated: true,
       borderRadius: borderRadius,
       child: Material(
@@ -348,63 +343,11 @@ class _FrostedModalFrame extends StatelessWidget {
           mainAxisSize: expandBody ? MainAxisSize.max : MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (showDragHandle)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 2),
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: dragHandleColor ?? p.subtle.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 14, 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
-                            color: p.ink,
-                          ),
-                        ),
-                        if (subtitle != null && subtitle!.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12.5, color: p.muted),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (headerActions.isNotEmpty) ...[
-                    ...headerActions,
-                    const SizedBox(width: 4),
-                  ],
-                  AppIconButton(
-                    tooltip: '关闭',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
+            AppSheetHeader(
+              title: title,
+              subtitle: subtitle,
+              actions: headerActions,
+              onClose: () => Navigator.of(context).maybePop(),
             ),
             Divider(height: 1, thickness: 1, color: p.divider),
             if (expandBody)

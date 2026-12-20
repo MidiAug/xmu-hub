@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
@@ -63,36 +64,22 @@ Future<void> showAssistSharedCoursesSheet(
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: false,
-    backgroundColor: p.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadii.dialog),
-      ),
-    ),
+    backgroundColor: Colors.transparent,
     builder: (ctx) {
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.lg,
-            AppSpace.md,
-            AppSpace.lg,
-            AppSpace.lg,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                identity.displayName,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
-                  color: p.ink,
-                ),
-              ),
-              const SizedBox(height: AppSpace.xs),
-              Text(switch (status) {
+      return AppSheetFrame(
+        padding: EdgeInsets.zero,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppSheetHeader(title: identity.displayName),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(switch (status) {
                 AssistSharedCourseStatus.neverSynced =>
                   '尚未同步与你的共同课程。刷新后才能判断能否在二维码页代签。',
                 AssistSharedCourseStatus.none =>
@@ -156,6 +143,8 @@ Future<void> showAssistSharedCoursesSheet(
               ),
             ],
           ),
+        ),
+          ],
         ),
       );
     },

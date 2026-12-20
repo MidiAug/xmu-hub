@@ -123,17 +123,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 14, 14, 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text('类型与时间', style: AppTypography.cardTitle),
-                        ),
-                        const AppSheetCloseButton(),
-                      ],
-                    ),
-                  ),
+                  const AppSheetHeader(title: '类型与时间'),
                   Flexible(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),

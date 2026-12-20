@@ -34,6 +34,14 @@ abstract final class AppTypography {
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
   );
+  static TextStyle get sheetTitle => TextStyle(
+    fontFamily: family,
+    fontFamilyFallback: fallbackForPlatform,
+    fontSize: 17,
+    height: 1.35,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0,
+  );
   static TextStyle get sectionTitle => TextStyle(
     fontFamily: family,
     fontFamilyFallback: fallbackForPlatform,

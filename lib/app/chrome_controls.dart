@@ -65,6 +65,113 @@ class AppSheetCircleGlyph extends StatelessWidget {
   }
 }
 
+/// Unified header for bottom sheets and adaptive modals:
+/// left-aligned title (17px w600) + optional subtitle, optional circular
+/// leading back button for sub-views, and right-aligned [AppSheetCloseButton]
+/// whose 32px circular fill aligns flush with 20px-inset content below.
+class AppSheetHeader extends StatelessWidget {
+  const AppSheetHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.leading,
+    this.actions = const [],
+    this.showClose = true,
+    this.closeTooltip = '关闭',
+    this.onClose,
+    this.selectableTitle = false,
+    this.maxTitleLines = 1,
+    this.padding,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? leading;
+  final List<Widget> actions;
+  final bool showClose;
+  final String closeTooltip;
+  final VoidCallback? onClose;
+  final bool selectableTitle;
+  final int maxTitleLines;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final touch = AppMobileUi.useTouchChrome(context);
+    final titleStyle = AppTypography.sheetTitle.copyWith(color: p.ink);
+    final resolvedPadding =
+        padding ??
+        EdgeInsets.fromLTRB(
+          leading != null ? (touch ? 14 : 16) : 20,
+          touch ? 14 : 16,
+          showClose ? (touch ? 14 : 16) : 20,
+          10,
+        );
+    final titleWidget = selectableTitle
+        ? SelectableText(title, style: titleStyle)
+        : Text(
+            title,
+            maxLines: maxTitleLines,
+            overflow: TextOverflow.ellipsis,
+            style: titleStyle,
+          );
+    return Padding(
+      padding: resolvedPadding,
+      child: Row(
+        crossAxisAlignment: maxTitleLines > 1 || selectableTitle
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        children: [
+          if (leading != null) ...[
+            leading!,
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: (maxTitleLines > 1 || selectableTitle)
+                    ? (touch ? 6 : 3)
+                    : 0,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  titleWidget,
+                  if (subtitle != null && subtitle!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.control.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: p.muted,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (actions.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            ...actions,
+          ],
+          if (showClose) ...[
+            const SizedBox(width: 4),
+            AppSheetCloseButton(
+              tooltip: closeTooltip,
+              onPressed: onClose,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Strong, consistently aligned dismissal action with a full touch target.
 class AppSheetCloseButton extends StatelessWidget {
   const AppSheetCloseButton({

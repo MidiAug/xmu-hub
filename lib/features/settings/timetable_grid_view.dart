@@ -567,51 +567,23 @@ class _CourseDetailFlowState extends ConsumerState<_CourseDetailFlow> {
       height: MediaQuery.sizeOf(context).height * .65,
       child: Column(
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              touch ? 14 : 16,
-              touch ? 12 : 14,
-              touch ? 14 : 16,
-              8,
+          AppSheetHeader(
+            leading: AppIconButton(
+              tooltip: '返回课程',
+              padding: EdgeInsets.zero,
+              extent: touch ? 44 : 34,
+              onPressed: () => setState(() => _map = false),
+              icon: const AppSheetCircleGlyph(
+                icon: AppIcons.back,
+                size: 17,
+              ),
             ),
-            child: Row(
-              children: [
-                AppIconButton(
-                  tooltip: '返回课程',
-                  padding: EdgeInsets.zero,
-                  extent: touch ? 44 : 34,
-                  onPressed: () => setState(() => _map = false),
-                  icon: const AppSheetCircleGlyph(
-                    icon: AppIcons.back,
-                    size: 17,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        room.isEmpty ? '上课地点' : room,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.cardTitle,
-                      ),
-                      if (room.isNotEmpty)
-                        Text(
-                          '上课地点',
-                          style: AppTypography.caption.copyWith(
-                            color: AppPalette.of(context).muted,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const AppSheetCloseButton(),
-              ],
-            ),
+            title: room.isEmpty ? '上课地点' : room,
+            subtitle: room.isNotEmpty ? '上课地点' : null,
+            maxTitleLines: 2,
+            // On mobile bottom sheets, the map is a sub-view of course detail:
+            // keep the leading back button and omit the redundant close button.
+            showClose: !touch,
           ),
           Expanded(
             child: Padding(
@@ -732,46 +704,12 @@ class _CourseDetail extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            touch ? 14 : 16,
-            touch ? 14 : 16,
-            12,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(top: touch ? 6 : 2),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SelectableText(
-                        c.title.trim().isEmpty ? '未命名课程' : c.title,
-                        style: AppTypography.cardTitle.copyWith(
-                          color: p.ink,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (classLabel != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          classLabel,
-                          style: AppTypography.body.copyWith(color: p.muted),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              const AppSheetCloseButton(
-                tooltip: '关闭课程详情',
-              ),
-            ],
-          ),
+        AppSheetHeader(
+          title: c.title.trim().isEmpty ? '未命名课程' : c.title,
+          subtitle: classLabel,
+          selectableTitle: true,
+          maxTitleLines: 3,
+          closeTooltip: '关闭课程详情',
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -892,44 +830,13 @@ class _TimetableStackState extends State<_TimetableStack> {
     final heading =
         '${weekdayLabel(all.first.weekday)} ${all.first.block.sectionLabel}';
     Widget contents(BuildContext sheetContext) {
-      final touchSheet = AppMobileUi.useTouchChrome(sheetContext);
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              touchSheet ? 14 : 16,
-              touchSheet ? 14 : 16,
-              8,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(top: touchSheet ? 4 : 2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('同一时段的课程', style: AppTypography.cardTitle),
-                        const SizedBox(height: 2),
-                        Text(
-                          heading,
-                          style: AppTypography.body.copyWith(
-                            color: AppPalette.of(sheetContext).muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const AppSheetCloseButton(),
-              ],
-            ),
+          AppSheetHeader(
+            title: '同一时段的课程',
+            subtitle: heading,
           ),
           Flexible(
             child: SingleChildScrollView(

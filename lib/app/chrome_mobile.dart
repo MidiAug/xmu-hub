@@ -99,22 +99,7 @@ Future<_ChoiceResult<T>?> _showChoiceSheet<T>(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 14, 14, 8),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                title,
-                                style: Theme.of(
-                                  sheetContext,
-                                ).textTheme.titleMedium?.copyWith(fontSize: 18),
-                              ),
-                            ),
-                            const AppSheetCloseButton(),
-                          ],
-                        ),
-                      ),
+                      AppSheetHeader(title: title),
                       Flexible(
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

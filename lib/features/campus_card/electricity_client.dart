@@ -211,6 +211,42 @@ class ElectricityClient {
     return null;
   }
 
+  static int? _extractSingleBuildingNumber(String value) {
+    final arabic = RegExp(r'\d+').allMatches(value).toList();
+    if (arabic.length == 1) return int.tryParse(arabic.single[0]!);
+    if (arabic.length > 1) return null;
+    const cnDigits = {
+      '一': 1,
+      '二': 2,
+      '三': 3,
+      '四': 4,
+      '五': 5,
+      '六': 6,
+      '七': 7,
+      '八': 8,
+      '九': 9,
+      '十': 10,
+    };
+    final cnMatch = RegExp(r'[一二三四五六七八九十]+').allMatches(value).toList();
+    if (cnMatch.length != 1) return null;
+    final token = cnMatch.single[0]!;
+    if (token.length == 1) return cnDigits[token];
+    if (token.length == 2 && token.startsWith('十')) {
+      final ones = cnDigits[token[1]];
+      return ones == null ? null : 10 + ones;
+    }
+    if (token.length == 2 && token.endsWith('十')) {
+      final tens = cnDigits[token[0]];
+      return tens == null ? null : tens * 10;
+    }
+    if (token.length == 3 && token[1] == '十') {
+      final tens = cnDigits[token[0]];
+      final ones = cnDigits[token[2]];
+      return (tens == null || ones == null) ? null : tens * 10 + ones;
+    }
+    return null;
+  }
+
   static CardChoice matchBuilding(
     List<CardChoice> buildings,
     CardChoice source, {
@@ -225,16 +261,14 @@ class ElectricityClient {
               normal(v.name) == normal(source.name),
         )
         .singleOrNull;
-    // Legacy directories use e.g. DX1, while the current directory uses 笃行1号.
+    // Legacy directories use e.g. DX1 or 芙蓉六, while student forms use 笃行园区01 / 芙蓉园区06.
     // A single building number is only resolved inside the already matched area.
     if (building == null) {
-      final number = RegExp(r'\d+').allMatches(source.name).toList();
-      if (number.length == 1) {
-        final candidates = buildings.where((v) {
-          final ns = RegExp(r'\d+').allMatches(v.name).toList();
-          return ns.length == 1 &&
-              int.parse(ns.single[0]!) == int.parse(number.single[0]!);
-        }).toList();
+      final number = _extractSingleBuildingNumber(source.name);
+      if (number != null) {
+        final candidates = buildings
+            .where((v) => _extractSingleBuildingNumber(v.name) == number)
+            .toList();
         if (candidates.length == 1) building = candidates.single;
       }
     }

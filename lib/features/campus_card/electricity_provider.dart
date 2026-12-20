@@ -172,19 +172,40 @@ class ElectricityNotifier
         buildingChoices,
         CardChoice('', dorm.building),
       );
-      final room = CardElectricRoom(
-        application: ElectricityClient.directory,
-        area: area,
-        building: building,
-        id: doorNumber,
-        name: doorNumber,
-      );
       step = 'read';
-      final reading = await client.read(room);
+      final candidateIds = <String>[
+        doorNumber,
+        if (doorNumber.startsWith('0') && doorNumber.length == 4)
+          doorNumber.substring(1),
+      ];
+      CardElectricRoom? resolvedRoom;
+      ElectricReading? reading;
+      Object? lastReadError;
+      for (final candidateId in candidateIds) {
+        final candidate = CardElectricRoom(
+          application: ElectricityClient.directory,
+          area: area,
+          building: building,
+          id: candidateId,
+          name: candidateId,
+        );
+        try {
+          reading = await client.read(candidate);
+          resolvedRoom = candidate;
+          break;
+        } on StateError {
+          rethrow;
+        } catch (e) {
+          lastReadError = e;
+        }
+      }
+      if (reading == null || resolvedRoom == null) {
+        throw lastReadError ?? const FormatException('未查询到该宿舍电费');
+      }
       if (!isCurrent(revision)) return null;
       await rememberElectricRoom(CardElectricRoomKind.personal, reading);
       AppLog.event('electricity.dorm.autodetected');
-      return room;
+      return resolvedRoom;
     } on StateError {
       rethrow;
     } catch (e) {

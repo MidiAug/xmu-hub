@@ -265,21 +265,90 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                     );
                   }
 
-                  Widget buildQuickCard(_StudyEntry entry, String shortDesc) =>
-                      Expanded(
-                        child: AppServiceTile(
+                  Widget buildQuickCard({
+                    required _StudyEntry entry,
+                    required String headline,
+                    required String caption,
+                  }) {
+                    final radius = BorderRadius.circular(
+                      AppMobileUi.panelRadius,
+                    );
+                    return Expanded(
+                      child: Semantics(
+                        button: true,
+                        child: Panel(
                           key: ValueKey(entry.id),
-                          title: entry.title,
-                          description: shortDesc,
-                          icon: entry.icon,
-                          tone: entry.tone,
-                          trailing: entry.trailing,
-                          compact: false,
-                          showDescription: true,
-                          onPressed: () =>
-                              AppPageRoutes.push(context, entry.page(context)),
+                          padding: EdgeInsets.zero,
+                          child: AppHoverSurface(
+                            outlined: false,
+                            backgroundColor: Colors.transparent,
+                            borderRadius: radius,
+                            padding: const EdgeInsets.all(14),
+                            onTap: () => AppPageRoutes.push(
+                              context,
+                              entry.page(context),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    AppServiceSymbol(
+                                      icon: entry.icon,
+                                      size: 34,
+                                      tone: entry.tone,
+                                    ),
+                                    const Spacer(),
+                                    if (entry.trailing != null)
+                                      entry.trailing!
+                                    else
+                                      ExcludeSemantics(
+                                        child: Icon(
+                                          AppIcons.right,
+                                          size: 14,
+                                          color: p.subtle,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    headline,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 20,
+                                      height: 1.15,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.ink,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  caption,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: p.muted,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      );
+                      ),
+                    );
+                  }
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -289,9 +358,21 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                       ),
                       Row(
                         children: [
-                          buildQuickCard(timetableEntry, '本周与整学期课程'),
+                          buildQuickCard(
+                            entry: timetableEntry,
+                            headline: '完整课表',
+                            caption: '本周与整学期课程',
+                          ),
                           const SizedBox(width: AppSpace.sm),
-                          buildQuickCard(homeworkEntry, '截止提醒与提交状态'),
+                          buildQuickCard(
+                            entry: homeworkEntry,
+                            headline: homeworkCount > 0
+                                ? '$homeworkCount 项待办'
+                                : '待办作业',
+                            caption: homeworkCount > 0
+                                ? '待办作业与截止提醒'
+                                : '截止提醒与提交状态',
+                          ),
                         ],
                       ),
                       SettingsSection(

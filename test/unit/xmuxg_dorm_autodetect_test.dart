@@ -150,6 +150,19 @@ void main() {
     );
     expect(matchedBuilding.id, 'b1');
 
+    const cnBuildings = [
+      CardChoice('芙蓉二', '芙蓉二'),
+      CardChoice('芙蓉六', '芙蓉六'),
+      CardChoice('芙蓉12#', '芙蓉12#'),
+    ];
+    expect(
+      ElectricityClient.matchBuilding(
+        cnBuildings,
+        const CardChoice('', '芙蓉园区06'),
+      ).id,
+      '芙蓉六',
+    );
+
     // Ambiguous area without distinguishing campus returns null.
     const dupAreas = [
       CardChoice('1', '园区A'),

@@ -45,6 +45,18 @@ class _Wire implements HttpClientAdapter {
 
 void main() {
   test(
+    'cross-site building IDs cannot override ambiguous building numbers',
+    () {
+      expect(
+        () => ElectricityClient.matchBuilding([
+          const CardChoice('1', '笃行1号'),
+          const CardChoice('2', '芙蓉1号'),
+        ], const CardChoice('1', 'DX1')),
+        throwsFormatException,
+      );
+    },
+  );
+  test(
     'parses real labels, negative balances, energy and source date without invented zero',
     () {
       final value = parseElectricReading(result, room('0301'));
@@ -66,6 +78,9 @@ void main() {
         limiter: RateLimiter(minInterval: Duration.zero),
       );
       addTearDown(client.close);
+      final choices = await client.areas();
+      expect(choices.single.name, '翔安校区博士后公寓区');
+      expect((await client.buildings(choices.single)).first.id, 'DX1');
       await client.read(room('0301'));
       await client.read(room('0300'));
       expect(wire.calls, hasLength(4));

@@ -17,8 +17,8 @@ mixin CampusCardPageSession<T extends ConsumerStatefulWidget>
   }
 
   bool get current => mounted && ref.read(browserIdentityProvider) == identity;
-  void watchSession() {
-    ref.watch(campusCardInfoProvider);
+  void watchSession({bool watchCard = true}) {
+    if (watchCard) ref.watch(campusCardInfoProvider);
     ref.listen(browserIdentityProvider, (_, next) {
       if (next == identity) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {

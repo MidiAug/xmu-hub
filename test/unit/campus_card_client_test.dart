@@ -37,7 +37,13 @@ class _Wire implements HttpClientAdapter {
       );
     }
     if (o.uri.path == '/Error/PError') {
-      return ResponseBody.fromString('<html></html>', 200);
+      return ResponseBody.fromString(
+        '<html></html>',
+        200,
+        headers: {
+          'set-cookie': ['PageToken=fixture-token; Path=/User; Secure'],
+        },
+      );
     }
     if (o.uri.path == '/Page/Page') {
       return ResponseBody.fromString(
@@ -170,35 +176,72 @@ void main() {
   });
   tearDown(() => client.close());
   Future<void> connect() => client.fetch(studentNo: '20260000000001');
-  test('electric redirect expires the session and retry reconnects', () async {
-    await connect();
-    wire.electricStatus = 302;
-    await expectLater(
-      client.electricApplications(),
-      throwsA(
-        isA<CampusCardException>().having(
-          (e) => e.message,
-          'message',
-          contains('会话'),
+  for (final status in [302, 401, 403]) {
+    test('persistent rejection $status reconnects only once', () async {
+      await connect();
+      wire.electricStatus = status;
+      await expectLater(
+        client.electricApplications(),
+        throwsA(
+          isA<CampusCardException>().having(
+            (e) => e.message,
+            'message',
+            contains('会话验证失败'),
+          ),
         ),
-      ),
-    );
+      );
+      expect(
+        wire.calls.where((o) => o.uri.path == '/cassyno/index'),
+        hasLength(2),
+      );
+      expect(
+        wire.calls.where((o) => o.uri.path == '/Tsm/TsmCommon'),
+        hasLength(2),
+      );
+    });
+  }
+
+  test('expired bootstrap retries once with path scoped page token', () async {
+    var count = 0;
+    wire.reply = (o) => count++ == 0 ? {'Msg': -404} : null;
     await connect();
+    expect(count, 2);
+    expect(wire.calls[3].headers['cookie'], isNull);
     expect(
-      wire.calls.where((o) => o.uri.path == '/cassyno/index'),
-      hasLength(2),
+      wire.calls.last.headers['cookie'],
+      contains('ASP.NET_SessionId=fixture'),
     );
-    wire.electricStatus = 403;
+    expect(
+      wire.calls.last.headers['cookie'],
+      contains('PageToken=fixture-token'),
+    );
+    expect(wire.calls.last.headers['X_REQUESTED_WITH'], 'fixture-token');
+  });
+
+  test('expired read verifies identity before replay', () async {
+    await connect();
+    var count = 0;
+    wire.reply = (o) => o.uri.path == '/User/GetCardAccInfo' && count++ == 0
+        ? {'Msg': '-405'}
+        : null;
+    expect(await client.accounts(), isEmpty);
+    expect(wire.calls.skip(3).map((o) => o.uri.path), [
+      '/User/GetCardAccInfo',
+      '/cassyno/index',
+      '/Error/PError',
+      '/User/GetCardInfo',
+      '/User/GetCardAccInfo',
+    ]);
+  });
+
+  test('expired write stays uncertain without reconnect or replay', () async {
+    await connect();
+    wire.reply = (o) => {'Msg': '-404'};
     await expectLater(
-      client.electricApplications(),
-      throwsA(
-        isA<DioException>().having(
-          (e) => e.response?.statusCode,
-          'status',
-          403,
-        ),
-      ),
+      client.recharge(100),
+      throwsA(isA<CampusCardWriteUncertain>()),
     );
+    expect(wire.calls.skip(3).map((o) => o.uri.path), ['/User/Account_Pay']);
   });
   test(
     'actual card envelope accepts outer false, keeps units and rejects missing data',
@@ -356,9 +399,9 @@ void main() {
       final order = await client.payElectricity(room, 2000);
       expect(order.id, 'fixture-electricity');
       expect(wire.calls.skip(3).map((c) => c.uri.path), [
+        '/Tsm/TsmCommon',
         '/Page/Page',
         '/PPage/ComePage',
-        '/Tsm/TsmCommon',
         '/Tsm/Elec_Pay_Gateway',
         '/T_Json/UpdataColsByJson',
       ]);

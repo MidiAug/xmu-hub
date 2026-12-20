@@ -119,8 +119,6 @@ class ElectricityClient {
   final Dio dio;
   final RateLimiter limiter;
   Future<bool> Function()? identityGuard;
-  Future<String>? _initial;
-  final _areaPages = <String, Future<String>>{};
   Future<String> _request([Map<String, String>? form]) async {
     final response = await limiter.schedule(() async {
       if (identityGuard != null && !await identityGuard!()) {
@@ -146,33 +144,48 @@ class ElectricityClient {
     return response.data!;
   }
 
-  Future<ElectricReading> read(CardElectricRoom room) async {
-    var html = await (_initial ??= _request());
-    final areas = electricOptions(html, 'drxiaoqu');
-    final area = areas
-        .where((v) => v.id == room.area.id || v.name == room.area.name)
-        .firstOrNull;
-    if (area == null) throw const FormatException('查询站未提供该园区');
-    html = await (_areaPages[area.id] ??= _request({
-      ..._fields(html),
-      'drxiaoqu': area.id,
-      'drlou': '',
-      'txtRoomid': '',
-      'dxbtnQuery': '查询',
-    }));
-    final buildings = electricOptions(html, 'drlou');
+  String? _page;
+  final _pages = <String, String>{};
+  Future<String> _start() async => _page ??= await _request();
+  Future<List<CardChoice>> areas() async =>
+      electricOptions(await _start(), 'drxiaoqu');
+  Future<String> _areaPage(CardChoice area) async =>
+      _pages[area.id] ??= await _request({
+        ..._fields(await _start()),
+        'drxiaoqu': area.id,
+        'drlou': '',
+        'txtRoomid': '',
+        'dxbtnQuery': '查询',
+      });
+  Future<List<CardChoice>> buildings(CardChoice area) async =>
+      electricOptions(await _areaPage(area), 'drlou');
+
+  static const directory = CardChoice('elec.xmu.edu.cn', '宿舍电费查询');
+  static CardChoice matchArea(List<CardChoice> choices, CardChoice source) {
+    final area = choices
+        .where((v) => v.path.join() == source.path.join())
+        .singleOrNull;
+    if (area == null) throw const FormatException('未能唯一对应园区，请核对宿舍');
+    return area;
+  }
+
+  static CardChoice matchBuilding(
+    List<CardChoice> buildings,
+    CardChoice source, {
+    bool sameDirectory = false,
+  }) {
     String normal(String value) => value.replaceAll(RegExp(r'[\s#号楼幢栋]'), '');
     var building = buildings
         .where(
           (v) =>
-              v.id == room.building.id ||
-              normal(v.name) == normal(room.building.name),
+              (sameDirectory && v.id == source.id) ||
+              normal(v.name) == normal(source.name),
         )
-        .firstOrNull;
+        .singleOrNull;
     // Legacy directories use e.g. DX1, while the current directory uses 笃行1号.
     // A single building number is only resolved inside the already matched area.
     if (building == null) {
-      final number = RegExp(r'\d+').allMatches(room.building.name).toList();
+      final number = RegExp(r'\d+').allMatches(source.name).toList();
       if (number.length == 1) {
         final candidates = buildings.where((v) {
           final ns = RegExp(r'\d+').allMatches(v.name).toList();
@@ -183,8 +196,18 @@ class ElectricityClient {
       }
     }
     if (building == null) throw const FormatException('两个查询站的楼栋尚未对应，请核对楼栋');
-    html = await _request({
-      ..._fields(html),
+    return building;
+  }
+
+  Future<ElectricReading> read(CardElectricRoom room) async {
+    final area = matchArea(await areas(), room.area);
+    final building = matchBuilding(
+      await buildings(area),
+      room.building,
+      sameDirectory: room.application.id == directory.id,
+    );
+    final html = await _request({
+      ..._fields(await _areaPage(area)),
       'drxiaoqu': area.id,
       'drlou': building.id,
       'txtRoomid': room.id,

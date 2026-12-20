@@ -13,13 +13,12 @@ import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'campus_card_client.dart';
 export 'campus_card_models.dart';
 
-final campusCardRoomRevisionProvider = StateProvider<int>((ref) => 0);
-
 String campusCardCacheKey(BrowserIdentity identity) =>
     'campus_card_v1_${identity.ownerId}_${identity.userId}';
 
 final campusCardClientFactoryProvider = Provider<CampusCardClient Function()>(
-  (ref) => () => CampusCardClient(Dio()),
+  (ref) =>
+      () => CampusCardClient(Dio()),
 );
 
 final campusCardClientProvider = Provider.autoDispose<CampusCardClient>((ref) {
@@ -92,10 +91,8 @@ class CampusCardNotifier extends ScopedSwrNotifier<CampusCardInfo> {
       jsonEncode(value.toJson());
 
   @override
-  Future<CampusCardInfo> fetchRemote(
-    int revision,
-    BrowserIdentity identity,
-  ) => _connected(revision, force: true);
+  Future<CampusCardInfo> fetchRemote(int revision, BrowserIdentity identity) =>
+      _connected(revision, force: true);
 
   @override
   Future<void> writeCache(
@@ -110,7 +107,10 @@ class CampusCardNotifier extends ScopedSwrNotifier<CampusCardInfo> {
     }
     if (!await prefs.setString(
       campusCardCacheKey(identity),
-      jsonEncode({'card': value.toJson(), 'fetchedAt': fetchedAt.toIso8601String()}),
+      jsonEncode({
+        'card': value.toJson(),
+        'fetchedAt': fetchedAt.toIso8601String(),
+      }),
     )) {
       throw const CampusCardException('校园卡数据未能保存，请稍后重试');
     }
@@ -123,56 +123,6 @@ class CampusCardNotifier extends ScopedSwrNotifier<CampusCardInfo> {
     DateTime fetchedAt,
   ) {
     ref.invalidate(campusCardCachedInfoProvider);
-  }
-
-  // These are user-confirmed destinations, never claimed as school dorm bindings.
-  String get _roomsKey =>
-      'campus_card_rooms_v1_${identity.ownerId}_${identity.userId}';
-
-  Future<Map<CardElectricRoomKind, CardElectricRoom>>
-  savedElectricRooms() async {
-    final revision = currentRevision;
-    final prefs = await SharedPreferences.getInstance();
-    if (!isCurrent(revision)) throw StateError('账号已切换');
-    final raw = prefs.getString(_roomsKey);
-    if (raw == null) return {};
-    try {
-      final data = cardMap(raw);
-      return {
-        for (final kind in CardElectricRoomKind.values)
-          if (data[kind.name] != null)
-            kind: CardElectricRoom.fromJson(cardMap(data[kind.name])),
-      };
-    } on FormatException {
-      return {};
-    }
-  }
-
-  Future<void> rememberElectricRoom(
-    CardElectricRoomKind kind,
-    CardElectricRoom room,
-  ) async {
-    final revision = currentRevision;
-    final key = _roomsKey;
-    final previous = await savedElectricRooms();
-    previous[kind] = room;
-    final prefs = await SharedPreferences.getInstance();
-    if (!isCurrent(revision)) throw StateError('账号已切换');
-    if (!await prefs.setString(
-      key,
-      jsonEncode({
-        for (final entry in previous.entries)
-          entry.key.name: entry.value.toJson(),
-      }),
-    )) {
-      throw const CampusCardException('宿舍记录未能保存，请重试');
-    }
-    if (isCurrent(revision)) {
-      ref.read(campusCardRoomRevisionProvider.notifier).state++;
-      ref
-          .read(cacheInvalidationBusProvider)
-          .emit(CacheInvalidationEvent.dormRoomChanged());
-    }
   }
 
   Future<CampusCardInfo> _connected(int revision, {bool force = false}) async {

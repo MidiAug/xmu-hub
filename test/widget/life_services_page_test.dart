@@ -1,3 +1,4 @@
+import 'package:xmu_hub/features/campus_card/campus_card_power_page.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
@@ -21,12 +22,23 @@ import '../fixtures/campus_card_fixture.dart';
 import 'package:xmu_hub/features/campus_card/electricity_provider.dart';
 import '../fixtures/desktop_ui_capture.dart';
 
-class _AreaRetryClient extends CampusCardFixtureClient {
+class _Directory extends ElectricityFixtureClient {
+  @override
+  Future<List<CardChoice>> areas() async => [
+    const CardChoice('publicArea', '思明校区芙蓉区'),
+  ];
+  @override
+  Future<List<CardChoice>> buildings(CardChoice area) async => [
+    const CardChoice('publicBuilding', '测试楼'),
+  ];
+}
+
+class _AreaRetryClient extends _Directory {
   int attempts = 0;
   final retry = Completer<void>();
 
   @override
-  Future<List<CardChoice>> electricAreas(CardChoice app) async {
+  Future<List<CardChoice>> areas() async {
     if (++attempts == 1) {
       throw DioException(
         requestOptions: RequestOptions(path: '/fixture'),
@@ -34,7 +46,7 @@ class _AreaRetryClient extends CampusCardFixtureClient {
       );
     }
     await retry.future;
-    return super.electricAreas(app);
+    return super.areas();
   }
 }
 
@@ -50,6 +62,7 @@ void main() {
     bool seed = true,
     List<Uri>? launched,
     bool launch = true,
+    ElectricityClient Function() directory = _Directory.new,
     Map<CardElectricRoomKind, CardElectricRoom> rooms = const {},
     Widget home = const LifeServicesPage(),
   }) async {
@@ -75,9 +88,7 @@ void main() {
         overrides: [
           browserIdentityProvider.overrideWithValue(identity),
           campusCardClientFactoryProvider.overrideWithValue(() => client),
-          electricityClientFactoryProvider.overrideWithValue(
-            ElectricityFixtureClient.new,
-          ),
+          electricityClientFactoryProvider.overrideWithValue(directory),
           academicIdentityResolverProvider.overrideWithValue(
             (uid) async => AcademicIdentity(
               username: '20260000000001',
@@ -235,11 +246,45 @@ void main() {
       expect(find.byType(CampusCardPaymentPage), findsNothing);
     });
   }
+  testWidgets('anonymous selection, storage and edits survive payment outage', (
+    tester,
+  ) async {
+    final client = CampusCardFixtureClient()..fail = true;
+    await pump(
+      tester,
+      client,
+      width: 360,
+      seed: false,
+      home: const CampusCardPowerPage(),
+    );
+    for (final label in ['园区', '思明校区', '芙蓉区', '楼栋', '测试楼']) {
+      await press(tester, find.text(label));
+    }
+    await fill(tester, '房间号', '301');
+    await press(tester, find.text('查询并保存'));
+    expect(client.fetchCount, 0);
+    expect(find.textContaining('100.00 度'), findsOneWidget);
+    expect(
+      (await SharedPreferences.getInstance()).getString(
+        'campus_card_rooms_v1_1_1',
+      ),
+      contains('0301'),
+    );
+    await press(tester, find.text('修改宿舍'));
+    expect(client.fetchCount, 0);
+    await press(tester, find.text('个人房间').first);
+    await press(tester, find.text('去缴费'));
+    expect(find.textContaining('缴费服务暂不可用'), findsOneWidget);
+    expect(find.textContaining('42.50'), findsOneWidget);
+    expect(client.writes, isEmpty);
+  });
+
   testWidgets('electricity area timeout retries the incomplete directory', (
     tester,
   ) async {
     final client = _AreaRetryClient();
-    await pump(tester, client, width: 360);
+    final card = CampusCardFixtureClient();
+    await pump(tester, card, width: 360, directory: () => client);
     await press(tester, find.text('电费缴费'));
     expect(find.textContaining('连接超时'), findsOneWidget);
     expect(tester.getCenter(find.text('宿舍电费')).dx, closeTo(180, 1));
@@ -252,7 +297,7 @@ void main() {
     expect(client.attempts, 2);
     expect(find.text('园区'), findsOneWidget);
     expect(find.textContaining('连接超时'), findsNothing);
-    expect(client.writes, isEmpty);
+    expect(card.writes, isEmpty);
   });
 
   testWidgets('retry a failed next page without resetting the list', (
@@ -296,14 +341,15 @@ void main() {
         await press(tester, find.text('楼栋'));
         await press(tester, find.text('测试楼'));
         await fill(tester, '房间号', '301');
-        await press(tester, find.text('核对宿舍'));
-        expect(find.text('缴费房间 0301'), findsOneWidget);
+        await press(tester, find.text('查询并保存'));
+        expect(find.textContaining('42.50'), findsOneWidget);
+        expect(client.electricDirectoryReads, 0);
         expect(client.writes, isEmpty);
         await captureDesktopUi(tester, 'native-card-electricity-$width');
         if (width > 500) {
           expect(
             tester
-                .widget<AppButton>(find.widgetWithText(AppButton, '填写缴费金额'))
+                .widget<AppButton>(find.widgetWithText(AppButton, '去缴费'))
                 .onPressed,
             isNull,
           );
@@ -311,7 +357,7 @@ void main() {
           expect(client.writes, isEmpty);
           return;
         }
-        await press(tester, find.text('填写缴费金额'));
+        await press(tester, find.text('去缴费'));
         await fill(tester, '金额（元）', '20');
         await press(tester, find.widgetWithText(AppButton, '前往支付宝'));
         await press(tester, confirm('前往支付宝'));
@@ -321,43 +367,44 @@ void main() {
       },
     );
   }
-  testWidgets(
-    'reuse either saved room opens amount directly and allows manual editing',
-    (tester) async {
-      final client = CampusCardFixtureClient();
-      await pump(
-        tester,
-        client,
-        width: 390,
-        rooms: {
-          CardElectricRoomKind.personal: electricRoomFixture('0301'),
-          CardElectricRoomKind.shared: electricRoomFixture('0300'),
-        },
-      );
-      await press(tester, find.text('电费缴费'));
-      expect(find.text('上次选择的宿舍'), findsOneWidget);
-      expect(client.electricDirectoryReads, 0);
-      expect(find.text('园区'), findsNothing);
-      expect(find.text('缴费宿舍'), findsOneWidget);
-      expect(find.textContaining('42.50'), findsOneWidget);
-      expect(find.textContaining('58.25'), findsOneWidget);
-      await captureDesktopUi(tester, 'native-electricity-two-rooms');
-      await press(tester, find.text('个人房间').first);
-      expect(find.byType(CampusCardPaymentPage), findsOneWidget);
-      expect(find.textContaining('0301'), findsOneWidget);
-      expect(client.writes, isEmpty);
-      await press(tester, find.text('修改宿舍'));
-      expect(find.byType(CampusCardPaymentPage), findsNothing);
-      await press(tester, find.text('公共客厅').first);
-      expect(find.byType(CampusCardPaymentPage), findsOneWidget);
-      expect(find.textContaining('0300'), findsOneWidget);
-      await fill(tester, '金额（元）', '20');
-      await press(tester, find.widgetWithText(AppButton, '前往支付宝'));
-      expect(find.textContaining('公共客厅'), findsWidgets);
-      expect(client.writes, isEmpty);
-      await press(tester, find.text('取消'));
-    },
-  );
+  testWidgets('select either saved room then pay and allows manual editing', (
+    tester,
+  ) async {
+    final client = CampusCardFixtureClient();
+    await pump(
+      tester,
+      client,
+      width: 390,
+      rooms: {
+        CardElectricRoomKind.personal: electricRoomFixture('0301'),
+        CardElectricRoomKind.shared: electricRoomFixture('0300'),
+      },
+    );
+    await press(tester, find.text('电费缴费'));
+    expect(find.text('上次选择的宿舍'), findsOneWidget);
+    expect(client.electricDirectoryReads, 0);
+    expect(find.text('园区'), findsNothing);
+    expect(find.text('当前宿舍'), findsOneWidget);
+    expect(find.textContaining('42.50'), findsOneWidget);
+    expect(find.textContaining('58.25'), findsOneWidget);
+    await captureDesktopUi(tester, 'native-electricity-two-rooms');
+    await press(tester, find.text('个人房间').first);
+    await press(tester, find.text('去缴费'));
+    expect(find.byType(CampusCardPaymentPage), findsOneWidget);
+    expect(find.textContaining('0301'), findsOneWidget);
+    expect(client.writes, isEmpty);
+    await press(tester, find.text('修改宿舍'));
+    expect(find.byType(CampusCardPaymentPage), findsNothing);
+    await press(tester, find.text('公共客厅').first);
+    await press(tester, find.text('去缴费'));
+    expect(find.byType(CampusCardPaymentPage), findsOneWidget);
+    expect(find.textContaining('0300'), findsOneWidget);
+    await fill(tester, '金额（元）', '20');
+    await press(tester, find.widgetWithText(AppButton, '前往支付宝'));
+    expect(find.textContaining('公共客厅'), findsWidgets);
+    expect(client.writes, isEmpty);
+    await press(tester, find.text('取消'));
+  });
   testWidgets('desktop direct payment route cannot create an order', (
     tester,
   ) async {

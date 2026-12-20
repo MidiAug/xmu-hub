@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_hierarchy_choice_page.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/chrome.dart';
-import 'package:xmu_hub/core/cache/feature_session_cache.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
-import 'campus_card_client.dart';
 import 'campus_card_providers.dart';
 import 'campus_card_page_session.dart';
 import 'campus_card_forms.dart';
@@ -24,9 +22,10 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
     with CampusCardPageSession<CampusCardPowerPage> {
   final form = GlobalKey<FormState>();
   final roomNumber = TextEditingController();
-  List<CardChoice>? applications;
+  ElectricityClient? directory;
+  bool loaded = false;
   List<CardChoice> areas = [], buildings = [];
-  CardChoice? application, area, building;
+  CardChoice? area, building;
   CardElectricRoom? resolved;
   bool editingRoom = true;
   CardElectricRoomKind kind = CardElectricRoomKind.personal;
@@ -39,94 +38,44 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
 
   @override
   void dispose() {
+    directory?.close();
     roomNumber.dispose();
     super.dispose();
   }
 
   Future<void> load() => perform(() async {
-    final previous = await ref
-        .read(campusCardInfoProvider.notifier)
-        .savedElectricRooms();
+    saved = await ref.read(electricityProvider.notifier).savedElectricRooms();
     if (!current) return;
-    saved = previous;
-    final personal = previous[CardElectricRoomKind.personal];
-    if (personal != null) {
-      kind = CardElectricRoomKind.personal;
-      application = personal.application;
-      area = personal.area;
-      building = personal.building;
-      roomNumber.text = personal.id;
-      resolved = personal;
-      applications = [personal.application];
-      areas = [personal.area];
-      buildings = [personal.building];
-      editingRoom = false;
-      return;
+    if (saved.isNotEmpty) {
+      selectSaved(saved.keys.first);
+    } else {
+      await loadChoices();
     }
-    await loadChoices();
+    loaded = true;
   }, keepErrorWhileRetrying: true);
-  static const _dirTtl = Duration(minutes: 30);
 
-  Future<List<CardChoice>> _cachedDir(
-    String key,
-    Future<List<CardChoice>> Function(CampusCardClient c) fetcher,
-  ) async {
-    final cache = ref.read(featureSessionCacheProvider);
-    final cached = cache.get<List<CardChoice>>(key);
-    if (cached != null) {
-      if (!cache.isFresh(key, _dirTtl)) {
-        unawaited(() async {
-          try {
-            final fresh =
-                await ref.read(campusCardInfoProvider.notifier).run(fetcher);
-            if (current) ref.read(featureSessionCacheProvider).put(key, fresh);
-          } catch (_) {
-            // Keep cached directory on silent background refresh failure.
-          }
-        }());
-      }
-      return cached.data;
-    }
-    final fresh = await ref.read(campusCardInfoProvider.notifier).run(fetcher);
-    if (current) ref.read(featureSessionCacheProvider).put(key, fresh);
-    return fresh;
+  void selectSaved(CardElectricRoomKind target) {
+    kind = target;
+    resolved = saved[target]!;
+    editingRoom = false;
+    error = null;
   }
-
-  Future<List<CardChoice>> _electricApplications() =>
-      _cachedDir('card:elec:apps', (c) => c.electricApplications());
-
-  Future<List<CardChoice>> _electricAreas(CardChoice app) =>
-      _cachedDir('card:elec:areas:${app.id}', (c) => c.electricAreas(app));
-
-  Future<List<CardChoice>> _electricBuildings(
-    CardChoice app,
-    CardChoice targetArea,
-  ) => _cachedDir(
-    'card:elec:buildings:${app.id}:${targetArea.id}',
-    (c) => c.electricBuildings(app, targetArea),
-  );
 
   Future<void> loadChoices() async {
-    final result = await _electricApplications();
+    directory?.close();
+    final client = ref.read(electricityClientFactoryProvider)();
+    directory = client..identityGuard = () async => current;
+    final choices = await client.areas();
     if (!current) return;
-    if (result.length == 1) {
-      application = result.single;
-      final values = await _electricAreas(application!);
-      if (!current) return;
-      areas = values;
-    }
-    applications = result;
+    areas = choices;
+    area = building = null;
+    buildings = [];
+    roomNumber.clear();
+    resolved = null;
+    editingRoom = true;
   }
 
-  Future<void> beginEditing() async {
-    setState(() => editingRoom = true);
-    await perform(() async {
-      await loadChoices();
-      if (!current || application == null || area == null) return;
-      final values = await _electricBuildings(application!, area!);
-      if (current) buildings = values;
-    });
-  }
+  Future<void> beginEditing() => perform(loadChoices);
 
   Future<CardChoice?> choose(
     String title,
@@ -142,23 +91,6 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
       selected: selected,
     ),
   );
-  Future<void> selectApplication() async {
-    final selected = await choose('电费服务', applications!, application);
-    if (!current || selected == null) return;
-    setState(() {
-      application = selected;
-      area = null;
-      building = null;
-      areas = [];
-      buildings = [];
-      resolved = null;
-    });
-    await perform(() async {
-      final values = await _electricAreas(selected);
-      if (current) areas = values;
-    });
-  }
-
   Future<void> selectArea() async {
     final selected = await choose('园区', areas, area, hierarchy: true);
     if (!current || selected == null) return;
@@ -169,7 +101,8 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
       resolved = null;
     });
     await perform(() async {
-      final values = await _electricBuildings(application!, selected);
+      final values = await directory!.buildings(selected);
+      if (values.isEmpty) throw const FormatException('该园区暂无楼栋，请重新选择园区');
       if (current) buildings = values;
     });
   }
@@ -185,79 +118,77 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
 
   Future<void> check() async {
     if (!form.currentState!.validate()) return;
-    if (application == null || area == null || building == null) {
+    if (area == null || building == null) {
       setState(() => error = '请选择园区和楼栋');
       return;
     }
     await perform(() async {
-      final result = await ref
-          .read(campusCardInfoProvider.notifier)
-          .run(
-            (c) => c.electricRoom(
-              application!,
-              area!,
-              building!,
-              roomNumber.text.trim().padLeft(4, '0'),
-            ),
-          );
+      final number = roomNumber.text.trim().padLeft(4, '0');
+      final room = CardElectricRoom(
+        application: ElectricityClient.directory,
+        area: area!,
+        building: building!,
+        id: number,
+        name: number,
+      );
+      final reading = await directory!.read(room);
       if (!current) return;
       await ref
-          .read(campusCardInfoProvider.notifier)
-          .rememberElectricRoom(kind, result);
+          .read(electricityProvider.notifier)
+          .rememberElectricRoom(kind, reading);
       if (!current) return;
-      resolved = result;
-      saved[kind] = result;
+      saved[kind] = room;
+      selectSaved(kind);
     });
   }
 
-  Future<void> reuse(
-    CardElectricRoomKind targetKind,
-    CardElectricRoom room,
-  ) async {
+  Future<void> pay() async {
+    final room = resolved!;
+    CardElectricRoom? checked;
     await perform(() async {
-      final checked = await ref
-          .read(campusCardInfoProvider.notifier)
-          .run(
-            (c) => c.electricRoom(
-              room.application,
-              room.area,
-              room.building,
-              room.id,
-            ),
+      try {
+        checked = await ref.read(campusCardInfoProvider.notifier).run((
+          c,
+        ) async {
+          final apps = await c.electricApplications();
+          if (!current) return null;
+          final app = room.application.id != ElectricityClient.directory.id
+              ? apps.singleWhere((v) => v.id == room.application.id)
+              : apps.length > 1
+              ? await choose('电费服务', apps, null)
+              : apps.single;
+          if (!current || app == null) return null;
+          final target = ElectricityClient.matchArea(
+            await c.electricAreas(app),
+            room.area,
           );
-      if (!current) return;
-      await ref
-          .read(campusCardInfoProvider.notifier)
-          .rememberElectricRoom(targetKind, checked);
-      if (!current) return;
-      editingRoom = false;
-      kind = targetKind;
-      application = checked.application;
-      area = checked.area;
-      building = checked.building;
-      roomNumber.text = checked.id;
-      resolved = checked;
-      saved[kind] = checked;
-      // Reload dependent choices so editing a reused room uses the same picker.
-      areas = await _electricAreas(application!);
-      if (!current) return;
-      buildings = await _electricBuildings(application!, area!);
+          final block = ElectricityClient.matchBuilding(
+            await c.electricBuildings(app, target),
+            room.building,
+          );
+          final result = await c.electricRoom(app, target, block, room.id);
+          if (result.id != room.id) throw const FormatException('房间不一致');
+          return result;
+        });
+      } catch (_) {
+        if (current) error = '当前仅电费查询可用，缴费服务暂不可用';
+      }
     });
-    if (mounted && current && error == null && resolved != null) {
+    if (mounted && current && checked != null && error == null) {
       await AppPageRoutes.push<void>(
         context,
-        CampusCardPaymentPage(room: resolved, roomKind: kind),
+        CampusCardPaymentPage(room: checked, roomKind: kind),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    watchSession();
+    watchSession(watchCard: false);
     final readings = ref.watch(electricityProvider);
     final electricity = readings.valueOrNull;
     final canPay = campusCardCanPayOn(Theme.of(context).platform);
-    if (applications == null && error != null) {
+    if (!loaded && error != null) {
       return SubpageScaffold(
         title: '宿舍电费',
         isBusy: () => busy,
@@ -298,9 +229,9 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
         builder: (context, insets) => ListView(
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
-            if (applications == null)
+            if (!loaded)
               const AppSkeletonList()
-            else if (applications!.isEmpty)
+            else if (saved.isEmpty && areas.isEmpty)
               const EmptyHint(icon: AppIcons.info, title: '暂无可用的电费服务')
             else ...[
               if (saved.isNotEmpty)
@@ -316,12 +247,13 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
                             '${entry.value.address}${electricity?[entry.key] == null ? '' : '\n剩余 ¥${electricity![entry.key]!.balance.toStringAsFixed(2)}    ${electricity[entry.key]!.kwh.toStringAsFixed(2)} 度${electricity[entry.key]!.reportedAt == null ? '' : '\n数据截至 ${electricity[entry.key]!.reportedAt}'}'}',
                         trailing: const Icon(AppIcons.right, size: 14),
                         enabled: !busy,
-                        onTap: () => reuse(entry.key, entry.value),
+                        onTap: () => setState(() => selectSaved(entry.key)),
                       ),
                   ],
                 ),
-              if (readings.hasError ||
-                  ref.read(electricityProvider.notifier).warning != null)
+              if (saved.isNotEmpty &&
+                  (readings.hasError ||
+                      ref.read(electricityProvider.notifier).warning != null))
                 Padding(
                   padding: EdgeInsets.only(
                     top: saved.isNotEmpty ? AppSpace.md : 0,
@@ -342,7 +274,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
                   hasLeading: false,
                   children: [
                     SettingsRow(
-                      title: '缴费宿舍',
+                      title: '当前宿舍',
                       subtitle: '${kind.label}\n${resolved!.address}',
                       trailing: AppButton(
                         label: '修改宿舍',
@@ -373,25 +305,18 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
                   padTop: false,
                   hasLeading: false,
                   children: [
-                    if (applications!.length > 1)
-                      SettingsRow(
-                        title: '电费服务',
-                        subtitle: application?.name ?? '请选择',
-                        trailing: const Icon(AppIcons.right, size: 14),
-                        onTap: busy ? null : selectApplication,
-                      ),
                     SettingsRow(
                       title: '园区',
                       subtitle: area?.name ?? '选择校区与园区',
                       trailing: const Icon(AppIcons.right, size: 14),
-                      enabled: application != null && !busy,
+                      enabled: !busy,
                       onTap: selectArea,
                     ),
                     SettingsRow(
                       title: '楼栋',
                       subtitle: building?.name ?? '选择楼栋',
                       trailing: const Icon(AppIcons.right, size: 14),
-                      enabled: area != null && !busy,
+                      enabled: buildings.isNotEmpty && !busy,
                       onTap: selectBuilding,
                     ),
                   ],
@@ -423,31 +348,23 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
                   child: Text(error!),
                 ),
               if (resolved != null) ...[
-                if (editingRoom)
-                  Text(
-                    '缴费房间 ${resolved!.name}',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
                 const SizedBox(height: AppSpace.md),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: AppButton(
-                    label: '填写缴费金额',
-                    onPressed: canPay
-                        ? () => AppPageRoutes.push<void>(
-                            context,
-                            CampusCardPaymentPage(
-                              room: resolved,
-                              roomKind: kind,
-                            ),
-                          )
-                        : null,
+                    label: '去缴费',
+                    busy: busy,
+                    onPressed: canPay && !busy ? pay : null,
                   ),
                 ),
               ] else
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: AppButton(label: '核对宿舍', busy: busy, onPressed: check),
+                  child: AppButton(
+                    label: '查询并保存',
+                    busy: busy,
+                    onPressed: check,
+                  ),
                 ),
               if (!canPay)
                 Padding(

@@ -1,5 +1,6 @@
 import 'package:xmu_hub/app/app_error_state.dart';
 import 'dart:async';
+import 'package:xmu_hub/core/cache/cache_invalidation.dart';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,7 +9,7 @@ import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:xmu_hub/core/cache/scoped_swr_notifier.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
-import 'campus_card_providers.dart';
+import 'campus_card_models.dart';
 import 'electricity_client.dart';
 export 'electricity_client.dart';
 
@@ -47,6 +48,62 @@ final electricityProvider =
 
 class ElectricityNotifier
     extends ScopedSwrNotifier<Map<CardElectricRoomKind, ElectricReading>> {
+  // These are user-confirmed destinations, never claimed as school dorm bindings.
+  String get _roomsKey =>
+      'campus_card_rooms_v1_${identity.ownerId}_${identity.userId}';
+
+  Future<Map<CardElectricRoomKind, CardElectricRoom>>
+  savedElectricRooms() async {
+    final revision = currentRevision;
+    final prefs = await SharedPreferences.getInstance();
+    if (!isCurrent(revision)) throw StateError('账号已切换');
+    final raw = prefs.getString(_roomsKey);
+    if (raw == null) return {};
+    try {
+      final data = cardMap(raw);
+      return {
+        for (final kind in CardElectricRoomKind.values)
+          if (data[kind.name] != null)
+            kind: CardElectricRoom.fromJson(cardMap(data[kind.name])),
+      };
+    } on FormatException {
+      return {};
+    }
+  }
+
+  Future<void> rememberElectricRoom(
+    CardElectricRoomKind kind,
+    ElectricReading reading,
+  ) async {
+    final room = reading.room;
+    final revision = currentRevision;
+    final key = _roomsKey;
+    final previous = await savedElectricRooms();
+    previous[kind] = room;
+    final prefs = await SharedPreferences.getInstance();
+    if (!isCurrent(revision)) throw StateError('账号已切换');
+    if (!await prefs.setString(
+      key,
+      jsonEncode({
+        for (final entry in previous.entries)
+          entry.key.name: entry.value.toJson(),
+      }),
+    )) {
+      throw const CampusCardException('宿舍记录未能保存，请重试');
+    }
+    if (isCurrent(revision)) {
+      await writeCache(revision, identity, {
+        ...?state.valueOrNull,
+        kind: reading,
+      }, reading.checkedAt);
+      if (!isCurrent(revision)) return;
+      ref.invalidate(cachedElectricityProvider);
+      ref
+          .read(cacheInvalidationBusProvider)
+          .emit(CacheInvalidationEvent.dormRoomChanged());
+    }
+  }
+
   @override
   CacheDomain get domain => CacheDomain.electricity;
 
@@ -64,20 +121,13 @@ class ElectricityNotifier
       campusFailureMessage(error, source: runtimeType);
 
   @override
-  void watchExtraDependencies() {
-    ref.watch(campusCardRoomRevisionProvider);
-  }
-
-  @override
   Future<ScopedCacheHit<Map<CardElectricRoomKind, ElectricReading>>?> readCache(
     BrowserIdentity identity,
   ) async {
     final revision = currentRevision;
     final cached = await ref.read(cachedElectricityProvider.future);
     if (!isCurrent(revision)) throw StateError('账号已切换');
-    final rooms = await ref
-        .read(campusCardInfoProvider.notifier)
-        .savedElectricRooms();
+    final rooms = await savedElectricRooms();
     if (!isCurrent(revision)) throw StateError('账号已切换');
     AppLog.event(
       'electricity.restore',
@@ -112,9 +162,7 @@ class ElectricityNotifier
     int revision,
     BrowserIdentity identity,
   ) async {
-    final rooms = await ref
-        .read(campusCardInfoProvider.notifier)
-        .savedElectricRooms();
+    final rooms = await savedElectricRooms();
     if (!isCurrent(revision)) throw StateError('账号已切换');
     if (rooms.isEmpty) {
       warning = '请先选择个人宿舍以查询电费';
@@ -149,7 +197,10 @@ class ElectricityNotifier
     final entries = value.entries.toList()
       ..sort((a, b) => a.key.name.compareTo(b.key.name));
     return entries
-        .map((e) => '${e.key.name}:${e.value.room.id}:${e.value.balance}:${e.value.kwh}')
+        .map(
+          (e) =>
+              '${e.key.name}:${e.value.room.id}:${e.value.balance}:${e.value.kwh}',
+        )
         .join('|');
   }
 
@@ -158,9 +209,7 @@ class ElectricityNotifier
     int revision,
     BrowserIdentity identity,
   ) async {
-    final rooms = await ref
-        .read(campusCardInfoProvider.notifier)
-        .savedElectricRooms();
+    final rooms = await savedElectricRooms();
     if (!isCurrent(revision)) throw StateError('账号已切换');
     if (rooms.isEmpty) {
       warning = '请先选择个人宿舍以查询电费';
@@ -207,9 +256,7 @@ class ElectricityNotifier
     if (!isCurrent(revision)) throw StateError('账号已切换');
     await p.setString(
       electricityCacheKey(identity),
-      jsonEncode({
-        for (final e in value.entries) e.key.name: e.value.toJson(),
-      }),
+      jsonEncode({for (final e in value.entries) e.key.name: e.value.toJson()}),
     );
   }
 

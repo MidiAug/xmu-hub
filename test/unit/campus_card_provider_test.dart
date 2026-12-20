@@ -1,3 +1,4 @@
+import 'package:xmu_hub/features/campus_card/electricity_provider.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
@@ -30,20 +31,22 @@ final selection = StateProvider<BrowserIdentity>(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
-  ProviderContainer container(CampusCardFixtureClient Function() factory, {DateTime Function()? clock}) =>
-      ProviderContainer(
-        overrides: [
-          if (clock != null) cacheClockProvider.overrideWithValue(clock),
-          browserIdentityProvider.overrideWith((ref) => ref.watch(selection)),
-          campusCardClientFactoryProvider.overrideWithValue(factory),
-          academicIdentityResolverProvider.overrideWithValue(
-            (uid) async => AcademicIdentity(
-              username: '20260000000001',
-              isCurrent: () async => true,
-            ),
-          ),
-        ],
-      );
+  ProviderContainer container(
+    CampusCardFixtureClient Function() factory, {
+    DateTime Function()? clock,
+  }) => ProviderContainer(
+    overrides: [
+      if (clock != null) cacheClockProvider.overrideWithValue(clock),
+      browserIdentityProvider.overrideWith((ref) => ref.watch(selection)),
+      campusCardClientFactoryProvider.overrideWithValue(factory),
+      academicIdentityResolverProvider.overrideWithValue(
+        (uid) async => AcademicIdentity(
+          username: '20260000000001',
+          isCurrent: () async => true,
+        ),
+      ),
+    ],
+  );
   Future<void> seed(DateTime stamp) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
@@ -208,34 +211,38 @@ void main() {
     () async {
       final c = container(CampusCardFixtureClient.new);
       addTearDown(c.dispose);
-      final sub = c.listen(campusCardInfoProvider, (_, _) {});
+      final sub = c.listen(electricityProvider, (_, _) {});
       addTearDown(sub.close);
-      await c.read(campusCardInfoProvider.future);
-      var notifier = c.read(campusCardInfoProvider.notifier);
+      await c.read(electricityProvider.future);
+      var notifier = c.read(electricityProvider.notifier);
       await notifier.rememberElectricRoom(
         CardElectricRoomKind.personal,
-        electricRoomFixture('0301'),
+        await ElectricityFixtureClient().read(electricRoomFixture('0301')),
       );
+      await c.pump();
+      await c.read(electricityProvider.future);
       await notifier.rememberElectricRoom(
         CardElectricRoomKind.shared,
-        electricRoomFixture('0300'),
+        await ElectricityFixtureClient().read(electricRoomFixture('0300')),
       );
+      await c.pump();
+      await c.read(electricityProvider.future);
       final saved = await notifier.savedElectricRooms();
       expect(saved[CardElectricRoomKind.personal]!.id, '0301');
       expect(saved[CardElectricRoomKind.shared]!.id, '0300');
       c.read(selection.notifier).state = (ownerId: 1, userId: 2, assistId: 2);
-      await c.read(campusCardInfoProvider.future);
-      notifier = c.read(campusCardInfoProvider.notifier);
+      await c.read(electricityProvider.future);
+      notifier = c.read(electricityProvider.notifier);
       expect(await notifier.savedElectricRooms(), isEmpty);
       c.read(selection.notifier).state = (
         ownerId: 1,
         userId: 1,
         assistId: null,
       );
-      await c.read(campusCardInfoProvider.future);
+      await c.read(electricityProvider.future);
       expect(
         (await c
-                .read(campusCardInfoProvider.notifier)
+                .read(electricityProvider.notifier)
                 .savedElectricRooms())[CardElectricRoomKind.personal]!
             .id,
         '0301',

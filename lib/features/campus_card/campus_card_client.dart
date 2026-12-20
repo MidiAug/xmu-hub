@@ -10,6 +10,8 @@ import 'package:xmu_hub/core/network/tron_endpoints.dart';
 import 'campus_card_models.dart';
 export 'campus_card_models.dart';
 
+class _SessionRejected implements Exception {}
+
 /// A verified current-account session. The provider connects once before
 /// invoking business methods; no caller supplies an unrelated card account.
 class CampusCardClient {
@@ -41,9 +43,49 @@ class CampusCardClient {
     Map<String, dynamic> fields, {
     bool write = false,
   }) async {
+    final prior = _info;
+    try {
+      return await _send(path, fields, write: write);
+    } on _SessionRejected {
+      if (write) {
+        await _reset();
+        throw const CampusCardWriteUncertain();
+      }
+      // GetCardInfo owns its retry in _fetch. Never await our own _flight.
+      if (prior == null || _studentNo == null) throw _verificationFailed;
+      if (identical(prior, _info)) await _reset();
+      final verified = await _connect(_studentNo!, null, false, false);
+      if (verified.account != prior.account) {
+        throw const CampusCardException('校园卡账户已变化，请重新打开页面');
+      }
+      try {
+        return await _send(path, fields, write: false);
+      } on _SessionRejected {
+        await _reset();
+        throw _verificationFailed;
+      }
+    }
+  }
+
+  static const _verificationFailed = CampusCardException(
+    '校园卡服务会话验证失败，请稍后重试，若持续失败可重新登录',
+  );
+
+  Future<void> _reset() async {
+    _info = null;
+    await _cookies.deleteAll();
+  }
+
+  Future<Object?> _send(
+    String path,
+    Map<String, dynamic> fields, {
+    required bool write,
+  }) async {
     try {
       final response = await limiter.schedule(() async {
-        final cookies = await _cookies.loadForRequest(Uri.parse(baseUrl));
+        final cookies = await _cookies.loadForRequest(
+          Uri.parse('$baseUrl$path'),
+        );
         await _guard();
         return _dio.post<dynamic>(
           '$baseUrl$path',
@@ -57,7 +99,7 @@ class CampusCardClient {
               'User-Agent': TronEndpoints.userAgent,
               'X_REQUESTED_WITH':
                   cookies
-                      .where((c) => c.name == 'pageToken')
+                      .where((c) => c.name.toLowerCase() == 'pagetoken')
                       .firstOrNull
                       ?.value ??
                   '',
@@ -67,22 +109,19 @@ class CampusCardClient {
       }, priority: write ? RequestPriority.submission : RequestPriority.normal);
       await _guard();
       if (response.statusCode != 200) {
+        if ((response.statusCode ?? 0) >= 300) throw _SessionRejected();
         if (write) throw const CampusCardWriteUncertain();
-        if ((response.statusCode ?? 0) >= 300) {
-          _info = null;
-          throw const CampusCardException('校园卡会话异常，请重新登录后重试');
-        }
         throw const CampusCardException('校园卡服务暂不可用，请稍后重试');
       }
       final data = cardDecode(response.data);
-      if (data is Map && {'-404', '-405'}.contains(cardText(data['Msg']))) {
-        _info = null;
-        throw const CampusCardException('校园卡会话已过期，请更新账户');
+      if (data is Map &&
+          {'-404', '-405'}.contains(cardText(data['Msg'] ?? data['msg']))) {
+        throw _SessionRejected();
       }
       return data;
     } on DioException catch (e) {
       if (e.response?.statusCode == 401 || e.response?.statusCode == 403) {
-        _info = null;
+        throw _SessionRejected();
       }
       if (write) throw const CampusCardWriteUncertain();
       rethrow;
@@ -113,11 +152,17 @@ class CampusCardClient {
             contentType: Headers.formUrlEncodedContentType,
             followRedirects: false,
             responseType: ResponseType.plain,
-            validateStatus: (s) => s != null && s < 400,
+            validateStatus: (s) =>
+                s != null && (s < 400 || s == 401 || s == 403),
             headers: {'User-Agent': TronEndpoints.userAgent},
           ),
         );
       });
+      await _guard();
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        if (path == '/cassyno/index') throw _SessionRejected();
+        throw _verificationFailed;
+      }
       final location = response.headers.value('location');
       if (response.statusCode == 200) return '${response.data ?? ''}';
       if (location == null ||
@@ -125,10 +170,14 @@ class CampusCardClient {
         break;
       }
       uri = uri.resolve(location);
-      if (uri.scheme != 'https' || uri.host != 'ecardpay.xmu.edu.cn') {
+      if (!uri.isScheme('https') ||
+          uri.origin != baseUrl ||
+          uri.userInfo.isNotEmpty) {
         throw const CampusCardException('校园卡登录跳转异常');
       }
-      method = 'GET';
+      if (response.statusCode != 307 && response.statusCode != 308) {
+        method = 'GET';
+      }
     }
     throw const CampusCardException('校园卡连接失败，请稍后重试');
   }
@@ -137,15 +186,24 @@ class CampusCardClient {
     required String studentNo,
     CancelToken? cancelToken,
     bool force = false,
-  }) => _flight ??= _fetch(
+  }) => _connect(studentNo, cancelToken, force, true);
+
+  Future<CampusCardInfo> _connect(
+    String studentNo,
+    CancelToken? cancelToken,
+    bool force,
+    bool allowRecovery,
+  ) => _flight ??= _fetch(
     studentNo,
     cancelToken,
     force,
+    allowRecovery,
   ).whenComplete(() => _flight = null);
   Future<CampusCardInfo> _fetch(
     String studentNo,
     CancelToken? cancelToken,
     bool force,
+    bool allowRecovery,
   ) async {
     if (studentNo.isEmpty) throw const CampusCardException('请重新登录所选账号以连接校园卡');
     if (_studentNo != null && _studentNo != studentNo) {
@@ -153,21 +211,29 @@ class CampusCardClient {
     }
     await _guard();
     if (_info != null && !force) return _info!;
-    if (_info == null) {
-      await _formDocument('/cassyno/index', {
-        'errorcode': '1',
-        'continueurl': '',
-        'ssoticketid': studentNo,
-      }, cancelToken: cancelToken);
+    try {
+      if (_info == null) {
+        await _formDocument('/cassyno/index', {
+          'errorcode': '1',
+          'continueurl': '',
+          'ssoticketid': studentNo,
+        }, cancelToken: cancelToken);
+      }
+      final result = parseCardInfoResponse(
+        await _send('/User/GetCardInfo', {}, write: false),
+      );
+      if (result == null || result.studentNo != studentNo) {
+        throw const CampusCardException('校园卡返回的身份与所选账号不一致');
+      }
+      await _guard();
+      _studentNo = studentNo;
+      _info = result;
+      return result;
+    } on _SessionRejected {
+      await _reset();
+      if (!allowRecovery) throw _verificationFailed;
+      return _fetch(studentNo, cancelToken, false, false);
     }
-    final result = parseCardInfoResponse(await _post('/User/GetCardInfo', {}));
-    if (result == null || result.studentNo != studentNo) {
-      throw const CampusCardException('校园卡返回的身份与所选账号不一致');
-    }
-    await _guard();
-    _studentNo = studentNo;
-    _info = result;
-    return result;
   }
 
   Map<String, dynamic> _business(Object? value, String name) {
@@ -440,13 +506,14 @@ class CampusCardClient {
     int cents,
   ) => _exclusive(() async {
     _checkAmount(cents);
-    final context = await _electricOrderContext();
     final checked = await electricRoom(
       room.application,
       room.area,
       room.building,
       room.id,
     );
+    if (checked.id != room.id) throw const CampusCardException('缴费房间不一致，请重新核对');
+    final context = await _electricOrderContext();
     final result = cardMap(
       await _post('/Tsm/Elec_Pay_Gateway', {
         'client_type': 'wap',

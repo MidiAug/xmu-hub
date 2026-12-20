@@ -64,14 +64,19 @@ class ExamNotifier extends AcademicCacheNotifier<ExamSnapshot> {
     final reader = ref.read(examReaderProvider)();
     reader.session.identityGuard = () async =>
         isCurrent(revision) && await access.isCurrent();
-    final next = await reader.fetch(
-      scope.userId!,
-      term: term,
-      at: stamp,
-      username: access.username,
-      password: access.password,
-      sso: access.sso,
-    );
+    final ExamSnapshot next;
+    try {
+      next = await reader.fetch(
+        scope.userId!,
+        term: term,
+        at: stamp,
+        username: access.username,
+        password: access.password,
+        sso: access.sso,
+      );
+    } finally {
+      reader.session.close();
+    }
     if (!await access.isCurrent() || !isCurrent(revision)) {
       throw StateError('账号已切换');
     }

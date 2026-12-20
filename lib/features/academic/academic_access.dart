@@ -54,10 +54,11 @@ final academicIdentityResolverProvider =
           username: credentials['username'] as String? ?? identity.studentNo,
           password: credentials['password'] as String?,
           sso: client.cookieJar,
-          isCurrent: () async =>
-              await store.read(SecureStore.keyUserId) == owner &&
-              client.sessionRevision == revision &&
-              (await roster.list()).any((i) => i.userId == uid),
+          isCurrent: () async {
+            if (client.sessionRevision != revision) return false;
+            return await store.read(SecureStore.keyUserId) == owner &&
+                (await roster.list()).any((i) => i.userId == uid);
+          },
         );
       };
     });

@@ -267,6 +267,66 @@ final _submissionFailureAtProvider =
       (ref, key) => null,
     );
 
+/// Bounds concurrent background `/submission_list` fetches so opening a long
+/// homework list never floods `TronHttpClient`'s global `RateLimiter` queue.
+/// Open (non-closed) assignments are drained ahead of closed historical items.
+class _SubmissionFetchGate {
+  static const int maxConcurrent = 2;
+  int _active = 0;
+  final List<({bool open, Completer<void> completer})> _queue = [];
+
+  Future<T> run<T>(
+    Future<T> Function() action, {
+    required bool open,
+    CancelToken? cancelToken,
+  }) async {
+    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    if (_active >= maxConcurrent) {
+      final entry = (open: open, completer: Completer<void>());
+      if (open) {
+        final insertAt = _queue.indexWhere((e) => !e.open);
+        if (insertAt == -1) {
+          _queue.add(entry);
+        } else {
+          _queue.insert(insertAt, entry);
+        }
+      } else {
+        _queue.add(entry);
+      }
+      final sub = cancelToken?.whenCancel.asStream().listen((error) {
+        if (_queue.remove(entry) && !entry.completer.isCompleted) {
+          entry.completer.completeError(error);
+        }
+      });
+      try {
+        await entry.completer.future;
+      } finally {
+        unawaited(sub?.cancel());
+      }
+    }
+    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    _active++;
+    try {
+      return await action();
+    } finally {
+      _active--;
+      _drain();
+    }
+  }
+
+  void _drain() {
+    while (_active < maxConcurrent && _queue.isNotEmpty) {
+      final next = _queue.removeAt(0);
+      if (!next.completer.isCompleted) {
+        next.completer.complete();
+        return;
+      }
+    }
+  }
+}
+
+final _submissionFetchGate = _SubmissionFetchGate();
+
 /// Mounted lazily by visible student rows. No submission attachments or comments
 /// are cached; only the normalized personal submission / grading state survives.
 final homeworkSubmissionProvider = FutureProvider.autoDispose
@@ -337,14 +397,18 @@ final homeworkSubmissionProvider = FutureProvider.autoDispose
             token.whenCancel.then<void>((error) => throw error),
           ]);
           if (!isCurrent()) throw StateError('作业身份已切换');
-          final result = await FetchLog.run(
-            event: 'homework.submission.refresh',
-            trigger: requestedAt == null ? 'visible' : 'manual',
-            fields: {'userId': key.userId, 'activityId': key.activityId},
-            fetch: () => repository.fetchSubmission(
-              activityId: key.activityId,
-              studentId: key.userId,
-              cancelToken: token,
+          final result = await _submissionFetchGate.run(
+            open: !key.closed,
+            cancelToken: token,
+            () => FetchLog.run(
+              event: 'homework.submission.refresh',
+              trigger: requestedAt == null ? 'visible' : 'manual',
+              fields: {'userId': key.userId, 'activityId': key.activityId},
+              fetch: () => repository.fetchSubmission(
+                activityId: key.activityId,
+                studentId: key.userId,
+                cancelToken: token,
+              ),
             ),
           );
           if (!isCurrent()) throw StateError('作业身份已切换');

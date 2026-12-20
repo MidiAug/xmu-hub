@@ -512,7 +512,7 @@ class _MobileItemState extends State<_MobileItem> {
           : widget.hasCampusAlert
           ? '电费或校园卡余额偏低'
           : '有新版本可更新',
-      dotSize: 5,
+      dotSize: 8,
     );
     return Semantics(
       selected: selected,
@@ -602,7 +602,7 @@ class _NavigationIcon extends StatelessWidget {
       child: Badge(
         backgroundColor: badgeColor ?? AppPalette.of(context).primary,
         smallSize: dotSize,
-        offset: const Offset(4, -2),
+        offset: const Offset(5, -2),
         child: child,
       ),
     );

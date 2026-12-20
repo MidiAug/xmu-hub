@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
 
@@ -50,6 +51,71 @@ void main() {
 
     expect(refreshed, 1);
     expect(state.status, AppPullToRefreshStatus.idle);
+    expect(find.text('已更新'), findsOneWidget);
+  });
+
+  testWidgets('pull-to-refresh shows error toast when onRefresh throws', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        AppPullToRefresh(
+          threshold: 72,
+          onRefresh: () async {
+            throw Exception('网络不可用');
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: const [SizedBox(height: 200, child: Text('empty'))],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(ListView)),
+    );
+    await gesture.moveBy(const Offset(0, 180));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.text('网络不可用'), findsOneWidget);
+    expect(find.text('已更新'), findsNothing);
+  });
+
+  testWidgets('pull-to-refresh skips default toast if callback shows its own', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => AppPullToRefresh(
+            threshold: 72,
+            onRefresh: () async {
+              AppToast.show(context, '自定义完成提示');
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: const [SizedBox(height: 200, child: Text('empty'))],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(ListView)),
+    );
+    await gesture.moveBy(const Offset(0, 180));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.text('自定义完成提示'), findsOneWidget);
+    expect(find.text('已更新'), findsNothing);
   });
 
   testWidgets('arm then reverse below threshold cancels', (tester) async {

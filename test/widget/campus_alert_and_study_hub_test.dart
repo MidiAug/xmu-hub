@@ -238,7 +238,7 @@ void main() {
       final badge = tester.widget<Badge>(
         find.descendant(of: tooltip, matching: find.byType(Badge)),
       );
-      expect(badge.smallSize, 5);
+      expect(badge.smallSize, 8);
       expect(
         badge.backgroundColor,
         AppPalette.of(tester.element(find.byType(AppMobileNav))).warning,

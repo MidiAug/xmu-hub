@@ -13,6 +13,11 @@ abstract final class AppToast {
   static _AppToastRegionState? _region;
   static OverlayEntry? _entry;
   static Timer? _timer;
+  static int _generation = 0;
+
+  /// Incremented on every [show] call so wrappers like [AppPullToRefresh] can
+  /// tell whether a callback already displayed its own toast.
+  static int get generation => _generation;
 
   static void show(
     BuildContext context,
@@ -28,6 +33,7 @@ abstract final class AppToast {
     if (overlay == null) return;
 
     dismiss();
+    _generation++;
 
     final p = AppPalette.of(context);
     final size = MediaQuery.sizeOf(context);
@@ -63,6 +69,13 @@ abstract final class AppToast {
                   error: error,
                   isDark: p.isDark,
                   danger: p.danger,
+                  onDisposed: () {
+                    if (identical(_entry, entry)) {
+                      _timer?.cancel();
+                      _timer = null;
+                      _entry = null;
+                    }
+                  },
                 ),
               ),
             ),
@@ -110,12 +123,14 @@ class _AppToastView extends StatefulWidget {
     required this.error,
     required this.isDark,
     required this.danger,
+    this.onDisposed,
   });
 
   final String message;
   final bool error;
   final bool isDark;
   final Color danger;
+  final VoidCallback? onDisposed;
 
   @override
   State<_AppToastView> createState() => _AppToastViewState();
@@ -166,6 +181,7 @@ class _AppToastViewState extends State<_AppToastView>
 
   @override
   void dispose() {
+    widget.onDisposed?.call();
     _controller.dispose();
     super.dispose();
   }

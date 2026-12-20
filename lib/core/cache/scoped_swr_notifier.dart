@@ -107,6 +107,22 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
   @protected
   void onDisposeResources() {}
 
+  static int _manualOutcomeGen = 0;
+  static ({bool isError, String? message})? _lastManualOutcome;
+
+  /// Monotonic counter incremented whenever any [ScopedSwrNotifier] completes a
+  /// manual refresh or hits manual throttle.
+  static int get manualOutcomeGeneration => _manualOutcomeGen;
+
+  /// Outcome of the most recent manual refresh across all SWR notifiers.
+  static ({bool isError, String? message})? get lastManualOutcome =>
+      _lastManualOutcome;
+
+  static void _recordManualOutcome({required bool isError, String? message}) {
+    _manualOutcomeGen++;
+    _lastManualOutcome = (isError: isError, message: message);
+  }
+
   @protected
   void onRefreshStarted() {}
 
@@ -322,6 +338,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
           state = AsyncData(state.requireValue);
         }
       }
+      _recordManualOutcome(isError: false, message: throttleWarning);
       return Future.value();
     }
 
@@ -353,11 +370,20 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
       if (isCurrent(revision)) {
         updating = false;
         state = AsyncData(next);
+        if (!automatic) {
+          _recordManualOutcome(isError: false, message: null);
+        }
       }
     } catch (e, st) {
       if (!isCurrent(revision)) return;
       updating = false;
       warning = formatError(e);
+      if (!automatic) {
+        _recordManualOutcome(
+          isError: true,
+          message: warning ?? '刷新失败，请稍后重试',
+        );
+      }
       DateTime? nextBackoff;
       final runtime = _runtimeOrNull();
       if (automatic && runtime != null) {

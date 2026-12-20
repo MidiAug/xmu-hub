@@ -8,6 +8,15 @@ import 'package:xmu_hub/features/campus_card/electricity_provider.dart';
 /// low-balance alert dot on the Campus tab.
 const double kLowCampusCardBalanceYuan = 20.0;
 
+/// Whether a single electricity reading is considered low.
+bool isElectricReadingLow(ElectricReading reading) {
+  final estDays = reading.estimatedDays;
+  final lowByDays = estDays != null && estDays <= 3.0;
+  return reading.balance < kAgendaLowElectricityBalance ||
+      reading.kwh < kAgendaLowElectricityKwh ||
+      lowByDays;
+}
+
 /// Pure helper evaluating whether cached electricity or campus card snapshots
 /// warrant a low-balance alert badge.
 bool hasLowBalanceAlert({
@@ -15,11 +24,7 @@ bool hasLowBalanceAlert({
   CampusCardInfo? card,
 }) {
   for (final reading in electricity.values) {
-    final estDays = reading.estimatedDays;
-    final lowByDays = estDays != null && estDays <= 3.0;
-    if (reading.balance < kAgendaLowElectricityBalance ||
-        reading.kwh < kAgendaLowElectricityKwh ||
-        lowByDays) {
+    if (isElectricReadingLow(reading)) {
       return true;
     }
   }

@@ -1,5 +1,10 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/core/cache/scoped_swr_notifier.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// Material swipe-to-refresh with cancel-by-reversing.
@@ -25,6 +30,8 @@ class AppPullToRefresh extends StatefulWidget {
     this.edgeOffset = 0,
     this.threshold = 72,
     this.notificationPredicate = defaultScrollNotificationPredicate,
+    this.showFeedback = true,
+    this.successMessage = '已更新',
   });
 
   final Future<void> Function() onRefresh;
@@ -42,6 +49,13 @@ class AppPullToRefresh extends StatefulWidget {
   final double threshold;
 
   final ScrollNotificationPredicate notificationPredicate;
+
+  /// When true, displays a brief global [AppToast] after refresh finishes
+  /// (unless [onRefresh] already triggered a toast of its own).
+  final bool showFeedback;
+
+  /// Message shown on successful refresh when [showFeedback] is enabled.
+  final String successMessage;
 
   @override
   State<AppPullToRefresh> createState() => AppPullToRefreshState();
@@ -169,14 +183,50 @@ class AppPullToRefreshState extends State<AppPullToRefresh>
     if (_refreshing) return;
     setState(() => _refreshing = true);
     await _animateTo(widget.threshold);
+    final toastGen = AppToast.generation;
+    final swrGen = ScopedSwrNotifier.manualOutcomeGeneration;
+    Object? caughtError;
     try {
       await widget.onRefresh();
+    } catch (e) {
+      caughtError = e;
     } finally {
       if (mounted) {
         setState(() => _refreshing = false);
         await _animateTo(0);
+        if (mounted &&
+            widget.showFeedback &&
+            AppToast.generation == toastGen) {
+          if (caughtError != null) {
+            AppToast.show(
+              context,
+              _formatRefreshError(caughtError),
+              error: true,
+            );
+          } else if (ScopedSwrNotifier.manualOutcomeGeneration != swrGen) {
+            final outcome = ScopedSwrNotifier.lastManualOutcome;
+            if (outcome?.message != null && outcome!.message!.isNotEmpty) {
+              AppToast.show(context, outcome.message!, error: outcome.isError);
+            } else {
+              AppToast.show(context, widget.successMessage);
+            }
+          } else {
+            AppToast.show(context, widget.successMessage);
+          }
+        }
       }
     }
+  }
+
+  static String _formatRefreshError(Object error) {
+    if (error is TimeoutException) return '刷新超时，请稍后重试';
+    if (error is SocketException) return '网络连接失败，请检查网络';
+    var text = error.toString().trim();
+    if (text.startsWith('Exception: ')) {
+      text = text.substring('Exception: '.length).trim();
+    }
+    if (text.isEmpty || text.length > 60) return '刷新失败，请稍后重试';
+    return text;
   }
 
   Future<void> _animateTo(double target) {

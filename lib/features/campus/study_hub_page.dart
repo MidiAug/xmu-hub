@@ -353,6 +353,87 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                     );
                   }
 
+                  Widget buildWideQuickCard(_StudyEntry entry) {
+                    final radius = BorderRadius.circular(
+                      AppMobileUi.panelRadius,
+                    );
+                    return Semantics(
+                      button: true,
+                      child: Panel(
+                        key: ValueKey(entry.id),
+                        padding: EdgeInsets.zero,
+                        child: AppHoverSurface(
+                          outlined: false,
+                          backgroundColor: Colors.transparent,
+                          borderRadius: radius,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          onTap: () => AppPageRoutes.push(
+                            context,
+                            entry.page(context),
+                          ),
+                          child: Row(
+                            children: [
+                              AppServiceSymbol(
+                                icon: entry.icon,
+                                size: 34,
+                                tone: entry.tone,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      entry.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        height: 1.2,
+                                        fontWeight: FontWeight.w600,
+                                        color: p.ink,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      entry.description,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: p.muted,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              if (entry.trailing != null) ...[
+                                entry.trailing!,
+                                const SizedBox(width: 6),
+                              ],
+                              ExcludeSemantics(
+                                child: Icon(
+                                  AppIcons.right,
+                                  size: 14,
+                                  color: p.subtle,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -375,6 +456,11 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                           ),
                         ],
                       ),
+                      if (hasTaCourses) ...[
+                        const SizedBox(height: AppSpace.sm),
+                        for (final entry in teachingEntries)
+                          buildWideQuickCard(entry),
+                      ],
                       SettingsSection(
                         header: '学业档案',
                         hasLeading: true,
@@ -391,15 +477,6 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                             buildMobileRow(entry),
                         ],
                       ),
-                      if (hasTaCourses)
-                        SettingsSection(
-                          header: '助教',
-                          hasLeading: true,
-                          children: [
-                            for (final entry in teachingEntries)
-                              buildMobileRow(entry),
-                          ],
-                        ),
                     ],
                   );
                 }
@@ -457,14 +534,14 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     group('日常学习', dailyEntries),
-                    const SizedBox(height: AppSpace.md),
-                    group('学业档案', academicEntries),
-                    const SizedBox(height: AppSpace.md),
-                    group('课程资源', materialEntries),
                     if (hasTaCourses) ...[
                       const SizedBox(height: AppSpace.md),
                       group('助教', teachingEntries),
                     ],
+                    const SizedBox(height: AppSpace.md),
+                    group('学业档案', academicEntries),
+                    const SizedBox(height: AppSpace.md),
+                    group('课程资源', materialEntries),
                   ],
                 );
               },

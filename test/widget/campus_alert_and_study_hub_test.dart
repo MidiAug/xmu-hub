@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/agenda/agenda_models.dart';
@@ -193,6 +194,97 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets(
+      'places TA center as a full-width card below timetable and homework on mobile',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              currentTeachingCoursesProvider.overrideWith(
+                (_) async => const [
+                  CatalogCourse(
+                    id: '99',
+                    title: '助教测试课',
+                    roles: ['instructor_assistant'],
+                  ),
+                ],
+              ),
+              homeworkBadgeCountProvider.overrideWith((_) async => 2),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light().copyWith(platform: TargetPlatform.android),
+              home: const Scaffold(body: StudyHubPage()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final timetableRect = tester.getRect(
+          find.byKey(const ValueKey('study-timetable')),
+        );
+        final homeworkRect = tester.getRect(
+          find.byKey(const ValueKey('study-homework')),
+        );
+        final taRect = tester.getRect(
+          find.byKey(const ValueKey('study-ta-center')),
+        );
+        final academicRect = tester.getRect(find.text('学业档案'));
+
+        expect(taRect.top, greaterThan(timetableRect.bottom));
+        expect(taRect.top, greaterThan(homeworkRect.bottom));
+        expect(taRect.bottom, lessThan(academicRect.top));
+        expect(taRect.left, closeTo(timetableRect.left, 0.5));
+        expect(taRect.right, closeTo(homeworkRect.right, 0.5));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'places TA section directly below daily study on desktop',
+      (tester) async {
+        tester.view.physicalSize = const Size(1104, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              currentTeachingCoursesProvider.overrideWith(
+                (_) async => const [
+                  CatalogCourse(
+                    id: '99',
+                    title: '助教测试课',
+                    roles: ['instructor_assistant'],
+                  ),
+                ],
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light().copyWith(platform: TargetPlatform.windows),
+              home: const Scaffold(body: StudyHubPage()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final dailyRect = tester.getRect(find.text('日常学习'));
+        final taRect = tester.getRect(
+          find.byKey(const ValueKey('study-ta-center')),
+        );
+        final academicRect = tester.getRect(find.text('学业档案'));
+
+        expect(taRect.top, greaterThan(dailyRect.bottom));
+        expect(taRect.bottom, lessThan(academicRect.top));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('Campus low-balance alert badge in navigation', () {

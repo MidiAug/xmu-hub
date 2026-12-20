@@ -111,6 +111,10 @@ class ElectricityNotifier
     }
   }
 
+  /// Last read-only dorm hint fetched from xmuxg for the current session
+  /// (never persisted; shown on screen only when automatic matching falls back).
+  XmuxgDormInfo? lastDormHint;
+
   /// Best-effort read-only discovery of the signed-in student's dorm via
   /// xmuxg (IDS) and immediate verification against elec.xmu.edu.cn.
   Future<CardElectricRoom?> autoDetectPersonalRoom() async {
@@ -128,6 +132,7 @@ class ElectricityNotifier
       () async => isCurrent(revision),
     );
     if (!isCurrent(revision)) return null;
+    lastDormHint = dorm;
     if (dorm == null) {
       AppLog.event(
         'electricity.dorm.autodetect_skip',

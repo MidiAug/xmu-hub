@@ -59,6 +59,10 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
       selectSaved(saved.keys.first);
     } else {
       await loadChoices();
+      final hint = ref.read(electricityProvider.notifier).lastDormHint;
+      if (hint != null && hint.roomNumber != null && roomNumber.text.isEmpty) {
+        roomNumber.text = hint.roomNumber!;
+      }
     }
     loaded = true;
   }, keepErrorWhileRetrying: true);
@@ -295,6 +299,20 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
                   ],
                 ),
               if (editingRoom) ...[
+                if (ref.read(electricityProvider.notifier).lastDormHint
+                    case final hint?) ...[
+                  Panel(
+                    outlined: true,
+                    padding: const EdgeInsets.all(AppSpace.md),
+                    child: Text(
+                      '学工住宿参考：${hint.campus} ${hint.area} ${hint.building}（已预填房间号，请确认园区与楼栋）',
+                      style: AppTypography.caption.copyWith(
+                        color: AppPalette.of(context).muted,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                ],
                 AppSegmentedControl<CardElectricRoomKind>(
                   segments: [
                     for (final value in CardElectricRoomKind.values)

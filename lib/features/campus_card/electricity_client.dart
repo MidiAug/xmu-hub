@@ -199,6 +199,7 @@ class ElectricityClient {
 
     final targetArea = clean(area);
     final targetCampus = clean(campus);
+    final cleanBuilding = clean(building).replaceAll(RegExp(r'\d+'), '');
     if (targetArea.isEmpty) return null;
 
     List<CardChoice> narrowByCampus(List<CardChoice> list) {
@@ -209,29 +210,49 @@ class ElectricityClient {
       return narrowed.isEmpty ? list : narrowed;
     }
 
-    var candidates = choices.where((v) {
-      final full = clean(v.path.join());
-      final leaf = clean(v.name);
-      return leaf == targetArea ||
-          full.endsWith(targetArea) ||
-          full.contains(targetArea);
-    }).toList();
-    candidates = narrowByCampus(candidates);
-    if (candidates.length == 1) return candidates.single;
-
-    // Handle multi-subzone areas like 翔安三期H区 / 翔安三期K区 using building letter.
-    if (candidates.length > 1 && building.isNotEmpty) {
+    CardChoice? resolveByBuildingLetter(List<CardChoice> list) {
+      if (list.length <= 1 || building.isEmpty) return null;
       final letters = RegExp(r'[A-Za-z]+')
           .allMatches(building)
           .map((m) => m[0]!.toUpperCase())
           .toSet();
       if (letters.length == 1) {
         final letter = letters.single;
-        final byLetter = candidates
+        final byLetter = list
             .where((v) => v.name.toUpperCase().contains(letter))
             .toList();
         if (byLetter.length == 1) return byLetter.single;
       }
+      return null;
+    }
+
+    // Strip leading campus prefix from area when student form includes it (e.g. 翔安笃行).
+    final areaCore =
+        targetCampus.isNotEmpty &&
+            targetArea.startsWith(targetCampus) &&
+            targetArea.length > targetCampus.length
+        ? targetArea.substring(targetCampus.length)
+        : targetArea;
+
+    final searchTokens = <String>[
+      targetArea,
+      if (areaCore != targetArea && areaCore.length >= 2) areaCore,
+      if (areaCore.length >= 2) areaCore.substring(0, 2),
+      if (cleanBuilding.length >= 2) cleanBuilding,
+      if (cleanBuilding.length >= 2) cleanBuilding.substring(0, 2),
+      if (area.contains('竞丰') || building.contains('竞丰')) '三期',
+    ];
+
+    for (final token in searchTokens) {
+      var candidates = choices.where((v) {
+        final full = clean(v.path.join());
+        final leaf = clean(v.name);
+        return leaf == token || full.endsWith(token) || full.contains(token);
+      }).toList();
+      candidates = narrowByCampus(candidates);
+      if (candidates.length == 1) return candidates.single;
+      final byLetter = resolveByBuildingLetter(candidates);
+      if (byLetter != null) return byLetter;
     }
     return null;
   }

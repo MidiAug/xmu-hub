@@ -57,16 +57,12 @@ class _LogisticsRepairPageState extends ConsumerState<LogisticsRepairPage>
         if (item is Map && item['fileUrl'] is String) item['fileUrl'] as String,
     ];
     final canEvaluate = repair.completed && !repair.evaluated;
-
-    return SubpageScaffold(
-      title: '报修详情',
-      isBusy: () => busy,
-      actions: [AppRefreshButton(busy: busy, onRefresh: load)],
-      body: AppPageViewport(
-        maxWidth: AppLayout.readingMaxWidth,
-        builder: (context, insets) => ListView(
-          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-          children: [
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final viewport = AppPageViewport(
+      maxWidth: AppLayout.readingMaxWidth,
+      builder: (context, insets) => ListView(
+        padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+        children: [
             if (error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.md),
@@ -241,7 +237,14 @@ class _LogisticsRepairPageState extends ConsumerState<LogisticsRepairPage>
             ),
           ],
         ),
-      ),
+      );
+    return SubpageScaffold(
+      title: '报修详情',
+      isBusy: () => busy,
+      actions: [if (!useTouch) AppRefreshButton(busy: busy, onRefresh: load)],
+      body: useTouch
+          ? AppPullToRefresh(color: p.primary, onRefresh: load, child: viewport)
+          : viewport,
     );
   }
 }

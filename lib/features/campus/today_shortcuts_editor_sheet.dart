@@ -14,17 +14,6 @@ Future<void> showTodayShortcutsEditor(BuildContext context) {
     subtitle: '调整今日页底部显示的常用服务与顺序',
     desktopMaxWidth: 500,
     mobileMaxHeightFraction: 0.86,
-    headerActions: [
-      Consumer(
-        builder: (context, ref, _) => AppTextLink(
-          '恢复默认',
-          key: const ValueKey('today-shortcuts-reset'),
-          icon: null,
-          onPressed: () =>
-              ref.read(todayShortcutsProvider.notifier).resetDefault(),
-        ),
-      ),
-    ],
     builder: (_) => const TodayShortcutsEditorBody(),
   );
 }
@@ -44,12 +33,17 @@ class TodayShortcutsEditorBody extends ConsumerWidget {
         if (!enabledSet.contains(def.id)) def,
     ];
 
-    return SingleChildScrollView(
-      key: const ValueKey('today-shortcuts-editor-body'),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Flexible(
+          child: SingleChildScrollView(
+            key: const ValueKey('today-shortcuts-editor-body'),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           AppSectionHeading(
             inset: 0,
             trailing: Text('${enabled.length} 项'),
@@ -124,8 +118,34 @@ class TodayShortcutsEditorBody extends ConsumerWidget {
                 ],
               ],
             ),
-        ],
-      ),
+              ],
+            ),
+          ),
+        ),
+        Divider(height: 1, thickness: 1, color: p.divider),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              AppButton(
+                key: const ValueKey('today-shortcuts-reset'),
+                label: '恢复默认',
+                kind: AppButtonKind.quiet,
+                compact: true,
+                onPressed: controller.resetDefault,
+              ),
+              const SizedBox(width: AppSpace.sm),
+              AppButton(
+                label: '完成',
+                kind: AppButtonKind.primary,
+                compact: true,
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

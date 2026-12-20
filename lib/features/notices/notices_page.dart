@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
 
@@ -101,7 +102,7 @@ class _NoticesPageState extends ConsumerState<NoticesPage> {
     final state = ref.watch(campusNoticesProvider);
     final subscribedIds = ref.watch(noticeSubscribedSourcesProvider);
     final filtered = _filterItems(state.items);
-    final p = AppPalette.of(context);
+    final useTouch = AppMobileUi.useTouchChrome(context);
 
     final actions = [
       AppIconButton(
@@ -109,11 +110,12 @@ class _NoticesPageState extends ConsumerState<NoticesPage> {
         icon: const Icon(AppIcons.filter),
         onPressed: _openSourceManager,
       ),
-      AppIconButton(
-        tooltip: '刷新通知',
-        icon: const Icon(AppIcons.refresh),
-        onPressed: state.refreshing ? null : _handleRefresh,
-      ),
+      if (!useTouch)
+        AppRefreshButton(
+          tooltip: '刷新通知',
+          busy: state.refreshing,
+          onRefresh: _handleRefresh,
+        ),
     ];
 
     final body = AppPageViewport(
@@ -142,25 +144,10 @@ class _NoticesPageState extends ConsumerState<NoticesPage> {
                 ? null
                 : Padding(
                     padding: const EdgeInsets.only(top: AppSpace.sm),
-                    child: Panel(
-                      inset: true,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.sm,
-                        vertical: AppSpace.xs,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(AppIcons.info, size: 16, color: p.warning),
-                          const SizedBox(width: AppSpace.xs),
-                          Expanded(
-                            child: Text(
-                              '部分官网暂不可达：${state.sourceErrors.values.join('，')}',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: p.muted),
-                            ),
-                          ),
-                        ],
-                      ),
+                    child: AppPartialWarningBanner(
+                      message:
+                          '部分官网暂不可达：${state.sourceErrors.values.join('，')}',
+                      onRetry: state.refreshing ? null : _handleRefresh,
                     ),
                   );
 
@@ -195,7 +182,8 @@ class _NoticesPageState extends ConsumerState<NoticesPage> {
               );
             }
 
-            return CustomScrollView(
+            final narrowScroll = CustomScrollView(
+              physics: useTouch ? const AlwaysScrollableScrollPhysics() : null,
               slivers: [
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
@@ -232,6 +220,12 @@ class _NoticesPageState extends ConsumerState<NoticesPage> {
                 ),
               ],
             );
+            return useTouch
+                ? AppPullToRefresh(
+                    onRefresh: _handleRefresh,
+                    child: narrowScroll,
+                  )
+                : narrowScroll;
           },
         ),
       );
@@ -255,17 +249,15 @@ class _NoticesPageState extends ConsumerState<NoticesPage> {
       onChanged: (_) => setState(() {}),
     );
 
-    final segment = AppSegmentedControl<_NoticeScopeFilter>(
+    final segment = AppFilterBar<_NoticeScopeFilter>(
       key: const ValueKey('notices-scope-segment'),
       value: _scope,
-      expanded: !wide,
-      compact: wide,
-      trackOnTouch: true,
+      scrollable: true,
       onChanged: (next) => setState(() => _scope = next),
-      segments: const [
-        AppSegment(value: _NoticeScopeFilter.all, label: '全部'),
-        AppSegment(value: _NoticeScopeFilter.university, label: '校级'),
-        AppSegment(value: _NoticeScopeFilter.college, label: '学院'),
+      items: const [
+        AppFilterItem(value: _NoticeScopeFilter.all, label: '全部'),
+        AppFilterItem(value: _NoticeScopeFilter.university, label: '校级'),
+        AppFilterItem(value: _NoticeScopeFilter.college, label: '学院'),
       ],
     );
 
@@ -305,7 +297,7 @@ class _NoticesPageState extends ConsumerState<NoticesPage> {
     required int subscribedCount,
   }) {
     if (state.loading && state.items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const AppSkeletonList();
     }
     if (filtered.isEmpty) {
       return Panel(
@@ -368,10 +360,7 @@ class _NoticesPageState extends ConsumerState<NoticesPage> {
     required int subscribedCount,
   }) {
     if (state.loading && state.items.isEmpty) {
-      return const SliverFillRemaining(
-        hasScrollBody: false,
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const SliverToBoxAdapter(child: AppSkeletonList());
     }
     if (filtered.isEmpty) {
       return SliverToBoxAdapter(
@@ -634,10 +623,7 @@ class _NoticeReaderPane extends ConsumerWidget {
         Divider(height: 1, thickness: 1, color: p.divider),
         const SizedBox(height: AppSpace.md),
         bodyAsync.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpace.xl),
-            child: Center(child: CircularProgressIndicator()),
-          ),
+          loading: () => const AppSkeletonList(count: 2),
           error: (_, _) => EmptyHint(
             icon: AppIcons.error,
             title: '正文暂无法直接提取',

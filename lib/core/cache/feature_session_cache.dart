@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/core/cache/cache_invalidation.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
 
@@ -63,17 +64,33 @@ class FeatureSessionCache {
     }
   }
 
-  /// Coalesces concurrent fetches for [key] and serves fresh cached values.
+  /// Coalesces concurrent fetches for [key], serves fresh cached values, and
+  /// throttles repeated [forceRefresh] calls within [manualCooldown]
+  /// (default [CachePolicy.manualThrottle], 15s) unless [bypassThrottle] is
+  /// true.
   Future<T> getOrFetch<T>(
     String key, {
     required Duration ttl,
     required Future<T> Function() fetch,
     bool forceRefresh = false,
+    bool bypassThrottle = false,
+    Duration manualCooldown = CachePolicy.manualThrottle,
   }) {
     if (!forceRefresh && isFresh(key, ttl)) {
       final hit = get<T>(key);
       if (hit != null) {
         telemetry?.recordHit(CacheDomain.subpageSession);
+        return Future<T>.value(hit.data);
+      }
+    }
+
+    if (forceRefresh &&
+        !bypassThrottle &&
+        manualCooldown > Duration.zero &&
+        isFresh(key, manualCooldown)) {
+      final hit = get<T>(key);
+      if (hit != null) {
+        telemetry?.recordThrottled(CacheDomain.subpageSession);
         return Future<T>.value(hit.data);
       }
     }

@@ -4,6 +4,7 @@ import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'logistics_form_widgets.dart';
@@ -198,7 +199,8 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
             ],
           );
 
-    final refreshAction = notifier != null
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final refreshAction = !useTouch && notifier != null
         ? AppRefreshButton(
             tooltip: '更新报修与消息',
             busy: notifier.updating,
@@ -235,10 +237,8 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             quickActionBar(unreadCount: 0),
-                            const Padding(
-                              padding: EdgeInsets.all(AppSpace.xxl),
-                              child: Center(child: CircularProgressIndicator()),
-                            ),
+                            const SizedBox(height: AppSpace.lg),
+                            const AppSkeletonList(),
                           ],
                         ),
                         error: (error, _) => Column(
@@ -345,7 +345,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                                             overflow: TextOverflow.ellipsis,
                                             style: AppTypography.sectionTitle
                                                 .copyWith(
-                                                  fontSize: narrow ? 15.5 : 17,
+                                                  fontSize: narrow ? 15 : 17,
                                                   color: p.ink,
                                                 ),
                                           ),
@@ -463,16 +463,13 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                                       ],
                                     ),
                                     if (snapshot.repairs.length > 1)
-                                      AppSegmentedControl<_RepairFilter>(
-                                        compact: true,
-                                        expanded: narrow,
-                                        trackOnTouch: true,
+                                      AppFilterBar<_RepairFilter>(
                                         value: _filter,
                                         onChanged: (next) =>
                                             setState(() => _filter = next),
-                                        segments: [
+                                        items: [
                                           for (final f in _RepairFilter.values)
-                                            AppSegment(
+                                            AppFilterItem(
                                               value: f,
                                               label: f.label,
                                             ),
@@ -733,11 +730,19 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                 },
               ),
             );
-    if (widget.embedded) return body;
+    final refreshableBody =
+        useTouch && notifier != null && identity.userId != null
+        ? AppPullToRefresh(
+            color: p.primary,
+            onRefresh: () => notifier.refresh(),
+            child: body,
+          )
+        : body;
+    if (widget.embedded) return refreshableBody;
     return SubpageScaffold(
       title: '智慧后勤',
       actions: [?refreshAction],
-      body: body,
+      body: refreshableBody,
     );
   }
 }

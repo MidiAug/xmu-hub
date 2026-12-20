@@ -460,7 +460,7 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
                   ),
                 ),
               ],
-              if (widget.showToolbar)
+              if (widget.showToolbar && !AppMobileUi.useTouchChrome(context))
                 KeyedSubtree(
                   key: ValueKey((
                     ref.watch(authControllerProvider).profile?.id,
@@ -493,18 +493,17 @@ class _HomeworkFilters extends ConsumerWidget {
                 const <HomeworkItem>[])
             .where((i) => !ids.contains('${i.courseId}'))
             .toList();
-    return AppSegmentedControl<_TaskFilter>(
+    return AppFilterBar<_TaskFilter>(
       value: value,
-      trackOnTouch: true,
-      expanded: AppDensity.isTouch(context),
+      scrollable: true,
       onChanged: onChanged,
-      segments: [
-        AppSegment(value: _TaskFilter.all, label: '全部 ${items.length}'),
-        AppSegment(
+      items: [
+        AppFilterItem(value: _TaskFilter.all, label: '全部 ${items.length}'),
+        AppFilterItem(
           value: _TaskFilter.upcoming,
           label: '进行中 ${items.where((i) => !i.isOverdue).length}',
         ),
-        AppSegment(
+        AppFilterItem(
           value: _TaskFilter.overdue,
           label: '已截止 ${items.where((i) => i.isOverdue).length}',
         ),

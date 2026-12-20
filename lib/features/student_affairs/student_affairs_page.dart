@@ -9,6 +9,8 @@ import 'student_affairs_providers.dart';
 
 enum _StudentAffairsTab { applications, todos, services }
 
+enum _StudentAffairsAction { messageBox, portal }
+
 String _formatTime(String? source) {
   if (source == null || source.trim().isEmpty) return '';
   final raw = source.trim();
@@ -98,25 +100,33 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
 
     final useTouch = AppMobileUi.useTouchChrome(context);
     final actionControls = [
-      AppButton(
-        label: '消息盒子',
-        icon: AppIcons.notification,
-        kind: AppButtonKind.quiet,
-        compact: true,
-        onPressed: () => _openPortal('消息盒子', messageUri),
-      ),
-      AppButton(
-        label: '学工平台',
-        icon: AppIcons.externalLink,
-        kind: AppButtonKind.quiet,
-        compact: true,
-        onPressed: () => _openPortal('学工平台', StudentAffairsClient.origin),
-      ),
       if (!useTouch)
         AppRefreshButton(
           busy: notifier.updating,
           onRefresh: () => notifier.refresh(),
         ),
+      AppActionMenu<_StudentAffairsAction>(
+        tooltip: '更多',
+        actions: const [
+          AppMenuAction(
+            _StudentAffairsAction.messageBox,
+            '消息盒子',
+            icon: AppIcons.notification,
+          ),
+          AppMenuAction(
+            _StudentAffairsAction.portal,
+            '学工平台',
+            icon: AppIcons.externalLink,
+          ),
+        ],
+        onSelected: (action) => switch (action) {
+          _StudentAffairsAction.messageBox => _openPortal('消息盒子', messageUri),
+          _StudentAffairsAction.portal => _openPortal(
+            '学工平台',
+            StudentAffairsClient.origin,
+          ),
+        },
+      ),
     ];
 
     final searchHint = switch (_tab) {
@@ -135,71 +145,22 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
           )
         : AppPageViewport(
             maxWidth: AppLayout.workspaceMaxWidth,
-            builder: (context, insets) => LayoutBuilder(
-              builder: (context, bounds) {
-                final wide = bounds.maxWidth >= 720;
-                return ListView(
-            padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-            children: [
-              if (widget.embedded) ...[
-                Wrap(
-                  spacing: AppSpace.xs,
-                  runSpacing: AppSpace.xs,
-                  alignment: WrapAlignment.end,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: actionControls,
-                ),
-                const SizedBox(height: AppSpace.sm),
-              ],
-              if (wide)
-                Row(
-                  children: [
-                    AppSegmentedControl<_StudentAffairsTab>(
-                      value: _tab,
-                      expanded: false,
-                      onChanged: (next) => setState(() => _tab = next),
-                      segments: const [
-                        AppSegment(
-                          value: _StudentAffairsTab.applications,
-                          label: '我的申请',
-                        ),
-                        AppSegment(
-                          value: _StudentAffairsTab.todos,
-                          label: '待办事项',
-                        ),
-                        AppSegment(
-                          value: _StudentAffairsTab.services,
-                          label: '快捷服务',
-                        ),
-                      ],
-                    ),
-                    const SizedBox(width: AppSpace.md),
-                    Expanded(
-                      child: AppSearchField(
-                        controller: _searchController,
-                        hintText: searchHint,
-                        onChanged: (value) =>
-                            setState(() => _query = value.trim()),
-                      ),
-                    ),
-                  ],
-                )
-              else ...[
-                AppSegmentedControl<_StudentAffairsTab>(
+            builder: (context, insets) => ListView(
+              padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+              children: [
+                AppTabBar<_StudentAffairsTab>.inline(
                   value: _tab,
-                  expanded: true,
-                  trackOnTouch: true,
                   onChanged: (next) => setState(() => _tab = next),
-                  segments: const [
-                    AppSegment(
+                  items: const [
+                    AppTabBarItem(
                       value: _StudentAffairsTab.applications,
                       label: '我的申请',
                     ),
-                    AppSegment(
+                    AppTabBarItem(
                       value: _StudentAffairsTab.todos,
                       label: '待办事项',
                     ),
-                    AppSegment(
+                    AppTabBarItem(
                       value: _StudentAffairsTab.services,
                       label: '快捷服务',
                     ),
@@ -211,8 +172,7 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
                   hintText: searchHint,
                   onChanged: (value) => setState(() => _query = value.trim()),
                 ),
-              ],
-              const SizedBox(height: AppSpace.md),
+                const SizedBox(height: AppSpace.md),
               if (notifier.warning != null) ...[
                 AppPartialWarningBanner(
                   message: notifier.warning!,
@@ -284,10 +244,8 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
                 ),
               ),
             ],
-          );
-        },
-      ),
-    );
+          ),
+        );
 
     final refreshableBody = useTouch && !isUnauthenticated
         ? AppPullToRefresh(
@@ -356,7 +314,6 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
     BuildContext context,
     StudentAffairsSnapshot data,
   ) {
-    final palette = AppPalette.of(context);
     final q = _query.toLowerCase();
     final items = q.isEmpty
         ? data.processes
@@ -374,14 +331,9 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
               .toList(growable: false);
 
     if (items.isEmpty) {
-      return Panel(
-        outlined: true,
-        child: Text(
-          q.isEmpty ? '暂无申请记录' : '未找到匹配的申请记录',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: palette.muted),
-        ),
+      return EmptyHint(
+        icon: q.isEmpty ? AppIcons.document : AppIcons.search,
+        title: q.isEmpty ? '暂无申请记录' : '未找到匹配的申请记录',
       );
     }
 
@@ -463,29 +415,18 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
               .toList(growable: false);
 
     if (items.isEmpty) {
-      return Panel(
-        outlined: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              q.isEmpty ? '当前没有待办事项' : '未找到匹配的待办事项',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: palette.muted),
-            ),
-            if (q.isEmpty) ...[
-              const SizedBox(height: AppSpace.sm),
-              AppButton(
+      return EmptyHint(
+        icon: q.isEmpty ? AppIcons.notification : AppIcons.search,
+        title: q.isEmpty ? '当前没有待办事项' : '未找到匹配的待办事项',
+        action: q.isEmpty
+            ? AppButton(
                 label: '打开学工平台',
                 kind: AppButtonKind.secondary,
                 compact: true,
                 onPressed: () =>
                     _openPortal('学工平台', StudentAffairsClient.origin),
-              ),
-            ],
-          ],
-        ),
+              )
+            : null,
       );
     }
 
@@ -536,7 +477,6 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
   }
 
   Widget _buildServices(BuildContext context, StudentAffairsSnapshot data) {
-    final palette = AppPalette.of(context);
     final q = _query.toLowerCase();
 
     if (q.isNotEmpty) {
@@ -551,14 +491,9 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
           )
           .toList(growable: false);
       if (matched.isEmpty) {
-        return Panel(
-          outlined: true,
-          child: Text(
-            '未找到匹配的学工服务',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: palette.muted),
-          ),
+        return const EmptyHint(
+          icon: AppIcons.search,
+          title: '未找到匹配的学工服务',
         );
       }
       return SettingsSection(
@@ -611,14 +546,9 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
     }
 
     if (sections.isEmpty) {
-      return Panel(
-        outlined: true,
-        child: Text(
-          '暂无可用快捷服务',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: palette.muted),
-        ),
+      return const EmptyHint(
+        icon: AppIcons.document,
+        title: '暂无可用快捷服务',
       );
     }
 

@@ -110,7 +110,7 @@ void main() {
       // Verify two-column layout: countdown card sits to the right of filter bar
       // and top-aligns with the first timeline card.
       final filterRect = tester.getRect(
-        find.byType(AppSegmentedControl<AgendaFilter>),
+        find.byType(AppFilterBar<AgendaFilter>),
       );
       final countdownHeadingRect = tester.getRect(find.text('近期倒计时'));
       expect(countdownHeadingRect.left, greaterThan(filterRect.left + 200));
@@ -127,7 +127,7 @@ void main() {
       // Switch filter to 考试 and verify only exam item stays visible in timeline.
       await tester.tap(
         find.descendant(
-          of: find.byType(AppSegmentedControl<AgendaFilter>),
+          of: find.byType(AppFilterBar<AgendaFilter>),
           matching: find.text('考试'),
         ),
       );
@@ -216,7 +216,7 @@ void main() {
 
         await tester.tap(
           find.descendant(
-            of: find.byType(AppSegmentedControl<AgendaFilter>),
+            of: find.byType(AppFilterBar<AgendaFilter>),
             matching: find.text('课程'),
           ),
         );

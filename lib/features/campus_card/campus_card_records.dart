@@ -302,14 +302,16 @@ class _CampusCardBillsPageState extends ConsumerState<CampusCardBillsPage>
   @override
   Widget build(BuildContext context) {
     watchSession();
+    final useTouch = AppMobileUi.useTouchChrome(context);
     return SubpageScaffold(
       title: '我的账单',
-      actions: [AppRefreshButton(busy: busy, onRefresh: load)],
+      actions: [if (!useTouch) AppRefreshButton(busy: busy, onRefresh: load)],
       body: AppPageViewport(
         maxWidth: AppLayout.readingMaxWidth,
-        builder: (context, insets) => ListView(
-          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-          children: [
+        builder: (context, insets) {
+          final list = ListView(
+            padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+            children: [
             Align(
               alignment: Alignment.centerLeft,
               child: AppShellSelect<String>(
@@ -422,7 +424,14 @@ class _CampusCardBillsPageState extends ConsumerState<CampusCardBillsPage>
               ],
             ),
           ],
-        ),
+          );
+          if (!useTouch) return list;
+          return AppPullToRefresh(
+            color: AppPalette.of(context).primary,
+            onRefresh: load,
+            child: list,
+          );
+        },
       ),
     );
   }
@@ -493,14 +502,16 @@ class _CampusCardCategoryPageState extends ConsumerState<CampusCardCategoryPage>
   @override
   Widget build(BuildContext context) {
     watchSession();
+    final useTouch = AppMobileUi.useTouchChrome(context);
     return SubpageScaffold(
       title: widget.category.name,
-      actions: [AppRefreshButton(busy: busy, onRefresh: load)],
+      actions: [if (!useTouch) AppRefreshButton(busy: busy, onRefresh: load)],
       body: AppPageViewport(
         maxWidth: AppLayout.readingMaxWidth,
-        builder: (context, insets) => ListView(
-          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-          children: [
+        builder: (context, insets) {
+          final list = ListView(
+            padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+            children: [
             Text(
               widget.month,
               style: TextStyle(color: AppPalette.of(context).muted),
@@ -529,7 +540,14 @@ class _CampusCardCategoryPageState extends ConsumerState<CampusCardCategoryPage>
                 ],
               ),
           ],
-        ),
+          );
+          if (!useTouch) return list;
+          return AppPullToRefresh(
+            color: AppPalette.of(context).primary,
+            onRefresh: load,
+            child: list,
+          );
+        },
       ),
     );
   }

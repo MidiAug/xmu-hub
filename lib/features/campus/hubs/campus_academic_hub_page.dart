@@ -34,7 +34,8 @@ class _CampusAcademicHubPageState extends ConsumerState<CampusAcademicHubPage> {
     _tab = widget.initialTab;
   }
 
-  List<Widget> _buildActions() {
+  List<Widget> _buildActions({required bool useTouch}) {
+    if (useTouch) return const [];
     switch (_tab) {
       case AcademicHubTab.gpa:
         return const [];
@@ -65,7 +66,7 @@ class _CampusAcademicHubPageState extends ConsumerState<CampusAcademicHubPage> {
             onRefresh: () async {
               await Future.wait([
                 notifier.refresh(),
-                ref.read(lectureRequirementProvider.notifier).refresh(),
+                ref.read(lectureRequirementProvider.notifier).ensureFresh(),
               ]);
             },
           ),
@@ -75,10 +76,11 @@ class _CampusAcademicHubPageState extends ConsumerState<CampusAcademicHubPage> {
 
   @override
   Widget build(BuildContext context) {
+    final useTouch = AppMobileUi.useTouchChrome(context);
     return SubpageScaffold(
       title: '学业档案',
       parentLabel: '工具',
-      actions: _buildActions(),
+      actions: _buildActions(useTouch: useTouch),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

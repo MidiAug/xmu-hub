@@ -164,7 +164,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
                     children: [
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: _buildFilterBar(compact: true),
+                        child: _buildFilterBar(),
                       ),
                       const SizedBox(height: AppSpace.lg),
                       Row(
@@ -201,7 +201,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
                   const AppSectionHeading(child: Text('近期倒计时')),
                   _AgendaCountdownCard(items: items, now: now),
                   const SizedBox(height: AppSpace.md),
-                  _buildFilterBar(compact: false),
+                  _buildFilterBar(),
                   const SizedBox(height: AppSpace.md),
                   _buildTimeline(context, filtered, now),
                   const SizedBox(height: AppSpace.lg),
@@ -229,18 +229,16 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     );
   }
 
-  Widget _buildFilterBar({required bool compact}) {
-    return AppSegmentedControl<AgendaFilter>(
+  Widget _buildFilterBar() {
+    return AppFilterBar<AgendaFilter>(
       value: _filter,
-      expanded: !compact,
-      compact: compact,
-      trackOnTouch: !compact,
+      scrollable: true,
       onChanged: (next) => setState(() => _filter = next),
-      segments: const [
-        AppSegment(value: AgendaFilter.all, label: '全部'),
-        AppSegment(value: AgendaFilter.classes, label: '课程'),
-        AppSegment(value: AgendaFilter.homework, label: '作业'),
-        AppSegment(value: AgendaFilter.exams, label: '考试'),
+      items: const [
+        AppFilterItem(value: AgendaFilter.all, label: '全部'),
+        AppFilterItem(value: AgendaFilter.classes, label: '课程'),
+        AppFilterItem(value: AgendaFilter.homework, label: '作业'),
+        AppFilterItem(value: AgendaFilter.exams, label: '考试'),
       ],
     );
   }

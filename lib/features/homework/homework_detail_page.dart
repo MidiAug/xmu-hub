@@ -13,16 +13,18 @@ import 'package:xmu_hub/features/homework/homework_providers.dart';
 import 'package:xmu_hub/features/homework/homework_status_badges.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 
-/// 作业详情（只读）；右上「查看该课全部」。
+/// 作业详情（只读）。
 class HomeworkDetailPage extends ConsumerWidget {
   const HomeworkDetailPage({
     super.key,
     required this.seed,
     this.inInspector = false,
+    this.onOpenCourse,
   });
 
   final HomeworkItem seed;
   final bool inInspector;
+  final void Function(int courseId, String courseName)? onOpenCourse;
 
   static Future<void> show(
     BuildContext context, {
@@ -32,25 +34,22 @@ class HomeworkDetailPage extends ConsumerWidget {
     return showAppInspector<void>(
       context: context,
       title: '作业详情',
-      headerActions: [
-        if (seed.courseId != null && seed.courseId! > 0)
-          TextButton(
-            onPressed: () {
-              Navigator.of(hostContext, rootNavigator: true).maybePop();
-              if (!hostContext.mounted) return;
-              AppPageRoutes.push(
-                hostContext,
-                HomeworkCoursePage(
-                  courseId: seed.courseId!,
-                  courseName: seed.courseName,
-                  detailBuilder: (item) => HomeworkDetailPage(seed: item),
-                ),
-              );
-            },
-            child: const Text('课程作业'),
-          ),
-      ],
-      builder: (_) => HomeworkDetailPage(seed: seed, inInspector: true),
+      builder: (_) => HomeworkDetailPage(
+        seed: seed,
+        inInspector: true,
+        onOpenCourse: (courseId, courseName) {
+          Navigator.of(hostContext, rootNavigator: true).maybePop();
+          if (!hostContext.mounted) return;
+          AppPageRoutes.push(
+            hostContext,
+            HomeworkCoursePage(
+              courseId: courseId,
+              courseName: courseName,
+              detailBuilder: (item) => HomeworkDetailPage(seed: item),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -82,6 +81,20 @@ class HomeworkDetailPage extends ConsumerWidget {
     );
     final async = ref.watch(homeworkDetailProvider(key));
     final courseId = async.valueOrNull?.courseId ?? seed.courseId;
+    VoidCallback? openCourseAction(HomeworkItem item) {
+      final resolvedId = item.courseId ?? courseId;
+      if (resolvedId == null || resolvedId <= 0) return null;
+      final resolvedName = item.courseName.isNotEmpty
+          ? item.courseName
+          : seed.courseName;
+      return () {
+        if (onOpenCourse != null) {
+          onOpenCourse!(resolvedId, resolvedName);
+        } else {
+          _openCourse(context, resolvedId, resolvedName);
+        }
+      };
+    }
 
     Widget buildBody(EdgeInsets contentInsets) {
       final pad = inInspector
@@ -98,6 +111,7 @@ class HomeworkDetailPage extends ConsumerWidget {
               item: seed,
               loadingDetail: true,
               inInspector: inInspector,
+              onOpenCourse: openCourseAction(seed),
             ),
           ],
         ),
@@ -134,13 +148,21 @@ class HomeworkDetailPage extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpace.md),
-            _DetailBody(item: seed, inInspector: inInspector),
+            _DetailBody(
+              item: seed,
+              inInspector: inInspector,
+              onOpenCourse: openCourseAction(seed),
+            ),
           ],
         ),
         data: (item) => ListView(
           padding: pad,
           children: [
-            _DetailBody(item: item, inInspector: inInspector),
+            _DetailBody(
+              item: item,
+              inInspector: inInspector,
+              onOpenCourse: openCourseAction(item),
+            ),
             if (courseId == null || courseId <= 0) ...[
               const SizedBox(height: AppSpace.md),
               Text(
@@ -159,17 +181,6 @@ class HomeworkDetailPage extends ConsumerWidget {
 
     return SubpageScaffold(
       title: '作业详情',
-      actions: [
-        if (courseId != null && courseId > 0)
-          TextButton(
-            onPressed: () => _openCourse(
-              context,
-              courseId,
-              (async.valueOrNull ?? seed).courseName,
-            ),
-            child: const Text('课程作业'),
-          ),
-      ],
       body: AppPageViewport(
         builder: (context, contentInsets) => buildBody(contentInsets),
       ),
@@ -182,11 +193,13 @@ class _DetailBody extends StatelessWidget {
     required this.item,
     this.loadingDetail = false,
     this.inInspector = false,
+    this.onOpenCourse,
   });
 
   final HomeworkItem item;
   final bool loadingDetail;
   final bool inInspector;
+  final VoidCallback? onOpenCourse;
 
   @override
   Widget build(BuildContext context) {
@@ -207,13 +220,46 @@ class _DetailBody extends StatelessWidget {
               style: AppTypography.cardTitle.copyWith(color: p.ink),
             ),
             const SizedBox(height: 6),
-            AppTruncatedText(
-              item.courseName.isEmpty ? '课程未提供' : item.courseName,
-              style: AppTypography.control.copyWith(
-                fontWeight: FontWeight.w400,
-                color: p.muted,
+            if (onOpenCourse != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Semantics(
+                  button: true,
+                  label: '课程作业',
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      key: const ValueKey('homework-detail-course-link'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onOpenCourse,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: AppTruncatedText(
+                              item.courseName.isEmpty ? '课程未提供' : item.courseName,
+                              style: AppTypography.control.copyWith(
+                                fontWeight: FontWeight.w500,
+                                color: p.primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(AppIcons.right, size: 14, color: p.primary),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else
+              AppTruncatedText(
+                item.courseName.isEmpty ? '课程未提供' : item.courseName,
+                style: AppTypography.control.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: p.muted,
+                ),
               ),
-            ),
             const SizedBox(height: AppSpace.md),
             SettingsSection(
               inset: inInspector,

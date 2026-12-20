@@ -156,9 +156,10 @@ class _AppSegmentedControlState<T> extends State<AppSegmentedControl<T>> {
               includeSemantics: false,
               onKeyEvent: _handleKey,
               child: Container(
-                padding: const EdgeInsets.all(2),
+                padding: EdgeInsets.all(highContrast ? 2 : 3),
                 decoration: BoxDecoration(
                   color: p.track,
+                  border: highContrast ? Border.all(color: p.muted) : null,
                   borderRadius: BorderRadius.circular(AppRadii.segmentTrack),
                 ),
                 child: Wrap(
@@ -199,23 +200,20 @@ class _AppSegmentedControlState<T> extends State<AppSegmentedControl<T>> {
     required bool highContrast,
     required double radius,
   }) => BoxDecoration(
-    color: p.isDark ? const Color(0xFF343946) : p.surface,
+    color: p.segmentThumb,
     borderRadius: BorderRadius.circular(radius),
     border: highContrast
         ? Border.all(color: p.primary)
-        : Border.all(color: p.surfaceBorder),
+        : p.isDark
+        ? Border.all(color: Colors.white.withValues(alpha: 0.08))
+        : null,
     boxShadow: highContrast
         ? null
         : [
             BoxShadow(
-              color: Colors.black.withValues(alpha: p.isDark ? .26 : .08),
-              blurRadius: 3,
+              color: Colors.black.withValues(alpha: p.isDark ? 0.20 : 0.06),
+              blurRadius: 4,
               offset: const Offset(0, 1),
-            ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: p.isDark ? .14 : .04),
-              blurRadius: 1,
-              offset: const Offset(0, 0.5),
             ),
           ],
   );
@@ -284,17 +282,17 @@ class _AppSegmentedControlState<T> extends State<AppSegmentedControl<T>> {
       child: Container(
         padding: widget.compact
             ? const EdgeInsets.symmetric(horizontal: 2)
-            : const EdgeInsets.all(2),
+            : EdgeInsets.all(highContrast ? 2 : 3),
         decoration: BoxDecoration(
           color: p.track,
-          border: widget.compact
-              ? null
-              : Border.all(color: highContrast ? p.muted : p.trackRim),
+          border: !widget.compact && highContrast
+              ? Border.all(color: p.muted)
+              : null,
           borderRadius: BorderRadius.circular(AppRadii.segmentTrack),
         ),
-        foregroundDecoration: widget.compact
+        foregroundDecoration: widget.compact && highContrast
             ? BoxDecoration(
-                border: Border.all(color: highContrast ? p.muted : p.trackRim),
+                border: Border.all(color: p.muted),
                 borderRadius: BorderRadius.circular(AppRadii.segmentTrack),
               )
             : null,
@@ -441,7 +439,7 @@ class _SegmentButton extends StatelessWidget {
           child: _AppFocusOutline(
             focused: focused,
             inset: 2.5,
-            radius: compact ? AppRadii.input - 4 : AppRadii.input - 5,
+            radius: AppRadii.segmentThumb,
             child: ClipRRect(
               borderRadius: radius,
               child: AnimatedContainer(

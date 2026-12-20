@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
 
@@ -297,6 +298,7 @@ class _StudyRepoBrowserPageState extends ConsumerState<StudyRepoBrowserPage> {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final useTouch = AppMobileUi.useTouchChrome(context);
     final prefs = ref.watch(studyResourcePrefsProvider);
     final listing = _dirState?.listing;
     final readme = listing?.readmeEntry;
@@ -304,11 +306,12 @@ class _StudyRepoBrowserPageState extends ConsumerState<StudyRepoBrowserPage> {
     return SubpageScaffold(
       title: widget.item.title,
       actions: [
-        AppIconButton(
-          tooltip: '刷新当前目录',
-          icon: const Icon(AppIcons.refresh, size: 18),
-          onPressed: _loading ? null : () => _loadDirectory(forceRefresh: true),
-        ),
+        if (!useTouch)
+          AppRefreshButton(
+            tooltip: '刷新当前目录',
+            busy: _loading,
+            onRefresh: () => _loadDirectory(forceRefresh: true),
+          ),
         AppIconButton(
           tooltip: '加速打开网页',
           icon: const Icon(AppIcons.externalLink, size: 18),
@@ -317,9 +320,11 @@ class _StudyRepoBrowserPageState extends ConsumerState<StudyRepoBrowserPage> {
       ],
       body: AppPageViewport(
         maxWidth: AppLayout.workspaceMaxWidth,
-        builder: (context, insets) => ListView(
-          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-          children: [
+        builder: (context, insets) {
+          final list = ListView(
+            physics: useTouch ? const AlwaysScrollableScrollPhysics() : null,
+            padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+            children: [
             _BreadcrumbBar(
               repoName: widget.item.fullName,
               segments: _pathSegments,
@@ -460,7 +465,14 @@ class _StudyRepoBrowserPageState extends ConsumerState<StudyRepoBrowserPage> {
                 ),
             ],
           ],
-        ),
+        );
+          return useTouch
+              ? AppPullToRefresh(
+                  onRefresh: () => _loadDirectory(forceRefresh: true),
+                  child: list,
+                )
+              : list;
+        },
       ),
     );
   }

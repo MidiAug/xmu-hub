@@ -74,7 +74,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('课程作业'));
+    await tester.tap(find.byKey(const ValueKey('homework-detail-course-link')));
     await tester.pumpAndSettle();
     expect(find.byType(HomeworkCoursePage), findsOneWidget);
     await tester.tap(find.text('Next essay'));
@@ -400,7 +400,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('课程作业'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('homework-detail-course-link')),
+      findsOneWidget,
+    );
+    expect(find.text('课程作业'), findsNothing);
     expect(find.text('Essay'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
   });
@@ -421,6 +425,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(
+      find.byKey(const ValueKey('homework-detail-course-link')),
+      findsNothing,
+    );
     expect(find.text('课程作业'), findsNothing);
     expect(find.textContaining('未提供课程信息'), findsOneWidget);
   });

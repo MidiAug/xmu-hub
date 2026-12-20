@@ -409,7 +409,7 @@ void main() {
           'history-r25-${width.toInt()}-${scenario.dark}',
         );
         if (width >= 600 && scenario.scale == 1.0) {
-          expect(tester.getSize(status).height, 36.0);
+          expect(tester.getSize(status).height, 30.0);
           expect(
             tester
                 .getSize(find.byKey(const ValueKey('history-desktop-filters')))

@@ -70,7 +70,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(find.text('已提交 2'), findsOneWidget);
-          expect(find.text('已批改 0'), findsOneWidget);
+          expect(find.text('待批 2'), findsOneWidget);
           await captureDesktopUi(tester, 'ta-list-$width-$dark');
           await tester.tap(find.text(TaHttpFixture.title));
           await tester.pumpAndSettle();
@@ -126,7 +126,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.byTooltip('返回'));
           await tester.pumpAndSettle();
-          expect(find.text('已批改 2'), findsOneWidget);
+          expect(find.text('已批 2/2'), findsOneWidget);
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox());
           await tester.pumpAndSettle();

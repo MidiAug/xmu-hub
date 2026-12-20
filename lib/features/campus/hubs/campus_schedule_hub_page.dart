@@ -35,6 +35,7 @@ class _CampusScheduleHubPageState extends ConsumerState<CampusScheduleHubPage> {
 
   List<Widget> _buildActions() {
     if (_tab != ScheduleHubTab.exams) return const [];
+    if (AppMobileUi.useTouchChrome(context)) return const [];
     final auth = ref.watch(authControllerProvider);
     if (!auth.isSignedIn) return const [];
     final selected = ref.watch(selectedRollcallAccountProvider);

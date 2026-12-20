@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/cache/feature_session_cache.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'classroom_providers.dart';
@@ -471,60 +472,48 @@ class _CatalogState extends ConsumerState<ClassroomCatalogPage>
         );
       }
     }
-    return SubpageScaffold(
-      title: _isBookingMode ? '预约与自习' : activeFeature.title,
-      actions: [
-        AppRefreshButton(busy: busy, onRefresh: () => load(force: true)),
-      ],
-      body: AppPageViewport(
-        maxWidth: AppLayout.workspaceMaxWidth,
-        builder: (context, insets) => ListView(
-          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-          children: [
-            if (_isBookingMode) ...[
-              LayoutBuilder(
-                builder: (context, bounds) => SizedBox(
-                  width: bounds.maxWidth.clamp(0.0, 420.0),
-                  child: AppSegmentedControl<ClassroomFeature>(
-                    value: activeFeature,
-                    expanded: true,
-                    compact: true,
-                    trackOnTouch: true,
-                    segments: const [
-                      AppSegment(
-                        value: ClassroomFeature.study,
-                        label: '自习教室',
-                      ),
-                      AppSegment(
-                        value: ClassroomFeature.seats,
-                        label: '座位预约',
-                      ),
-                      AppSegment(
-                        value: ClassroomFeature.seminars,
-                        label: '研讨室',
-                      ),
-                    ],
-                    onChanged: busy
-                        ? (_) {}
-                        : (next) {
-                            if (next == activeFeature) return;
-                            setState(() {
-                              activeFeature = next;
-                              rooms = [];
-                              seats = [];
-                              seminars = [];
-                              nextPage = null;
-                              query = '';
-                              loaded = false;
-                            });
-                            _rememberSelection();
-                            _onFilterChanged();
-                          },
-                  ),
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final viewport = AppPageViewport(
+      maxWidth: AppLayout.workspaceMaxWidth,
+      builder: (context, insets) => ListView(
+        padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+        children: [
+          if (_isBookingMode) ...[
+            AppTabBar<ClassroomFeature>.inline(
+              value: activeFeature,
+              items: const [
+                AppTabBarItem(
+                  value: ClassroomFeature.study,
+                  label: '自习教室',
                 ),
-              ),
-              const SizedBox(height: AppSpace.md),
-            ],
+                AppTabBarItem(
+                  value: ClassroomFeature.seats,
+                  label: '座位预约',
+                ),
+                AppTabBarItem(
+                  value: ClassroomFeature.seminars,
+                  label: '研讨室',
+                ),
+              ],
+              onChanged: busy
+                  ? (_) {}
+                  : (next) {
+                      if (next == activeFeature) return;
+                      setState(() {
+                        activeFeature = next;
+                        rooms = [];
+                        seats = [];
+                        seminars = [];
+                        nextPage = null;
+                        query = '';
+                        loaded = false;
+                      });
+                      _rememberSelection();
+                      _onFilterChanged();
+                    },
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
             if (home != null &&
                 activeFeature != ClassroomFeature.lost &&
                 activeFeature != ClassroomFeature.lectures)
@@ -579,18 +568,26 @@ class _CatalogState extends ConsumerState<ClassroomCatalogPage>
                 ],
               ),
             const SizedBox(height: AppSpace.md),
-            TextField(
-              decoration: const InputDecoration(
-                hintText: '搜索',
-                prefixIcon: Icon(AppIcons.search),
-              ),
+            AppSearchField(
+              hintText: '搜索',
               onChanged: (v) => setState(() => query = v),
             ),
             const SizedBox(height: AppSpace.lg),
-            if (error != null) Text(error!),
-            if (busy && !loaded)
-              const Center(child: CircularProgressIndicator()),
-            if (loaded && children.isEmpty)
+            if (error != null && !loaded)
+              AppErrorState(
+                message: error!,
+                busy: busy,
+                onRetry: () => load(force: true),
+              )
+            else if (error != null) ...[
+              AppPartialWarningBanner(
+                message: error!,
+                onRetry: () => load(force: true),
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
+            if (busy && !loaded) const AppSkeletonList(),
+            if (loaded && error == null && children.isEmpty)
               const EmptyHint(icon: AppIcons.search, title: '暂无相关信息'),
             if (children.isNotEmpty)
               SettingsSection(
@@ -607,7 +604,20 @@ class _CatalogState extends ConsumerState<ClassroomCatalogPage>
               ),
           ],
         ),
-      ),
+      );
+    return SubpageScaffold(
+      title: _isBookingMode ? '预约与自习' : activeFeature.title,
+      actions: [
+        if (!useTouch)
+          AppRefreshButton(busy: busy, onRefresh: () => load(force: true)),
+      ],
+      body: useTouch
+          ? AppPullToRefresh(
+              color: p.primary,
+              onRefresh: () => load(force: true),
+              child: viewport,
+            )
+          : viewport,
     );
   }
 }
@@ -692,12 +702,9 @@ class _DetailState extends ConsumerState<ClassroomDetailPage>
         builder: (context, insets) => ListView(
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
-            if (busy && v == null)
-              const Center(child: CircularProgressIndicator()),
-            if (error != null) ...[
-              Text(error!),
-              AppButton(label: '重试', onPressed: load),
-            ],
+            if (busy && v == null) const AppSkeletonList(count: 2),
+            if (error != null)
+              AppErrorState(message: error!, busy: busy, onRetry: load),
             if (v != null) ...[
               SettingsSection(
                 padTop: false,

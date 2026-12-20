@@ -213,7 +213,7 @@ class _LecturesPageState extends ConsumerState<LecturesPage>
             ],
             state.when(
               skipLoadingOnReload: state.hasValue,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const AppSkeletonList(),
               error: (e, _) => !nativeEnabled ? const SizedBox.shrink() : Panel(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

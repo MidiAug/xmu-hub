@@ -413,18 +413,17 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
                     EdgeInsets.fromLTRB(pageX, AppSpace.sm, pageX, AppSpace.xs),
                 child: LayoutBuilder(
                   builder: (context, bounds) {
-                    final status = AppSegmentedControl<HistorySignedFilter>(
+                    final status = AppFilterBar<HistorySignedFilter>(
                       key: const ValueKey('history-status-filter'),
                       value: _signed,
-                      trackOnTouch: true,
-                      expanded: !wide,
+                      scrollable: true,
                       onChanged: (v) => setState(() => _signed = v),
-                      segments: [
+                      items: [
                         for (final value in HistorySignedFilter.values)
                           if (value != HistorySignedFilter.other ||
                               statusCount(value) > 0 ||
                               _signed == value)
-                            AppSegment(
+                            AppFilterItem(
                               value: value,
                               label: value == HistorySignedFilter.all
                                   ? '全部'

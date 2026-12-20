@@ -315,7 +315,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(HomeworkDetailPage), findsOneWidget);
       await captureDesktopUi(tester, 'homework-detail-ready');
-      await tester.tap(find.byTooltip('返回'));
+      await tester.tap(
+        find.byTooltip('关闭').evaluate().isNotEmpty
+            ? find.byTooltip('关闭')
+            : find.byTooltip('返回'),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
       await captureDesktopUi(tester, 'homework-detail-returning');
@@ -473,7 +477,7 @@ void main() {
         expect(title.overflow, TextOverflow.ellipsis);
         if (width >= 600) {
           final filters = find.byWidgetPredicate(
-            (w) => w is AppSegmentedControl,
+            (w) => w is AppFilterBar,
           );
           expect(
             tester.getRect(filters).left,
@@ -514,7 +518,9 @@ void main() {
         await tester.tap(find.text('助教作业4'));
         await tester.pumpAndSettle();
         expect(find.byType(HomeworkDetailPage), findsOneWidget);
-        await tester.tap(find.text('课程作业'));
+        await tester.tap(
+          find.byKey(const ValueKey('homework-detail-course-link')),
+        );
         await tester.pumpAndSettle();
         for (var i = 1; i <= 4; i++) {
           expect(find.text('助教作业$i'), findsOneWidget);

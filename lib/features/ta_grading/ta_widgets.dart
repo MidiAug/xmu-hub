@@ -4,10 +4,9 @@ import 'package:xmu_hub/core/network/request_failure.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'ta_models.dart';
 
-bool taIsMobile(BuildContext context) => switch (Theme.of(context).platform) {
-  TargetPlatform.android || TargetPlatform.iOS => true,
-  _ => false,
-};
+bool taIsMobile(BuildContext context) =>
+    AppMobileUi.useTouchChrome(context) ||
+    MediaQuery.sizeOf(context).width < 600;
 
 class TaTag extends StatelessWidget {
   const TaTag(this.text, {super.key, this.color});
@@ -104,8 +103,13 @@ class TaOverview extends StatelessWidget {
 }
 
 class TaAssignmentCountChips extends StatelessWidget {
-  const TaAssignmentCountChips({super.key, required this.assignment});
+  const TaAssignmentCountChips({
+    super.key,
+    required this.assignment,
+    this.showGraded = true,
+  });
   final TaAssignment assignment;
+  final bool showGraded;
 
   @override
   Widget build(BuildContext context) {
@@ -142,30 +146,31 @@ class TaAssignmentCountChips extends StatelessWidget {
         assignment.submitted > 0 ? p.inkBody : p.muted,
         assignment.submitted > 0 ? FontWeight.w600 : FontWeight.w500,
       ),
-      (
-        '已批改',
-        assignment.graded,
-        assignment.submitted > 0 && assignment.graded >= assignment.submitted
-            ? p.successSurface
-            : assignment.graded > 0
-            ? p.controlSurface
-            : p.pillMuted,
-        assignment.submitted > 0 && assignment.graded >= assignment.submitted
-            ? p.successRim
-            : assignment.graded > 0
-            ? p.controlRim
-            : p.surfaceRim,
-        assignment.submitted > 0 && assignment.graded >= assignment.submitted
-            ? p.success
-            : assignment.graded > 0
-            ? p.inkBody
-            : p.muted,
-        assignment.graded > 0 ||
-                (assignment.submitted > 0 &&
-                    assignment.graded >= assignment.submitted)
-            ? FontWeight.w600
-            : FontWeight.w500,
-      ),
+      if (showGraded)
+        (
+          '已批改',
+          assignment.graded,
+          assignment.submitted > 0 && assignment.graded >= assignment.submitted
+              ? p.successSurface
+              : assignment.graded > 0
+              ? p.controlSurface
+              : p.pillMuted,
+          assignment.submitted > 0 && assignment.graded >= assignment.submitted
+              ? p.successRim
+              : assignment.graded > 0
+              ? p.controlRim
+              : p.surfaceRim,
+          assignment.submitted > 0 && assignment.graded >= assignment.submitted
+              ? p.success
+              : assignment.graded > 0
+              ? p.inkBody
+              : p.muted,
+          assignment.graded > 0 ||
+                  (assignment.submitted > 0 &&
+                      assignment.graded >= assignment.submitted)
+              ? FontWeight.w600
+              : FontWeight.w500,
+        ),
     ];
     return Wrap(
       spacing: 8,
@@ -267,13 +272,21 @@ class TaAssignmentTimeRow extends StatelessWidget {
 }
 
 class TaAssignmentSummaryBar extends StatelessWidget {
-  const TaAssignmentSummaryBar({super.key, required this.assignment});
+  const TaAssignmentSummaryBar({
+    super.key,
+    required this.assignment,
+    this.showGraded = true,
+  });
   final TaAssignment assignment;
+  final bool showGraded;
 
   @override
   Widget build(BuildContext context) {
     if (assignment.timeMetrics.isEmpty) {
-      return TaAssignmentCountChips(assignment: assignment);
+      return TaAssignmentCountChips(
+        assignment: assignment,
+        showGraded: showGraded,
+      );
     }
     final p = AppPalette.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(1);
@@ -284,7 +297,10 @@ class TaAssignmentSummaryBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              TaAssignmentCountChips(assignment: assignment),
+              TaAssignmentCountChips(
+                assignment: assignment,
+                showGraded: showGraded,
+              ),
               const SizedBox(width: 12),
               Container(width: 1, height: 14, color: p.borderStrong),
               const SizedBox(width: 12),
@@ -296,7 +312,10 @@ class TaAssignmentSummaryBar extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            TaAssignmentCountChips(assignment: assignment),
+            TaAssignmentCountChips(
+              assignment: assignment,
+              showGraded: showGraded,
+            ),
             const SizedBox(height: 6),
             TaAssignmentTimeRow(assignment: assignment),
           ],

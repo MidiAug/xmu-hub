@@ -246,26 +246,10 @@ class _GpaSimulatorPageState extends ConsumerState<GpaSimulatorPage> {
                                 AppSpace.pageXOf(context),
                                 24,
                               );
-                    final resetRow = widget.embedded && _simulation.hasChanges
-                        ? Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: AppButton(
-                                key: const ValueKey('sim-reset-button'),
-                                label: '重置模拟',
-                                kind: AppButtonKind.quiet,
-                                compact: true,
-                                onPressed: _resetSimulation,
-                              ),
-                            ),
-                          )
-                        : null;
                     if (wide) {
                       return ListView(
                         padding: padding,
                         children: [
-                          ?resetRow,
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -291,7 +275,6 @@ class _GpaSimulatorPageState extends ConsumerState<GpaSimulatorPage> {
                       return ListView(
                         padding: padding,
                         children: [
-                          ?resetRow,
                           overviewCard,
                           const SizedBox(height: 16),
                           addFormCard,
@@ -307,16 +290,6 @@ class _GpaSimulatorPageState extends ConsumerState<GpaSimulatorPage> {
     if (widget.embedded) return body;
     return SubpageScaffold(
       title: 'GPA 模拟试算',
-      actions: [
-        if (auth.isSignedIn && data?.hasValue == true)
-          AppButton(
-            key: const ValueKey('sim-reset-button'),
-            label: '重置',
-            kind: AppButtonKind.quiet,
-            compact: true,
-            onPressed: _simulation.hasChanges ? _resetSimulation : null,
-          ),
-      ],
       body: body,
     );
   }
@@ -377,6 +350,14 @@ class _GpaSimulatorPageState extends ConsumerState<GpaSimulatorPage> {
                 key: const ValueKey('sim-delta-badge'),
                 tone: deltaTone,
                 pill: true,
+              ),
+              const SizedBox(width: 8),
+              AppButton(
+                key: const ValueKey('sim-reset-button'),
+                label: '重置',
+                kind: AppButtonKind.quiet,
+                compact: true,
+                onPressed: _simulation.hasChanges ? _resetSimulation : null,
               ),
             ],
           ),

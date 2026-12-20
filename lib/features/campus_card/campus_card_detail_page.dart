@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/cache/feature_session_cache.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'campus_card_providers.dart';
@@ -63,14 +64,16 @@ class _CampusCardDetailPageState extends ConsumerState<CampusCardDetailPage>
     watchSession();
     final snapshot = ref.watch(campusCardInfoProvider);
     final info = snapshot.valueOrNull;
+    final useTouch = AppMobileUi.useTouchChrome(context);
     return SubpageScaffold(
       title: '卡片详情',
-      actions: [AppRefreshButton(busy: busy, onRefresh: load)],
+      actions: [if (!useTouch) AppRefreshButton(busy: busy, onRefresh: load)],
       body: AppPageViewport(
         maxWidth: AppLayout.readingMaxWidth,
-        builder: (context, insets) => ListView(
-          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-          children: [
+        builder: (context, insets) {
+          final list = ListView(
+            padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+            children: [
             if (info != null)
               SettingsSection(
                 padTop: false,
@@ -124,7 +127,14 @@ class _CampusCardDetailPageState extends ConsumerState<CampusCardDetailPage>
                 ],
               ),
           ],
-        ),
+          );
+          if (!useTouch) return list;
+          return AppPullToRefresh(
+            color: AppPalette.of(context).primary,
+            onRefresh: load,
+            child: list,
+          );
+        },
       ),
     );
   }

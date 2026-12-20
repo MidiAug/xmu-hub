@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
@@ -70,7 +71,8 @@ class _ExamPageState extends ConsumerState<ExamPage>
         auth.isSignedIn &&
         (data!.isLoading || ref.read(examSnapshotProvider.notifier).updating);
     final now = ref.read(examClockProvider)();
-    final refreshAction = auth.isSignedIn
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final refreshAction = !useTouch && auth.isSignedIn
         ? AppRefreshButton(
             key: ValueKey('exams-refresh-${auth.profile?.id}-$selected'),
             tooltip: '更新考试安排',
@@ -125,20 +127,22 @@ class _ExamPageState extends ConsumerState<ExamPage>
                 };
                 return AppPageViewport(
                   maxWidth: AppLayout.workspaceMaxWidth,
-                  builder: (context, contentInsets) => ListView(
-                    padding:
-                        contentInsets +
-                        EdgeInsets.fromLTRB(
-                          AppSpace.pageXOf(context),
-                          widget.embedded
-                              ? AppSpace.md
-                              : (AppMobileUi.useTouchChrome(context)
-                                    ? 16.0
-                                    : 12.0),
-                          AppSpace.pageXOf(context),
-                          28,
-                        ),
-                    children: [
+                  builder: (context, contentInsets) {
+                    final list = ListView(
+                      physics: useTouch
+                          ? const AlwaysScrollableScrollPhysics()
+                          : null,
+                      padding:
+                          contentInsets +
+                          EdgeInsets.fromLTRB(
+                            AppSpace.pageXOf(context),
+                            widget.embedded
+                                ? AppSpace.md
+                                : (useTouch ? 16.0 : 12.0),
+                            AppSpace.pageXOf(context),
+                            28,
+                          ),
+                      children: [
                       _ExamOverview(
                         snapshot: snapshot,
                         groups: groups,
@@ -240,7 +244,11 @@ class _ExamPageState extends ConsumerState<ExamPage>
                           ),
                         ],
                     ],
-                  ),
+                  );
+                    return useTouch
+                        ? AppPullToRefresh(onRefresh: _refresh, child: list)
+                        : list;
+                  },
                 );
               },
             );
@@ -380,34 +388,27 @@ class _ExamOverview extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          LayoutBuilder(
-            builder: (context, bounds) => SizedBox(
-              width: bounds.maxWidth.clamp(0.0, 500.0),
-              child: AppSegmentedControl<ExamStatus?>(
-                key: const ValueKey('exam-status-filter'),
-                value: status,
-                onChanged: onStatusChanged,
-                expanded: true,
-                compact: true,
-                trackOnTouch: true,
-                segments: [
-                  AppSegment<ExamStatus?>(
-                    value: null,
-                    label: '全部 ${snapshot.exams.length}',
-                  ),
-                  for (final item in [
-                    ExamStatus.upcoming,
-                    ExamStatus.unarranged,
-                    ExamStatus.finished,
-                  ])
-                    AppSegment<ExamStatus?>(
-                      value: item,
-                      label:
-                          '${_label(item)} ${groups[item]!.length}${item == ExamStatus.unarranged ? '门' : '场'}',
-                    ),
-                ],
+          AppFilterBar<ExamStatus?>(
+            key: const ValueKey('exam-status-filter'),
+            value: status,
+            onChanged: onStatusChanged,
+            scrollable: true,
+            items: [
+              AppFilterItem<ExamStatus?>(
+                value: null,
+                label: '全部 ${snapshot.exams.length}',
               ),
-            ),
+              for (final item in [
+                ExamStatus.upcoming,
+                ExamStatus.unarranged,
+                ExamStatus.finished,
+              ])
+                AppFilterItem<ExamStatus?>(
+                  value: item,
+                  label:
+                      '${_label(item)} ${groups[item]!.length}${item == ExamStatus.unarranged ? '门' : '场'}',
+                ),
+            ],
           ),
           if (updating) ...[
             const SizedBox(height: 12),

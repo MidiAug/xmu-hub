@@ -100,31 +100,16 @@ class _HomeworkCoursePageState extends ConsumerState<HomeworkCoursePage> {
       }
     }
     final touch = AppDensity.isTouch(context);
-    final refreshExtent = AppDensity.isTouch(context)
-        ? AppMobileUi.target
-        : 34.0;
     return SubpageScaffold(
       title: title,
+      subtitle: teachers.isNotEmpty ? '课程教师  $teachers' : null,
       actions: [
-        if (!touch && teachers.isNotEmpty)
-          Text(
-            '课程教师  $teachers',
-            style: AppTypography.body.copyWith(color: p.muted),
+        if (!touch)
+          AppRefreshButton(
+            onRefresh: () => ref
+                .read(courseHomeworkProvider(widget.courseId).notifier)
+                .refresh(),
           ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: refreshExtent,
-              height: refreshExtent,
-              child: AppRefreshButton(
-                onRefresh: () => ref
-                    .read(courseHomeworkProvider(widget.courseId).notifier)
-                    .refresh(),
-              ),
-            ),
-          ],
-        ),
       ],
       body: AppPageViewport(
         maxWidth: AppLayout.workspaceMaxWidth,
@@ -132,23 +117,37 @@ class _HomeworkCoursePageState extends ConsumerState<HomeworkCoursePage> {
           children: [
             Padding(
               padding: toolbarInsets + EdgeInsets.fromLTRB(pageX, 8, pageX, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: AppSegmentedControl<HomeworkCourseFilter>(
-                  key: const ValueKey('homework-course-filter'),
-                  value: _filter,
-                  trackOnTouch: true,
-                  expanded: AppDensity.isTouch(context),
-                  onChanged: (v) => setState(() => _filter = v),
-                  segments: [
-                    for (final filter in HomeworkCourseFilter.values)
-                      AppSegment(
-                        value: filter,
-                        label:
-                            '${filter == HomeworkCourseFilter.all ? '全部' : filter.label} ${async.valueOrNull?.where(filter.matches).length ?? 0}',
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: AppFilterBar<HomeworkCourseFilter>(
+                        key: const ValueKey('homework-course-filter'),
+                        value: _filter,
+                        scrollable: true,
+                        onChanged: (v) => setState(() => _filter = v),
+                        items: [
+                          for (final filter in HomeworkCourseFilter.values)
+                            AppFilterItem(
+                              value: filter,
+                              label:
+                                  '${filter == HomeworkCourseFilter.all ? '全部' : filter.label} ${async.valueOrNull?.where(filter.matches).length ?? 0}',
+                            ),
+                        ],
                       ),
+                    ),
+                  ),
+                  if (!touch && teachers.isNotEmpty) ...[
+                    const SizedBox(width: AppSpace.md),
+                    Flexible(
+                      child: AppTruncatedText(
+                        '课程教师  $teachers',
+                        style: AppTypography.body.copyWith(color: p.muted),
+                      ),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
             Expanded(
@@ -235,18 +234,6 @@ class _HomeworkCoursePageState extends ConsumerState<HomeworkCoursePage> {
                                 AppSpace.xl,
                               ),
                           children: [
-                            if (touch && teachers.isNotEmpty)
-                              SettingsSection(
-                                header: '教学信息',
-                                hasLeading: false,
-                                padTop: false,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.all(AppSpace.md),
-                                    child: Text('课程教师  $teachers'),
-                                  ),
-                                ],
-                              ),
                             for (final closed in [false, true])
                               if (filtered.any(
                                 (item) => item.isOverdue == closed,

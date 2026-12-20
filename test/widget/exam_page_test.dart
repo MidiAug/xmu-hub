@@ -407,18 +407,28 @@ void main() {
             Tooltip.dismissAllToolTips();
             await tester.pumpAndSettle();
           }
-          await tester.scrollUntilVisible(find.text('数学分析'), 200);
+          final mainScrollable = find.byType(Scrollable).first;
+          await tester.scrollUntilVisible(
+            find.text('数学分析'),
+            200,
+            scrollable: mainScrollable,
+          );
           expect(find.text('按公布的结束时间归类'), findsOneWidget);
           await tester.scrollUntilVisible(
             find.byKey(const ValueKey('exam-status-filter')),
             -300,
+            scrollable: mainScrollable,
           );
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('已考试 1场'));
           await tester.pumpAndSettle();
           await tester.tap(find.text('已考试 1场'));
           await tester.pumpAndSettle();
           expect(find.byKey(const ValueKey('exam-c')), findsOneWidget);
           expect(find.byKey(const ValueKey('exam-a')), findsNothing);
           expect(find.byKey(const ValueKey('exam-d')), findsNothing);
+          await tester.ensureVisible(find.text('全部 4'));
+          await tester.pumpAndSettle();
           await tester.tap(find.text('全部 4'));
           await tester.pumpAndSettle();
           expect(find.byKey(const ValueKey('exam-a')), findsOneWidget);

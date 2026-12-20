@@ -39,8 +39,12 @@ class TaGradingPage extends ConsumerWidget {
           error: e,
           retry: () => ref.invalidate(currentTeachingCoursesProvider),
         ),
-        data: (items) =>
-            _TaCourses(key: ObjectKey(repo), repository: repo, courses: items),
+        data: (items) => _TaCourses(
+          key: ObjectKey(repo),
+          repository: repo,
+          courses: items,
+          embedded: embedded,
+        ),
       ),
     );
     if (embedded) return body;
@@ -56,9 +60,11 @@ class _TaCourses extends StatefulWidget {
     super.key,
     required this.repository,
     required this.courses,
+    this.embedded = false,
   });
   final TaGradingRepository repository;
   final List<CatalogCourse> courses;
+  final bool embedded;
   @override
   State<_TaCourses> createState() => _TaCoursesState();
 }
@@ -185,6 +191,70 @@ class _TaCoursesState extends State<_TaCourses> {
                             context,
                           ).textTheme.bodySmall?.copyWith(color: p.muted),
                         );
+                  final refreshButton = AppRefreshButton(
+                    tooltip: '更新作业',
+                    iconSize: 20,
+                    busy: snapshot.connectionState == ConnectionState.waiting,
+                    onRefresh: () async {
+                      if (_course != null) {
+                        _select(_course!, refresh: true);
+                        try {
+                          await _assignments;
+                        } catch (_) {
+                          // FutureBuilder keeps cached content and reports the failure.
+                        }
+                      }
+                    },
+                  );
+                  if (widget.embedded) {
+                    final courseControl = widget.courses.length > 1
+                        ? AppShellSelect<String>(
+                            value: course.id,
+                            items: [for (final c in widget.courses) c.id],
+                            labelOf: (id) => widget.courses
+                                .firstWhere(
+                                  (c) => c.id == id,
+                                  orElse: () => course,
+                                )
+                                .title,
+                            compact: true,
+                            width: null,
+                            onChanged: (nextId) {
+                              final id = int.tryParse(nextId);
+                              if (id != null && id != _course) {
+                                _select(id);
+                              }
+                            },
+                          )
+                        : AppTruncatedText(
+                            course.title,
+                            style: AppTypography.sectionTitle.copyWith(
+                              color: p.ink,
+                            ),
+                          );
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              courseControl,
+                              if (!wideHeader && checkedText != null) ...[
+                                const SizedBox(height: 4),
+                                checkedText,
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (wideHeader && checkedText != null) ...[
+                          const SizedBox(width: 12),
+                          checkedText,
+                        ],
+                        const SizedBox(width: 8),
+                        refreshButton,
+                      ],
+                    );
+                  }
                   return Row(
                     children: [
                       const AppServiceSymbol(
@@ -221,27 +291,12 @@ class _TaCoursesState extends State<_TaCourses> {
                         checkedText,
                       ],
                       const SizedBox(width: 12),
-                      AppRefreshButton(
-                        tooltip: '更新作业',
-                        iconSize: 20,
-                        busy:
-                            snapshot.connectionState == ConnectionState.waiting,
-                        onRefresh: () async {
-                          if (_course != null) {
-                            _select(_course!, refresh: true);
-                            try {
-                              await _assignments;
-                            } catch (_) {
-                              // FutureBuilder keeps cached content and reports the failure.
-                            }
-                          }
-                        },
-                      ),
+                      refreshButton,
                     ],
                   );
                 },
               ),
-              if (widget.courses.length > 1) ...[
+              if (!widget.embedded && widget.courses.length > 1) ...[
                 const SizedBox(height: 14),
                 Wrap(
                   spacing: 8,
@@ -374,9 +429,13 @@ class _TaCoursesState extends State<_TaCourses> {
                           ),
                           onTap: () async {
                             final courseId = _course!;
+                            final platform = Theme.of(context).platform;
+                            final openMobileRoute =
+                                platform == TargetPlatform.android ||
+                                platform == TargetPlatform.iOS;
                             await AppPageRoutes.push(
                               context,
-                              mobile
+                              openMobileRoute
                                   ? TaMobileAssignmentPage(
                                       repository: widget.repository,
                                       courseId: courseId,
@@ -430,6 +489,7 @@ class _TaCoursesState extends State<_TaCourses> {
                                           const SizedBox(height: 8),
                                           TaAssignmentSummaryBar(
                                             assignment: item,
+                                            showGraded: false,
                                           ),
                                         ],
                                       ),

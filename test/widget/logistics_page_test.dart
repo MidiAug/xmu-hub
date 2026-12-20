@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/features/academic/academic_access.dart';
 import 'package:xmu_hub/features/academic/academic_identity.dart';
@@ -15,7 +16,6 @@ import 'package:xmu_hub/features/logistics/logistics_page.dart';
 import 'package:xmu_hub/features/logistics/logistics_provider.dart';
 import 'package:xmu_hub/features/logistics/logistics_forms.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
-import 'package:xmu_hub/app/app_form_controls.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import '../fixtures/desktop_ui_capture.dart';
 import '../fixtures/logistics_fixture.dart';
@@ -174,7 +174,7 @@ void main() {
   testWidgets('cold loading does not invent zero orders', (tester) async {
     final client = LogisticsFixtureClient()..pending = Completer<void>();
     await pump(tester, seed: false, client: client);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AppSkeletonList), findsOneWidget);
     expect(find.text('暂无报修记录'), findsNothing);
     client.pending!.complete();
     await tester.pumpAndSettle();

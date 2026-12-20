@@ -3,49 +3,147 @@ import 'package:flutter/services.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 
-/// Shared top section switcher for unified cross-platform capability hubs.
-/// Uses a lightweight underline tab strip (Fluent Pivot / Linear style) so it
-/// stays visually distinct from in-page pill [AppSegmentedControl] filters.
-class AppHubSectionTabs<T> extends StatefulWidget {
-  const AppHubSectionTabs({
-    super.key,
+/// One tab option in [AppTabBar] (borderless underline tab strip).
+class AppTabBarItem<T> {
+  const AppTabBarItem({
     required this.value,
-    required this.segments,
-    required this.onChanged,
-    this.trailing,
+    required this.label,
+    this.icon,
+    this.badge,
+    this.key,
   });
 
   final T value;
-  final List<AppSegment<T>> segments;
-  final ValueChanged<T> onChanged;
-  final Widget? trailing;
-
-  @override
-  State<AppHubSectionTabs<T>> createState() => _AppHubSectionTabsState<T>();
+  final String label;
+  final IconData? icon;
+  final int? badge;
+  final Key? key;
 }
 
-class _AppHubSectionTabsState<T> extends State<AppHubSectionTabs<T>> {
-  final _nodes = <FocusNode>[];
+/// Backwards-compatible alias for hub section tab items.
+typedef AppHubSectionTab<T> = AppTabBarItem<T>;
 
-  void _syncNodes() {
-    while (_nodes.length < widget.segments.length) {
+/// Borderless text-first underline tab bar (Fluent Pivot / Linear style).
+///
+/// Use [AppTabBar.page] for full-bleed sticky top strips aligned to
+/// [AppPageViewport], or [AppTabBar.inline] for flush in-page / card-level
+/// section switching.
+class AppTabBar<T> extends StatefulWidget {
+  const AppTabBar.page({
+    super.key,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+    this.trailing,
+    this.maxWidth = AppLayout.workspaceMaxWidth,
+  }) : _isPage = true;
+
+  const AppTabBar.inline({
+    super.key,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+    this.trailing,
+  }) : _isPage = false,
+       maxWidth = null;
+
+  final T value;
+  final List<AppTabBarItem<T>> items;
+  final ValueChanged<T> onChanged;
+  final Widget? trailing;
+  final double? maxWidth;
+  final bool _isPage;
+
+  @override
+  State<AppTabBar<T>> createState() => _AppTabBarState<T>();
+}
+
+class _AppTabBarState<T> extends State<AppTabBar<T>> {
+  final _nodes = <FocusNode>[];
+  final _itemKeys = <GlobalKey>[];
+  final _stackKey = GlobalKey();
+  double? _indicatorLeft;
+  double? _indicatorWidth;
+  bool _measureScheduled = false;
+
+  void _syncItems() {
+    while (_nodes.length < widget.items.length) {
       _nodes.add(FocusNode());
     }
-    while (_nodes.length > widget.segments.length) {
+    while (_nodes.length > widget.items.length) {
       _nodes.removeLast().dispose();
+    }
+    while (_itemKeys.length < widget.items.length) {
+      _itemKeys.add(GlobalKey());
+    }
+    while (_itemKeys.length > widget.items.length) {
+      _itemKeys.removeLast();
+    }
+  }
+
+  void _scheduleMeasure() {
+    if (_measureScheduled) return;
+    _measureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureScheduled = false;
+      if (!mounted) return;
+      _measureIndicator();
+    });
+  }
+
+  void _measureIndicator() {
+    final selectedIndex = widget.items.indexWhere(
+      (item) => item.value == widget.value,
+    );
+    if (selectedIndex < 0 || selectedIndex >= _itemKeys.length) {
+      if (_indicatorLeft != null || _indicatorWidth != null) {
+        setState(() {
+          _indicatorLeft = null;
+          _indicatorWidth = null;
+        });
+      }
+      return;
+    }
+    final stackBox =
+        _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    final itemBox =
+        _itemKeys[selectedIndex].currentContext?.findRenderObject()
+            as RenderBox?;
+    if (stackBox == null ||
+        itemBox == null ||
+        !stackBox.hasSize ||
+        !itemBox.hasSize) {
+      return;
+    }
+    final offset = itemBox.localToGlobal(Offset.zero, ancestor: stackBox);
+    final left = offset.dx;
+    final width = itemBox.size.width;
+    if (_indicatorLeft != left || _indicatorWidth != width) {
+      setState(() {
+        _indicatorLeft = left;
+        _indicatorWidth = width;
+      });
     }
   }
 
   @override
   void initState() {
     super.initState();
-    _syncNodes();
+    _syncItems();
+    _scheduleMeasure();
   }
 
   @override
-  void didUpdateWidget(covariant AppHubSectionTabs<T> oldWidget) {
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _scheduleMeasure();
+  }
+
+  @override
+  void didUpdateWidget(covariant AppTabBar<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _syncNodes();
+    _syncItems();
+    _scheduleMeasure();
   }
 
   @override
@@ -57,7 +155,7 @@ class _AppHubSectionTabsState<T> extends State<AppHubSectionTabs<T>> {
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent || widget.segments.isEmpty) {
+    if (event is! KeyDownEvent || widget.items.isEmpty) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
@@ -77,7 +175,7 @@ class _AppHubSectionTabsState<T> extends State<AppHubSectionTabs<T>> {
       return KeyEventResult.ignored;
     }
     _nodes[next].requestFocus();
-    final target = widget.segments[next].value;
+    final target = widget.items[next].value;
     if (target != widget.value) {
       widget.onChanged(target);
     }
@@ -88,9 +186,106 @@ class _AppHubSectionTabsState<T> extends State<AppHubSectionTabs<T>> {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final touch = AppMobileUi.useTouchChrome(context);
-    final padX = AppSpace.pageXOf(context);
     final gap = touch ? AppSpace.md : AppSpace.lg;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final hasMeasured = _indicatorLeft != null && _indicatorWidth != null;
 
+    final strip = Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Focus(
+            canRequestFocus: false,
+            includeSemantics: false,
+            onKeyEvent: _handleKey,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: NotificationListener<SizeChangedLayoutNotification>(
+                onNotification: (_) {
+                  _scheduleMeasure();
+                  return false;
+                },
+                child: SizeChangedLayoutNotifier(
+                  child: Stack(
+                    key: _stackKey,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (var i = 0; i < widget.items.length; i++) ...[
+                            if (i > 0) SizedBox(width: gap),
+                            KeyedSubtree(
+                              key: _itemKeys[i],
+                              child: _HubUnderlineTab(
+                                key: widget.items[i].key,
+                                focusNode: _nodes[i],
+                                label: widget.items[i].label,
+                                icon: widget.items[i].icon,
+                                badge: widget.items[i].badge,
+                                selected:
+                                    widget.items[i].value == widget.value,
+                                showFallbackIndicator: !hasMeasured,
+                                touch: touch,
+                                onTap: () {
+                                  final target = widget.items[i].value;
+                                  if (target != widget.value) {
+                                    widget.onChanged(target);
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (hasMeasured)
+                        AnimatedPositioned(
+                          duration: disableAnimations
+                              ? Duration.zero
+                              : AppMotion.tabSwitch,
+                          curve: AppMotion.springCurve,
+                          left: _indicatorLeft!,
+                          width: _indicatorWidth!,
+                          bottom: 0,
+                          height: 2,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: p.primary,
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(1),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (widget.trailing != null) ...[
+          const SizedBox(width: AppSpace.md),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: widget.trailing!,
+          ),
+        ],
+      ],
+    );
+
+    if (!widget._isPage) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: p.divider)),
+        ),
+        child: strip,
+      );
+    }
+
+    final padX = AppSpace.pageXOf(context);
     return ColoredBox(
       color: p.pageBackground(context),
       child: DecoratedBox(
@@ -98,56 +293,13 @@ class _AppHubSectionTabsState<T> extends State<AppHubSectionTabs<T>> {
           border: Border(bottom: BorderSide(color: p.divider)),
         ),
         child: AppPageViewport(
-          maxWidth: AppLayout.workspaceMaxWidth,
+          maxWidth: widget.maxWidth ?? AppLayout.workspaceMaxWidth,
           builder: (context, insets) => Padding(
             padding: EdgeInsets.only(
               left: insets.left + padX,
               right: insets.right + padX,
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Focus(
-                    canRequestFocus: false,
-                    includeSemantics: false,
-                    onKeyEvent: _handleKey,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          for (var i = 0; i < widget.segments.length; i++) ...[
-                            if (i > 0) SizedBox(width: gap),
-                            _HubUnderlineTab(
-                              focusNode: _nodes[i],
-                              label: widget.segments[i].label,
-                              icon: widget.segments[i].icon,
-                              selected: widget.segments[i].value == widget.value,
-                              touch: touch,
-                              onTap: () {
-                                final target = widget.segments[i].value;
-                                if (target != widget.value) {
-                                  widget.onChanged(target);
-                                }
-                              },
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                if (widget.trailing != null) ...[
-                  const SizedBox(width: AppSpace.md),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: widget.trailing!,
-                  ),
-                ],
-              ],
-            ),
+            child: strip,
           ),
         ),
       ),
@@ -155,20 +307,54 @@ class _AppHubSectionTabsState<T> extends State<AppHubSectionTabs<T>> {
   }
 }
 
+/// Shared top section switcher for unified cross-platform capability hubs.
+/// Uses a lightweight underline tab strip (Fluent Pivot / Linear style) so it
+/// stays visually distinct from in-page pill [AppSegmentedControl] filters.
+class AppHubSectionTabs<T> extends StatelessWidget {
+  const AppHubSectionTabs({
+    super.key,
+    required this.value,
+    required this.segments,
+    required this.onChanged,
+    this.trailing,
+  });
+
+  final T value;
+  final List<AppSegment<T>> segments;
+  final ValueChanged<T> onChanged;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => AppTabBar<T>.page(
+    value: value,
+    items: [
+      for (final s in segments)
+        AppTabBarItem<T>(value: s.value, label: s.label, icon: s.icon),
+    ],
+    onChanged: onChanged,
+    trailing: trailing,
+  );
+}
+
 class _HubUnderlineTab extends StatefulWidget {
   const _HubUnderlineTab({
+    super.key,
     required this.focusNode,
     required this.label,
     required this.selected,
+    required this.showFallbackIndicator,
     required this.touch,
     required this.onTap,
     this.icon,
+    this.badge,
   });
 
   final FocusNode focusNode;
   final String label;
   final IconData? icon;
+  final int? badge;
   final bool selected;
+  final bool showFallbackIndicator;
   final bool touch;
   final VoidCallback onTap;
 
@@ -190,6 +376,7 @@ class _HubUnderlineTabState extends State<_HubUnderlineTab> {
     return Semantics(
       button: true,
       selected: widget.selected,
+      inMutuallyExclusiveGroup: true,
       label: widget.label,
       child: Focus(
         focusNode: widget.focusNode,
@@ -235,11 +422,25 @@ class _HubUnderlineTabState extends State<_HubUnderlineTab> {
                                   : FontWeight.w500,
                             ),
                           ),
+                          if (widget.badge != null && widget.badge! > 0) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              '${widget.badge}',
+                              style: baseStyle.copyWith(
+                                fontSize: 12,
+                                color: widget.selected ? p.primary : p.muted,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
                   ),
-                  if (widget.selected)
+                  if (widget.selected && widget.showFallbackIndicator)
                     Positioned(
                       left: 0,
                       right: 0,

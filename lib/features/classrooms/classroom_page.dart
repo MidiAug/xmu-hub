@@ -218,8 +218,7 @@ class _ClassroomsPageState extends ConsumerState<ClassroomsPage>
               children: [
                 state.when(
                   skipLoadingOnReload: state.hasValue,
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const AppSkeletonList(),
                   error: (e, _) => Panel(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

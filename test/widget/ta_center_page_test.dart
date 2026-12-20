@@ -363,10 +363,9 @@ void main() {
       final launched = <Uri>[];
       final client = _Client();
       await _pump(tester, client, management: true, launched: launched);
-      await _tap(tester, '前往官方系统办理');
-      await tester.tap(find.byType(AppIconButton).last);
+      await tester.tap(find.byTooltip('打开官方页面'));
       await tester.pumpAndSettle();
-      expect(launched, [taManagementWebUri, taManagementWebUri]);
+      expect(launched, [taManagementWebUri]);
       _clock = _now.add(const Duration(seconds: 16));
       await tester.tap(find.byType(AppRefreshButton));
       await tester.pumpAndSettle();

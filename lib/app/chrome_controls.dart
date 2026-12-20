@@ -646,3 +646,175 @@ class AppFilterChoice extends StatelessWidget {
     );
   }
 }
+
+/// One selectable filter option in [AppFilterBar].
+class AppFilterItem<T> {
+  const AppFilterItem({
+    required this.value,
+    required this.label,
+    this.count,
+    this.key,
+  });
+
+  final T value;
+  final String label;
+  final int? count;
+  final Key? key;
+}
+
+/// Lightweight intrinsic-width filter pill bar without an enclosing track.
+///
+/// Renders selectable status/category pills using the same state grammar as
+/// [AppFilterChoice] (selected: [AppPalette.accentSoft] + [AppPalette.accentRim]
+/// + [AppPalette.primary] w600; unselected: [AppPalette.controlSurface] +
+/// [AppPalette.controlRim] with hover/press feedback).
+class AppFilterBar<T> extends StatelessWidget {
+  const AppFilterBar({
+    super.key,
+    required this.items,
+    required this.value,
+    required this.onChanged,
+    this.scrollable = true,
+  });
+
+  final List<AppFilterItem<T>> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+  final bool scrollable;
+
+  @override
+  Widget build(BuildContext context) {
+    final touch = AppMobileUi.useTouchChrome(context);
+    final pills = [
+      for (final item in items)
+        _AppFilterPill(
+          key: item.key,
+          label: item.label,
+          count: item.count,
+          selected: item.value == value,
+          touch: touch,
+          onTap: () {
+            if (item.value != value) onChanged(item.value);
+          },
+        ),
+    ];
+
+    if (!scrollable) {
+      return Wrap(
+        spacing: AppSpace.xs,
+        runSpacing: AppSpace.xs,
+        children: pills,
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < pills.length; i++) ...[
+            if (i > 0) const SizedBox(width: AppSpace.xs),
+            pills[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AppFilterPill extends StatelessWidget {
+  const _AppFilterPill({
+    super.key,
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.touch,
+    required this.onTap,
+  });
+
+  final String label;
+  final int? count;
+  final bool selected;
+  final bool touch;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final fill = selected ? p.accentSoft : p.controlSurface;
+    final minHeight = touch ? 36.0 : 30.0;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: _AppSurfaceInteraction(
+        onTap: onTap,
+        builder: (context, states) {
+          final hovered = states.contains(WidgetState.hovered);
+          final pressed = states.contains(WidgetState.pressed);
+          final focused = states.contains(WidgetState.focused);
+          final highlighted = hovered || pressed || focused;
+          final labelColor = selected
+              ? p.primary
+              : (hovered || pressed)
+              ? p.ink
+              : p.muted;
+          final countColor = selected ? p.primary : p.muted;
+
+          return AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : AppMotion.fast,
+            curve: AppMotion.fastCurve,
+            constraints: BoxConstraints(minHeight: minHeight),
+            padding: EdgeInsets.symmetric(
+              horizontal: touch ? 12 : 10,
+              vertical: touch ? 6 : 4,
+            ),
+            decoration: BoxDecoration(
+              color: highlighted
+                  ? Color.alphaBlend(p.hoverOverlay, fill)
+                  : fill,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              border: Border.all(
+                color: focused
+                    ? p.focus
+                    : selected
+                    ? p.accentRim
+                    : p.controlRim,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: AppTypography.body.copyWith(
+                    fontSize: 13,
+                    color: labelColor,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+                if (count != null) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    '$count',
+                    maxLines: 1,
+                    style: AppTypography.body.copyWith(
+                      fontSize: 12,
+                      color: countColor,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

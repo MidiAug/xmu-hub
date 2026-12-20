@@ -95,7 +95,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(TaMobileAssignmentPage), findsOneWidget);
         expect(find.text('示例学生1'), findsOneWidget);
-        await tester.tap(find.text('未交 1'));
+        await tester.tap(find.text('未交'));
         await tester.pumpAndSettle();
         expect(find.text('示例学生1'), findsNothing);
         expect(find.text('示例学生3'), findsOneWidget);

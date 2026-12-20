@@ -6,6 +6,7 @@ import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
@@ -238,22 +239,42 @@ class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage>
       return 0;
     });
 
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    Future<void> refreshCatalog() async {
+      await ref
+          .read(studyRepoMetaProvider.notifier)
+          .refreshCatalog(manual: true);
+    }
+
     final actions = <Widget>[
-      AppButton(
-        label: githubAuth.isBound ? '@${githubAuth.login}' : '绑定 GitHub',
-        kind: AppButtonKind.secondary,
-        compact: true,
-        onPressed: () => showGithubBindDialog(context, ref),
-      ),
-      const SizedBox(width: AppSpace.xs),
-      AppIconButton(
-        tooltip: '刷新仓库活跃信息',
-        icon: const Icon(AppIcons.refresh, size: 18),
-        onPressed: metaState.refreshing
-            ? null
-            : () => ref
-                  .read(studyRepoMetaProvider.notifier)
-                  .refreshCatalog(manual: true),
+      AppActionMenu<String>(
+        tooltip: '更多操作',
+        actions: [
+          AppMenuAction(
+            'github',
+            githubAuth.isBound ? '@${githubAuth.login}' : '绑定 GitHub',
+            icon: AppIcons.person,
+            subtitle: githubAuth.isBound
+                ? '管理 GitHub 账号绑定'
+                : '提升接口速率并支持一键 Star',
+          ),
+          if (!useTouch)
+            AppMenuAction(
+              'refresh',
+              metaState.refreshing ? '正在刷新活跃信息…' : '刷新仓库活跃信息',
+              icon: AppIcons.refresh,
+            ),
+        ],
+        onSelected: (action) {
+          switch (action) {
+            case 'github':
+              unawaited(showGithubBindDialog(context, ref));
+            case 'refresh':
+              if (!metaState.refreshing) {
+                unawaited(refreshCatalog());
+              }
+          }
+        },
       ),
     ];
 
@@ -261,16 +282,18 @@ class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage>
       children: [
         AppPageViewport(
           maxWidth: AppLayout.workspaceMaxWidth,
-          builder: (context, insets) => ListView(
-            padding:
-                insets +
-                EdgeInsets.fromLTRB(
-                  AppSpace.pageXOf(context),
-                  widget.embedded ? AppSpace.md : AppSpace.pageXOf(context),
-                  AppSpace.pageXOf(context),
-                  AppSpace.pageXOf(context) + 72,
-                ),
-            children: [
+          builder: (context, insets) {
+            final list = ListView(
+              physics: useTouch ? const AlwaysScrollableScrollPhysics() : null,
+              padding:
+                  insets +
+                  EdgeInsets.fromLTRB(
+                    AppSpace.pageXOf(context),
+                    widget.embedded ? AppSpace.md : AppSpace.pageXOf(context),
+                    AppSpace.pageXOf(context),
+                    AppSpace.pageXOf(context) + 72,
+                  ),
+              children: [
             LayoutBuilder(
               builder: (context, bounds) {
                 final narrow = bounds.maxWidth < 560;
@@ -331,17 +354,14 @@ class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage>
               },
             ),
             const SizedBox(height: AppSpace.md),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: AppSegmentedControl<StudyResourceCategory>(
-                value: _category,
-                compact: true,
-                segments: [
-                  for (final cat in StudyResourceCategory.values)
-                    AppSegment(value: cat, label: cat.label),
-                ],
-                onChanged: (next) => setState(() => _category = next),
-              ),
+            AppFilterBar<StudyResourceCategory>(
+              value: _category,
+              scrollable: true,
+              items: [
+                for (final cat in StudyResourceCategory.values)
+                  AppFilterItem(value: cat, label: cat.label),
+              ],
+              onChanged: (next) => setState(() => _category = next),
             ),
             const SizedBox(height: AppSpace.lg),
             AppSectionHeading(
@@ -426,8 +446,12 @@ class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage>
               ],
             ),
           ],
+        );
+            return useTouch
+                ? AppPullToRefresh(onRefresh: refreshCatalog, child: list)
+                : list;
+          },
         ),
-      ),
           Positioned(
             right: AppSpace.md,
             bottom: AppSpace.md,

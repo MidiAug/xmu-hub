@@ -65,6 +65,7 @@ class AppPalette {
   Color get track => isDark ? const Color(0xFF202630) : const Color(0xFFE5E9F2);
   Color get trackRim =>
       isDark ? const Color(0xFF414B5D) : const Color(0xFFD8DFEC);
+  Color get segmentThumb => isDark ? const Color(0xFF343946) : surface;
   Color get controlRim =>
       isDark ? const Color(0xFF505B70) : const Color(0xFFD8E0EC);
   Color get btnBorder =>

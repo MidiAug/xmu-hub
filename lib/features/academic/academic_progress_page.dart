@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
@@ -91,7 +92,8 @@ class _AcademicProgressPageState extends ConsumerState<AcademicProgressPage> {
         ? ref.read(academicProgressProvider.notifier)
         : null;
     final p = AppPalette.of(context);
-    final refreshAction = signedIn
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final refreshAction = !useTouch && signedIn
         ? AppRefreshButton(
             tooltip: '核对教务结果',
             busy: notifier!.updating,
@@ -107,7 +109,7 @@ class _AcademicProgressPageState extends ConsumerState<AcademicProgressPage> {
         : data!.when(
             skipLoadingOnReload: false,
             skipLoadingOnRefresh: data.hasValue,
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const AppSkeletonList(),
             error: (error, _) => EmptyHint(
               icon: AppIcons.document,
               title: '暂时无法读取培养进度',
@@ -144,7 +146,10 @@ class _AcademicProgressPageState extends ConsumerState<AcademicProgressPage> {
                   maxWidth: AppLayout.workspaceMaxWidth,
                   builder: (context, insets) {
                     final padX = AppSpace.pageXOf(context);
-                    return ListView(
+                    final list = ListView(
+                      physics: useTouch
+                          ? const AlwaysScrollableScrollPhysics()
+                          : null,
                       padding:
                           insets +
                           EdgeInsets.fromLTRB(
@@ -457,6 +462,9 @@ class _AcademicProgressPageState extends ConsumerState<AcademicProgressPage> {
                       ),
                     ],
                   );
+                    return useTouch
+                        ? AppPullToRefresh(onRefresh: _refresh, child: list)
+                        : list;
                   },
                 );
               },

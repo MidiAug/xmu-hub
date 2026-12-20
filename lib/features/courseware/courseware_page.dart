@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
@@ -141,16 +142,15 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
         ? const CoursewareContentState()
         : ref.watch(coursewareContentProvider(selectedCourseId));
 
-    final refreshAction = AppIconButton(
-      tooltip: '刷新课件与公告',
-      icon: const Icon(AppIcons.refresh),
-      onPressed:
-          !auth.isSignedIn ||
-              selectedCourseId == null ||
-              contentState.refreshing
-          ? null
-          : () => _handleRefresh(selectedCourseId),
-    );
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final refreshAction =
+        !useTouch && auth.isSignedIn && selectedCourseId != null
+        ? AppRefreshButton(
+            tooltip: '刷新课件与公告',
+            busy: contentState.refreshing,
+            onRefresh: () => _handleRefresh(selectedCourseId),
+          )
+        : null;
     final body = AppPageViewport(
         maxWidth: AppLayout.workspaceMaxWidth,
         builder: (context, insets) {
@@ -171,7 +171,7 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
           }
 
           if (coursesAsync.isLoading && options.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppSkeletonList();
           }
 
           if (options.isEmpty) {
@@ -279,7 +279,8 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
                 );
               }
 
-              return CustomScrollView(
+              final narrowScroll = CustomScrollView(
+                physics: useTouch ? const AlwaysScrollableScrollPhysics() : null,
                 slivers: [
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(
@@ -314,6 +315,12 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
                   ),
                 ],
               );
+              return useTouch
+                  ? AppPullToRefresh(
+                      onRefresh: () => _handleRefresh(selectedCourseId),
+                      child: narrowScroll,
+                    )
+                  : narrowScroll;
             },
           );
         },
@@ -323,7 +330,7 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
     }
     return SubpageScaffold(
       title: '课件与公告',
-      actions: [refreshAction],
+      actions: [?refreshAction],
       body: body,
     );
   }
@@ -353,20 +360,18 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
       },
     );
 
-    final tabControl = AppSegmentedControl<CoursewareTab>(
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final tabControl = AppTabBar<CoursewareTab>.inline(
       key: const ValueKey('courseware-tab-segment'),
       value: _tab,
-      compact: wide,
-      expanded: !wide,
-      trackOnTouch: true,
       onChanged: (next) => setState(() => _tab = next),
-      segments: const [
-        AppSegment(
+      items: const [
+        AppTabBarItem(
           value: CoursewareTab.materials,
           label: '课件资料',
           icon: AppIcons.folder,
         ),
-        AppSegment(
+        AppTabBarItem(
           value: CoursewareTab.bulletins,
           label: '课程公告',
           icon: AppIcons.notification,
@@ -385,27 +390,30 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
     );
 
     if (wide) {
-      return Row(
+      final controlsRow = Row(
         children: [
           if (showCourseSelect) ...[
             courseSelect,
             const SizedBox(width: AppSpace.sm),
           ],
-          if (widget.showTabControl) ...[
-            tabControl,
-            const SizedBox(width: AppSpace.sm),
-          ],
           Expanded(child: searchField),
-          if (widget.embedded) ...[
+          if (widget.embedded && !useTouch) ...[
             const SizedBox(width: AppSpace.xs),
-            AppIconButton(
+            AppRefreshButton(
               tooltip: '刷新课件与公告',
-              icon: const Icon(AppIcons.refresh),
-              onPressed: contentStateRefreshing(selectedCourseId)
-                  ? null
-                  : () => _handleRefresh(selectedCourseId),
+              busy: contentStateRefreshing(selectedCourseId),
+              onRefresh: () => _handleRefresh(selectedCourseId),
             ),
           ],
+        ],
+      );
+      if (!widget.showTabControl) return controlsRow;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          tabControl,
+          const SizedBox(height: AppSpace.sm),
+          controlsRow,
         ],
       );
     }
@@ -413,17 +421,15 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.embedded)
+        if (widget.embedded && !useTouch)
           Row(
             children: [
               Expanded(child: courseSelect),
               const SizedBox(width: AppSpace.xs),
-              AppIconButton(
+              AppRefreshButton(
                 tooltip: '刷新课件与公告',
-                icon: const Icon(AppIcons.refresh),
-                onPressed: contentStateRefreshing(selectedCourseId)
-                    ? null
-                    : () => _handleRefresh(selectedCourseId),
+                busy: contentStateRefreshing(selectedCourseId),
+                onRefresh: () => _handleRefresh(selectedCourseId),
               ),
             ],
           )
@@ -476,10 +482,7 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
     required int courseId,
   }) {
     if (contentState.loading && contentState.snapshot == null) {
-      return const SliverFillRemaining(
-        hasScrollBody: false,
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const SliverToBoxAdapter(child: AppSkeletonList());
     }
 
     final snapshot = contentState.snapshot;
@@ -537,10 +540,7 @@ class _CoursewarePageState extends ConsumerState<CoursewarePage> {
     required int courseId,
   }) {
     if (contentState.loading && contentState.snapshot == null) {
-      return const SliverFillRemaining(
-        hasScrollBody: false,
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const SliverToBoxAdapter(child: AppSkeletonList());
     }
 
     final snapshot = contentState.snapshot;

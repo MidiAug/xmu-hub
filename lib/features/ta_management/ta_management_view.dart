@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
@@ -51,56 +52,69 @@ class _TaManagementViewState extends ConsumerState<TaManagementView> {
       );
     }
     final snapshot = state.valueOrNull;
+    final useTouch = AppMobileUi.useTouchChrome(context);
     return AppPageViewport(
       maxWidth: AppLayout.workspaceMaxWidth,
-      builder: (context, insets) => ListView(
-        padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-        children: [
-          if (snapshot == null)
-            if (state.hasError)
-              _failure(state.error)
-            else
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpace.xxl),
-                child: Center(child: CircularProgressIndicator()),
-              )
-          else ...[
-            if (notifier.warning case final warning?) ...[
-              AppPartialWarningBanner(
-                message: warning,
-                onRetry: () => notifier.refresh(),
+      builder: (context, insets) {
+        final list = ListView(
+          physics: useTouch ? const AlwaysScrollableScrollPhysics() : null,
+          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+          children: [
+            if (snapshot == null)
+              if (state.hasError)
+                _failure(state.error)
+              else
+                const AppSkeletonList(count: 3)
+            else ...[
+              if (notifier.warning case final warning?) ...[
+                AppPartialWarningBanner(
+                  message: warning,
+                  onRetry: () => notifier.refresh(),
+                ),
+                const SizedBox(height: AppSpace.md),
+              ],
+              _overview(snapshot),
+              const SizedBox(height: AppSpace.md),
+              AppTabBar<_ManagementTab>.inline(
+                value: _tab,
+                items: const [
+                  AppTabBarItem(
+                    value: _ManagementTab.applications,
+                    label: '我的申请',
+                  ),
+                  AppTabBarItem(
+                    value: _ManagementTab.assessments,
+                    label: '考核与学分',
+                  ),
+                  AppTabBarItem(
+                    value: _ManagementTab.classes,
+                    label: '可申请教学班',
+                  ),
+                ],
+                onChanged: (next) {
+                  setState(() => _tab = next);
+                  if (next == _ManagementTab.classes &&
+                      !search.initialized &&
+                      !search.loading) {
+                    _search(snapshot);
+                  }
+                },
               ),
               const SizedBox(height: AppSpace.md),
-            ],
-            _overview(snapshot),
-            const SizedBox(height: AppSpace.md),
-            AppSegmentedControl<_ManagementTab>(
-              value: _tab,
-              expanded: true,
-              trackOnTouch: true,
-              segments: const [
-                AppSegment(value: _ManagementTab.applications, label: '我的申请'),
-                AppSegment(value: _ManagementTab.assessments, label: '考核与学分'),
-                AppSegment(value: _ManagementTab.classes, label: '可申请教学班'),
-              ],
-              onChanged: (next) {
-                setState(() => _tab = next);
-                if (next == _ManagementTab.classes &&
-                    !search.initialized &&
-                    !search.loading) {
-                  _search(snapshot);
-                }
+              switch (_tab) {
+                _ManagementTab.applications => _applications(snapshot),
+                _ManagementTab.assessments => _assessments(snapshot),
+                _ManagementTab.classes => _classes(snapshot, search),
               },
-            ),
-            const SizedBox(height: AppSpace.md),
-            switch (_tab) {
-              _ManagementTab.applications => _applications(snapshot),
-              _ManagementTab.assessments => _assessments(snapshot),
-              _ManagementTab.classes => _classes(snapshot, search),
-            },
+            ],
           ],
-        ],
-      ),
+        );
+        if (!useTouch) return list;
+        return AppPullToRefresh(
+          onRefresh: () => notifier.refresh(),
+          child: list,
+        );
+      },
     );
   }
 
@@ -139,37 +153,99 @@ class _TaManagementViewState extends ConsumerState<TaManagementView> {
   }
 
   Widget _overview(TaManagementSnapshot snapshot) {
+    final p = AppPalette.of(context);
     final batch = snapshot.activeBatch;
     final at = snapshot.fetchedAt.toLocal();
-    return Panel(
+    final syncTime =
+        '最后同步 ${at.year}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')} ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+    return AppGlassSurface(
+      hero: true,
+      padding: const EdgeInsets.all(AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            batch == null ? '当前无开放批次' : _text(batch.termLabel, batch.termCode),
-            style: Theme.of(context).textTheme.titleSmall,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  batch == null
+                      ? '当前无开放批次'
+                      : _text(batch.termLabel, batch.termCode),
+                  style: AppTypography.sectionTitle.copyWith(color: p.ink),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              AppStatusBadge(
+                batch == null
+                    ? '未开放'
+                    : batch.active
+                    ? '开放中'
+                    : '已结束',
+                tone: batch != null && batch.active
+                    ? AppStatusTone.success
+                    : AppStatusTone.neutral,
+                pill: true,
+              ),
+            ],
           ),
           if (batch != null) ...[
-            const SizedBox(height: AppSpace.sm),
-            Text('申请开始 ${_text(batch.applyStart)}'),
-            Text('申请截止 ${_text(batch.applyEnd)}'),
-            Text('考核开始 ${_text(batch.assessStart)}'),
-            Text('考核截止 ${_text(batch.assessEnd)}'),
+            const SizedBox(height: AppSpace.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _dateWindow(
+                    label: '申请起止',
+                    start: '申请开始 ${_text(batch.applyStart)}',
+                    end: '申请截止 ${_text(batch.applyEnd)}',
+                  ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: _dateWindow(
+                    label: '考核起止',
+                    start: '考核开始 ${_text(batch.assessStart)}',
+                    end: '考核截止 ${_text(batch.assessEnd)}',
+                  ),
+                ),
+              ],
+            ),
           ],
           const SizedBox(height: AppSpace.sm),
           Text(
-            '最后同步 ${at.year}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')} ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
-            style: AppTypography.caption.copyWith(
-              color: AppPalette.of(context).muted,
+            syncTime,
+            style: AppTypography.tabular(
+              AppTypography.caption.copyWith(color: p.muted),
             ),
           ),
-          const SizedBox(height: AppSpace.sm),
-          AppButton(
-            label: '前往官方系统办理',
-            kind: AppButtonKind.secondary,
-            icon: AppIcons.externalLink,
-            onPressed: _openOfficial,
-          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dateWindow({
+    required String label,
+    required String start,
+    required String end,
+  }) {
+    final p = AppPalette.of(context);
+    final valueStyle = AppTypography.tabular(
+      AppTypography.caption.copyWith(color: p.inkBody),
+    );
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        color: p.insetSurface,
+        borderRadius: BorderRadius.circular(AppRadii.control),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: AppTypography.micro.copyWith(color: p.muted)),
+          const SizedBox(height: AppSpace.xs),
+          Text(start, style: valueStyle),
+          const SizedBox(height: 2),
+          Text(end, style: valueStyle),
         ],
       ),
     );
@@ -178,61 +254,79 @@ class _TaManagementViewState extends ConsumerState<TaManagementView> {
   String _text(String value, [String fallback = '暂无']) =>
       value.isEmpty ? (fallback.isEmpty ? '暂无' : fallback) : value;
 
-  Widget _empty(String title) => Panel(
-    child: Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
-        child: Text(title),
-      ),
-    ),
-  );
+  AppStatusTone _statusTone(String label) {
+    if (label.contains('通过') ||
+        label.contains('完成') ||
+        label.contains('已申请') ||
+        label.contains('优秀')) {
+      return AppStatusTone.success;
+    }
+    if (label.contains('驳回') ||
+        label.contains('拒绝') ||
+        label.contains('不通过')) {
+      return AppStatusTone.danger;
+    }
+    if (label.contains('待') || label.contains('审核中')) {
+      return AppStatusTone.warning;
+    }
+    return AppStatusTone.neutral;
+  }
 
-  Widget _records(List<Widget> records) => Panel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < records.length; i++) ...[
-          if (i > 0)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpace.sm),
-              child: Divider(height: 1),
-            ),
-          records[i],
-        ],
-      ],
-    ),
-  );
+  Widget _empty(String title, {IconData icon = AppIcons.document}) =>
+      EmptyHint(icon: icon, title: title);
 
-  Widget _record(String course, List<Widget> details) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      AppTruncatedText(
-        _text(course),
-        style: Theme.of(context).textTheme.titleSmall,
-      ),
-      const SizedBox(height: AppSpace.sm),
-      ...details,
-    ],
+  Widget _metaText(String text, {bool tabular = false}) {
+    final style = AppTypography.caption.copyWith(
+      color: AppPalette.of(context).muted,
+    );
+    return Text(text, style: tabular ? AppTypography.tabular(style) : style);
+  }
+
+  Widget _recordRow({
+    required String course,
+    required String badgeLabel,
+    AppStatusTone? badgeTone,
+    required Widget details,
+  }) => SettingsRow(
+    title: _text(course),
+    truncateTitle: true,
+    subtitleWidget: details,
+    trailing: AppStatusBadge(
+      badgeLabel,
+      tone: badgeTone ?? _statusTone(badgeLabel),
+      pill: true,
+    ),
   );
 
   Widget _applications(TaManagementSnapshot snapshot) =>
       snapshot.applications.isEmpty
       ? _empty('暂无助教申请记录')
-      : _records([
-          for (final item in snapshot.applications)
-            _record(item.courseName, [
-              Wrap(
-                spacing: AppSpace.md,
-                runSpacing: AppSpace.xs,
-                children: [
-                  Text('班级 ${_text(item.className, item.classCode)}'),
-                  Text(_text(item.termLabel, item.termCode)),
-                  AppStatusBadge(_text(item.statusLabel, item.statusCode)),
-                ],
+      : SettingsSection(
+          padTop: false,
+          hasLeading: false,
+          children: [
+            for (final item in snapshot.applications)
+              _recordRow(
+                course: item.courseName,
+                badgeLabel: _text(item.statusLabel, item.statusCode),
+                details: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: AppSpace.md,
+                      runSpacing: AppSpace.xs,
+                      children: [
+                        _metaText('班级 ${_text(item.className, item.classCode)}'),
+                        _metaText(_text(item.termLabel, item.termCode)),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    _metaText('申请时间 ${_text(item.appliedAt)}', tabular: true),
+                  ],
+                ),
               ),
-              Text('申请时间 ${_text(item.appliedAt)}'),
-            ]),
-        ]);
+          ],
+        );
 
   Widget _assessments(TaManagementSnapshot snapshot) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -240,37 +334,76 @@ class _TaManagementViewState extends ConsumerState<TaManagementView> {
       if (snapshot.assessments.isEmpty)
         _empty('暂无考核记录')
       else
-        _records([
-          for (final item in snapshot.assessments)
-            _record(item.courseName, [
-              Text('任课教师 ${_text(item.teacher)}'),
-              Wrap(
-                spacing: AppSpace.md,
-                runSpacing: AppSpace.xs,
-                children: [
-                  AppStatusBadge(_text(item.statusLabel, item.statusCode)),
-                  Text('考核结果 ${_text(item.resultLabel, item.resultCode)}'),
-                  Text('实际学时 ${item.actualHours ?? '暂无'}'),
-                  Text('认定学分 ${item.recognizedCredits ?? '暂无'}'),
-                ],
+        SettingsSection(
+          padTop: false,
+          hasLeading: false,
+          children: [
+            for (final item in snapshot.assessments)
+              _recordRow(
+                course: item.courseName,
+                badgeLabel: _text(item.statusLabel, item.statusCode),
+                details: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: AppSpace.md,
+                      runSpacing: AppSpace.xs,
+                      children: [
+                        _metaText('任课教师 ${_text(item.teacher)}'),
+                        _metaText(
+                          '考核结果 ${_text(item.resultLabel, item.resultCode)}',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: AppSpace.md,
+                      runSpacing: AppSpace.xs,
+                      children: [
+                        _metaText(
+                          '实际学时 ${item.actualHours ?? '暂无'}',
+                          tabular: true,
+                        ),
+                        _metaText(
+                          '认定学分 ${item.recognizedCredits ?? '暂无'}',
+                          tabular: true,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    _metaText('评语 ${_text(item.teacherComment)}'),
+                  ],
+                ),
               ),
-              Text('评语 ${_text(item.teacherComment)}'),
-            ]),
-        ]),
-      const SizedBox(height: AppSpace.md),
-      Text('学分认定', style: Theme.of(context).textTheme.titleSmall),
-      const SizedBox(height: AppSpace.sm),
-      if (snapshot.creditRecognitions.isEmpty)
-        _empty('暂无学分认定记录')
-      else
-        _records([
-          for (final item in snapshot.creditRecognitions)
-            _record(item.courseName, [
-              Text(_text(item.termLabel)),
-              Text('认定学分 ${item.recognizedCredits ?? '暂无'}'),
-              AppStatusBadge(_text(item.statusLabel)),
-            ]),
-        ]),
+          ],
+        ),
+      if (snapshot.creditRecognitions.isEmpty) ...[
+        const SizedBox(height: AppSpace.md),
+        const AppSectionHeading(child: Text('学分认定')),
+        _empty('暂无学分认定记录'),
+      ] else
+        SettingsSection(
+          header: '学分认定',
+          hasLeading: false,
+          children: [
+            for (final item in snapshot.creditRecognitions)
+              _recordRow(
+                course: item.courseName,
+                badgeLabel: _text(item.statusLabel),
+                details: Wrap(
+                  spacing: AppSpace.md,
+                  runSpacing: AppSpace.xs,
+                  children: [
+                    _metaText(_text(item.termLabel)),
+                    _metaText(
+                      '认定学分 ${item.recognizedCredits ?? '暂无'}',
+                      tabular: true,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
     ],
   );
 
@@ -280,12 +413,10 @@ class _TaManagementViewState extends ConsumerState<TaManagementView> {
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text('课程名', style: Theme.of(context).textTheme.labelLarge),
-      const SizedBox(height: AppSpace.xs),
       Row(
         children: [
           Expanded(
-            child: AppSearchField(hintText: '输入课程名', controller: _keyword),
+            child: AppSearchField(hintText: '搜索课程名', controller: _keyword),
           ),
           const SizedBox(width: AppSpace.sm),
           AppButton(label: '搜索', onPressed: () => _search(snapshot)),
@@ -294,6 +425,9 @@ class _TaManagementViewState extends ConsumerState<TaManagementView> {
       const SizedBox(height: AppSpace.sm),
       Text(
         '已加载 ${search.items.length} 条${search.totalSize >= 0 ? '，共 ${search.totalSize} 条' : ''}',
+        style: AppTypography.tabular(
+          AppTypography.caption.copyWith(color: AppPalette.of(context).muted),
+        ),
       ),
       const SizedBox(height: AppSpace.sm),
       if (search.error case final error?) ...[
@@ -319,27 +453,53 @@ class _TaManagementViewState extends ConsumerState<TaManagementView> {
         const SizedBox(height: AppSpace.sm),
       ],
       if (search.loading)
-        const Center(child: CircularProgressIndicator())
+        const AppSkeletonList(count: 4)
       else if (search.items.isEmpty && search.error == null)
-        _empty('暂无可申请教学班')
+        _empty('暂无可申请教学班', icon: AppIcons.search)
       else if (search.items.isNotEmpty)
-        _records([
-          for (final item in search.items)
-            _record(item.courseName, [
-              Text('开课单位 ${_text(item.department)}'),
-              Text('教师 ${_text(item.teacher)}'),
-              Wrap(
-                spacing: AppSpace.md,
-                runSpacing: AppSpace.xs,
-                children: [
-                  Text('学分 ${item.credits ?? '暂无'}'),
-                  Text('学时 ${item.totalHours ?? '暂无'}'),
-                  Text('选课人数 ${item.enrolledCount ?? '暂无'}'),
-                  AppStatusBadge(item.applied ? '已申请' : '未申请'),
-                ],
+        SettingsSection(
+          padTop: false,
+          hasLeading: false,
+          children: [
+            for (final item in search.items)
+              _recordRow(
+                course: item.courseName,
+                badgeLabel: item.applied ? '已申请' : '未申请',
+                badgeTone: item.applied
+                    ? AppStatusTone.success
+                    : AppStatusTone.neutral,
+                details: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: AppSpace.md,
+                      runSpacing: AppSpace.xs,
+                      children: [
+                        _metaText('开课单位 ${_text(item.department)}'),
+                        _metaText('教师 ${_text(item.teacher)}'),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: AppSpace.md,
+                      runSpacing: AppSpace.xs,
+                      children: [
+                        _metaText('学分 ${item.credits ?? '暂无'}', tabular: true),
+                        _metaText(
+                          '学时 ${item.totalHours ?? '暂无'}',
+                          tabular: true,
+                        ),
+                        _metaText(
+                          '选课人数 ${item.enrolledCount ?? '暂无'}',
+                          tabular: true,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ]),
-        ]),
+          ],
+        ),
       if (search.hasMore) ...[
         const SizedBox(height: AppSpace.md),
         AppButton(

@@ -701,11 +701,25 @@ class _AccountManagementPage extends ConsumerWidget {
       title: '账号管理',
       actions: [
         if (auth.isSignedIn)
-          AppRefreshButton(
-            tooltip: '更新学籍资料',
-            onRefresh: () => ref
-                .read(academicStudentProfileProvider(auth.profile!.id).notifier)
-                .refresh(),
+          AppActionMenu<String>(
+            tooltip: '更多账号操作',
+            actions: [
+              AppMenuAction(
+                'refresh',
+                profile?.isLoading == true ? '正在更新学籍资料…' : '更新学籍资料',
+                icon: AppIcons.refresh,
+                subtitle: details == null ? '尚无已缓存的学籍资料' : '从教务系统重新同步学籍信息',
+              ),
+            ],
+            onSelected: (action) {
+              if (action == 'refresh') {
+                ref
+                    .read(
+                      academicStudentProfileProvider(auth.profile!.id).notifier,
+                    )
+                    .refresh();
+              }
+            },
           ),
       ],
       body: AppPageViewport(

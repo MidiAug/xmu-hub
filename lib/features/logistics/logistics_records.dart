@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/cache/feature_session_cache.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'logistics_form_models.dart';
@@ -94,51 +95,59 @@ class _LogisticsMessagesPageState extends ConsumerState<LogisticsMessagesPage>
   @override
   Widget build(BuildContext context) {
     watchIdentity();
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final viewport = AppPageViewport(
+      maxWidth: AppLayout.readingMaxWidth,
+      builder: (context, insets) => ListView(
+        padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+        children: [
+          if (error != null) Text(error!),
+          if (rows.isEmpty && busy)
+            const Center(child: CircularProgressIndicator()),
+          if (rows.isEmpty && !busy && error == null)
+            const EmptyHint(icon: AppIcons.notification, title: '暂无后勤消息'),
+          if (rows.isNotEmpty)
+            SettingsSection(
+              padTop: false,
+              hasLeading: false,
+              children: [
+                for (final row in rows)
+                  SettingsRow(
+                    title: row.title,
+                    subtitle: row.time,
+                    trailing: row.unread
+                        ? const Text('未读')
+                        : const Icon(AppIcons.right, size: 14),
+                    onTap: () async {
+                      await AppPageRoutes.push<void>(
+                        context,
+                        LogisticsMessagePage(message: row),
+                      );
+                      if (current) await load();
+                    },
+                  ),
+              ],
+            ),
+          if (rows.length < total)
+            AppButton(
+              label: '加载更多消息',
+              kind: AppButtonKind.quiet,
+              busy: busy,
+              onPressed: () => load(more: true),
+            ),
+        ],
+      ),
+    );
     return SubpageScaffold(
       title: '后勤消息',
-      actions: [AppRefreshButton(busy: busy, onRefresh: load)],
-      body: AppPageViewport(
-        maxWidth: AppLayout.readingMaxWidth,
-        builder: (context, insets) => ListView(
-          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-          children: [
-            if (error != null) Text(error!),
-            if (rows.isEmpty && busy)
-              const Center(child: CircularProgressIndicator()),
-            if (rows.isEmpty && !busy && error == null)
-              const EmptyHint(icon: AppIcons.notification, title: '暂无后勤消息'),
-            if (rows.isNotEmpty)
-              SettingsSection(
-                padTop: false,
-                hasLeading: false,
-                children: [
-                  for (final row in rows)
-                    SettingsRow(
-                      title: row.title,
-                      subtitle: row.time,
-                      trailing: row.unread
-                          ? const Text('未读')
-                          : const Icon(AppIcons.right, size: 14),
-                      onTap: () async {
-                        await AppPageRoutes.push<void>(
-                          context,
-                          LogisticsMessagePage(message: row),
-                        );
-                        if (current) await load();
-                      },
-                    ),
-                ],
-              ),
-            if (rows.length < total)
-              AppButton(
-                label: '加载更多消息',
-                kind: AppButtonKind.quiet,
-                busy: busy,
-                onPressed: () => load(more: true),
-              ),
-          ],
-        ),
-      ),
+      actions: [if (!useTouch) AppRefreshButton(busy: busy, onRefresh: load)],
+      body: useTouch
+          ? AppPullToRefresh(
+              color: AppPalette.of(context).primary,
+              onRefresh: load,
+              child: viewport,
+            )
+          : viewport,
     );
   }
 }
@@ -287,68 +296,76 @@ class _LogisticsFeedbackPageState extends ConsumerState<LogisticsFeedbackPage>
   @override
   Widget build(BuildContext context) {
     watchIdentity();
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final viewport = AppPageViewport(
+      maxWidth: AppLayout.readingMaxWidth,
+      builder: (context, insets) => ListView(
+        padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AppButton(
+              label: '新建反馈',
+              icon: AppIcons.add,
+              onPressed: () async {
+                await AppPageRoutes.push<bool>(
+                  context,
+                  const LogisticsFeedbackForm(),
+                );
+                if (current) await load();
+              },
+            ),
+          ),
+          const SizedBox(height: AppSpace.lg),
+          if (error != null) Text(error!),
+          if (rows.isEmpty && busy)
+            const Center(child: CircularProgressIndicator()),
+          if (rows.isEmpty && !busy && error == null)
+            const EmptyHint(icon: AppIcons.document, title: '暂无反馈记录'),
+          if (rows.isNotEmpty)
+            SettingsSection(
+              padTop: false,
+              hasLeading: false,
+              children: [
+                for (final row in rows)
+                  SettingsRow(
+                    title: row.title,
+                    subtitle: '${row.type}\n${row.scope}',
+                    trailing: row.deleted
+                        ? const AppStatusBadge('已删除')
+                        : row.replies > 0
+                        ? AppStatusBadge('${row.replies}条回复')
+                        : null,
+                    onTap: () async {
+                      await AppPageRoutes.push<void>(
+                        context,
+                        LogisticsFeedbackDetailPage(feedback: row),
+                      );
+                      if (current) await load();
+                    },
+                  ),
+              ],
+            ),
+          if (rows.length < total)
+            AppButton(
+              label: '加载更多反馈',
+              kind: AppButtonKind.quiet,
+              busy: busy,
+              onPressed: () => load(more: true),
+            ),
+        ],
+      ),
+    );
     return SubpageScaffold(
       title: '我的反馈',
-      actions: [AppRefreshButton(busy: busy, onRefresh: load)],
-      body: AppPageViewport(
-        maxWidth: AppLayout.readingMaxWidth,
-        builder: (context, insets) => ListView(
-          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AppButton(
-                label: '新建反馈',
-                icon: AppIcons.add,
-                onPressed: () async {
-                  await AppPageRoutes.push<bool>(
-                    context,
-                    const LogisticsFeedbackForm(),
-                  );
-                  if (current) await load();
-                },
-              ),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            if (error != null) Text(error!),
-            if (rows.isEmpty && busy)
-              const Center(child: CircularProgressIndicator()),
-            if (rows.isEmpty && !busy && error == null)
-              const EmptyHint(icon: AppIcons.document, title: '暂无反馈记录'),
-            if (rows.isNotEmpty)
-              SettingsSection(
-                padTop: false,
-                hasLeading: false,
-                children: [
-                  for (final row in rows)
-                    SettingsRow(
-                      title: row.title,
-                      subtitle: '${row.type}\n${row.scope}',
-                      trailing: row.deleted
-                          ? const AppStatusBadge('已删除')
-                          : row.replies > 0
-                          ? AppStatusBadge('${row.replies}条回复')
-                          : null,
-                      onTap: () async {
-                        await AppPageRoutes.push<void>(
-                          context,
-                          LogisticsFeedbackDetailPage(feedback: row),
-                        );
-                        if (current) await load();
-                      },
-                    ),
-                ],
-              ),
-            if (rows.length < total)
-              AppButton(
-                label: '加载更多反馈',
-                kind: AppButtonKind.quiet,
-                busy: busy,
-                onPressed: () => load(more: true),
-              ),
-          ],
-        ),
-      ),
+      actions: [if (!useTouch) AppRefreshButton(busy: busy, onRefresh: load)],
+      body: useTouch
+          ? AppPullToRefresh(
+              color: AppPalette.of(context).primary,
+              onRefresh: load,
+              child: viewport,
+            )
+          : viewport,
     );
   }
 }

@@ -189,25 +189,25 @@ class _TaMobileAssignmentPageState extends ConsumerState<TaMobileAssignmentPage>
                           padding: const EdgeInsets.only(bottom: 12),
                           child: TaAssignmentSummaryBar(assignment: _summary),
                         ),
-                        AppSegmentedControl<int>(
+                        AppFilterBar<int>(
                           key: const ValueKey('ta-mobile-status'),
                           value: _submission,
-                          expanded: true,
-                          trackOnTouch: true,
-                          segments: [
-                            AppSegment(
+                          items: [
+                            AppFilterItem(
                               value: 0,
-                              label: '全部 ${_students.length}',
+                              label: '全部',
+                              count: _students.length,
                             ),
-                            AppSegment(
+                            AppFilterItem(
                               value: 1,
-                              label:
-                                  '已交 ${_students.where((s) => s.submitted).length}',
+                              label: '已交',
+                              count: _students.where((s) => s.submitted).length,
                             ),
-                            AppSegment(
+                            AppFilterItem(
                               value: 2,
-                              label:
-                                  '未交 ${_students.where((s) => !s.submitted).length}',
+                              label: '未交',
+                              count:
+                                  _students.where((s) => !s.submitted).length,
                             ),
                           ],
                           onChanged: (v) => setState(() => _submission = v),

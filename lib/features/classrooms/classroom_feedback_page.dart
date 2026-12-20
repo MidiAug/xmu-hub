@@ -5,6 +5,7 @@ import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/app_hierarchy_choice_page.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'classroom_providers.dart';
 import 'classroom_page_session.dart';
@@ -141,16 +142,12 @@ class _FeedbackState extends ConsumerState<ClassroomFeedbackPage>
   @override
   Widget build(BuildContext context) {
     watchSession();
-    return SubpageScaffold(
-      title: '意见与建议',
-      isBusy: () => busy,
-      hasUnsavedChanges: () => editing && content.text.isNotEmpty && !uncertain,
-      actions: [if (!editing) AppRefreshButton(busy: busy, onRefresh: load)],
-      body: AppPageViewport(
-        maxWidth: AppLayout.readingMaxWidth,
-        builder: (context, insets) => ListView(
-          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-          children: [
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final viewport = AppPageViewport(
+      maxWidth: AppLayout.readingMaxWidth,
+      builder: (context, insets) => ListView(
+        padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+        children: [
             if (error != null) Text(error!),
             if (busy) const Center(child: CircularProgressIndicator()),
             if (!editing) ...[
@@ -262,7 +259,22 @@ class _FeedbackState extends ConsumerState<ClassroomFeedbackPage>
               ),
           ],
         ),
-      ),
+      );
+    return SubpageScaffold(
+      title: '意见与建议',
+      isBusy: () => busy,
+      hasUnsavedChanges: () => editing && content.text.isNotEmpty && !uncertain,
+      actions: [
+        if (!editing && !useTouch)
+          AppRefreshButton(busy: busy, onRefresh: load),
+      ],
+      body: useTouch && !editing
+          ? AppPullToRefresh(
+              color: AppPalette.of(context).primary,
+              onRefresh: load,
+              child: viewport,
+            )
+          : viewport,
     );
   }
 }

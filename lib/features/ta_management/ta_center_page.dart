@@ -20,11 +20,13 @@ class TaCenterPage extends ConsumerStatefulWidget {
 
 class _TaCenterPageState extends ConsumerState<TaCenterPage> {
   late TaCenterTab _tab;
+  late bool _managementVisited;
 
   @override
   void initState() {
     super.initState();
     _tab = widget.initialTab;
+    _managementVisited = _tab == TaCenterTab.management;
     // First watch restores the identity-scoped cache and performs a cold fetch.
     // Re-entry uses ensureFresh rather than forcing another remote request.
   }
@@ -32,6 +34,7 @@ class _TaCenterPageState extends ConsumerState<TaCenterPage> {
   @override
   Widget build(BuildContext context) {
     final management = _tab == TaCenterTab.management;
+    final useTouch = AppMobileUi.useTouchChrome(context);
     if (management) ref.watch(taManagementProvider);
     final notifier = management
         ? ref.read(taManagementProvider.notifier)
@@ -40,10 +43,11 @@ class _TaCenterPageState extends ConsumerState<TaCenterPage> {
       title: '助教中心',
       actions: [
         if (notifier != null) ...[
-          AppRefreshButton(
-            busy: notifier.updating,
-            onRefresh: () => notifier.refresh(),
-          ),
+          if (!useTouch)
+            AppRefreshButton(
+              busy: notifier.updating,
+              onRefresh: () => notifier.refresh(),
+            ),
           AppIconButton(
             tooltip: '打开官方页面',
             icon: const Icon(AppIcons.externalLink),
@@ -56,32 +60,36 @@ class _TaCenterPageState extends ConsumerState<TaCenterPage> {
         ],
       ],
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppPageViewport(
-            maxWidth: AppLayout.workspaceMaxWidth,
-            builder: (context, insets) => Padding(
-              padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-              child: AppSegmentedControl<TaCenterTab>(
-                value: _tab,
-                expanded: true,
-                trackOnTouch: true,
-                segments: const [
-                  AppSegment(value: TaCenterTab.grading, label: '作业批改'),
-                  AppSegment(value: TaCenterTab.management, label: '助教管理'),
-                ],
-                onChanged: (next) {
-                  setState(() => _tab = next);
-                  if (next == TaCenterTab.management) {
-                    ref.read(taManagementProvider.notifier).ensureFresh();
-                  }
-                },
-              ),
-            ),
+          AppTabBar<TaCenterTab>.page(
+            value: _tab,
+            items: const [
+              AppTabBarItem(value: TaCenterTab.grading, label: '作业批改'),
+              AppTabBarItem(value: TaCenterTab.management, label: '助教管理'),
+            ],
+            onChanged: (next) {
+              setState(() {
+                _tab = next;
+                if (next == TaCenterTab.management) {
+                  _managementVisited = true;
+                }
+              });
+              if (next == TaCenterTab.management) {
+                ref.read(taManagementProvider.notifier).ensureFresh();
+              }
+            },
           ),
           Expanded(
-            child: management
-                ? const TaManagementView()
-                : const TaGradingPage(embedded: true),
+            child: AppAnimatedIndexedStack(
+              index: _tab.index,
+              children: [
+                const TaGradingPage(embedded: true),
+                _managementVisited
+                    ? const TaManagementView()
+                    : const SizedBox.shrink(),
+              ],
+            ),
           ),
         ],
       ),

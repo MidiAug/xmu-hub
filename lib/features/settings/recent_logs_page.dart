@@ -49,13 +49,6 @@ class _RecentLogsPageState extends ConsumerState<RecentLogsPage> {
 
     return SubpageScaffold(
       title: '最近日志',
-      actions: [
-        AppIconButton(
-          tooltip: '刷新',
-          icon: const Icon(Icons.refresh, size: 20),
-          onPressed: () => setState(() {}),
-        ),
-      ],
       body: AppPageViewport(
         builder: (context, contentInsets) => ValueListenableBuilder<int>(
           valueListenable: AppLog.revision,

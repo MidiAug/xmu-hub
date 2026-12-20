@@ -193,15 +193,13 @@ class _FinancePageState extends ConsumerState<FinancePage>
         ],
         _buildSummaryPanel(context, snapshot, notifier.fetchedAt),
         const SizedBox(height: AppSpace.md),
-        AppSegmentedControl<FinanceTab>(
+        AppTabBar<FinanceTab>.inline(
           value: _tab,
-          expanded: true,
-          trackOnTouch: true,
           onChanged: (next) => setState(() => _tab = next),
-          segments: const [
-            AppSegment(value: FinanceTab.unpaid, label: '待缴费用'),
-            AppSegment(value: FinanceTab.receipts, label: '已缴记录'),
-            AppSegment(value: FinanceTab.orders, label: '交易流水'),
+          items: const [
+            AppTabBarItem(value: FinanceTab.unpaid, label: '待缴费用'),
+            AppTabBarItem(value: FinanceTab.receipts, label: '已缴记录'),
+            AppTabBarItem(value: FinanceTab.orders, label: '交易流水'),
           ],
         ),
         const SizedBox(height: AppSpace.md),
@@ -223,7 +221,11 @@ class _FinancePageState extends ConsumerState<FinancePage>
     final unpaidCount = snapshot.unpaidItems.length;
     final orderCount = snapshot.bankOrders.length;
 
-    return Panel(
+    return AppGlassSurface(
+      hero: true,
+      blur: 0,
+      opacity: 1,
+      padding: const EdgeInsets.all(AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -311,20 +313,10 @@ class _FinancePageState extends ConsumerState<FinancePage>
   Widget _buildFeesSection(BuildContext context, FinanceSnapshot snapshot) {
     final palette = AppPalette.of(context);
     if (snapshot.currentFees.isEmpty) {
-      return Panel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const AppStatusBadge('当前无待缴项目', tone: AppStatusTone.success),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              '当前学期应缴费用已结清，或暂无需要缴纳的账单。',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: palette.muted),
-            ),
-          ],
-        ),
+      return const EmptyHint(
+        icon: AppIcons.info,
+        title: '当前无待缴项目',
+        detail: '当前学期应缴费用已结清，或暂无需要缴纳的账单。',
       );
     }
 
@@ -405,13 +397,9 @@ class _FinancePageState extends ConsumerState<FinancePage>
   Widget _buildReceiptsSection(BuildContext context, FinanceSnapshot snapshot) {
     final palette = AppPalette.of(context);
     if (snapshot.receipts.isEmpty) {
-      return Panel(
-        child: Text(
-          '暂无已缴记录',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: palette.muted),
-        ),
+      return const EmptyHint(
+        icon: AppIcons.document,
+        title: '暂无已缴记录',
       );
     }
 
@@ -466,13 +454,9 @@ class _FinancePageState extends ConsumerState<FinancePage>
   Widget _buildOrdersSection(BuildContext context, FinanceSnapshot snapshot) {
     final palette = AppPalette.of(context);
     if (snapshot.bankOrders.isEmpty) {
-      return Panel(
-        child: Text(
-          '暂无银行交易流水',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: palette.muted),
-        ),
+      return const EmptyHint(
+        icon: AppIcons.document,
+        title: '暂无银行交易流水',
       );
     }
 

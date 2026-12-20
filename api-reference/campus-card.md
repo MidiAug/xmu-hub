@@ -1,10 +1,10 @@
 # 校园卡与宿舍电费
 
-2026-11-25 按本人本科、研究生两个账号只读核对 `https://ecardpay.xmu.edu.cn` 的响应及官方页面脚本。本文是观察到的实现协议，不是厂商正式 API。
+2026-11-25 按本人本科、研究生两个账号只读核对 `https://ecardpay.xmu.edu.cn` 的响应及官方页面脚本；2026-12-21 复核确认学校已将 `ecardias` 下发的 `ssoticketid` 升级为 32 位动态票据（不再接受明文学号直传）。本文是观察到的实现协议，不是厂商正式 API。
 
 ## 会话与数据边界
 
-独立 CookieJar；POST `/cassyno/index` 使用当前身份学号作为 ssoticketid，允许同源有限重定向。随后 `/User/GetCardInfo` 的 query_card 内 sno 必须与当前身份一致。外层 IsSucceed 可能为 false，卡信息以嵌套 retcode 为准；不能因外层状态把真实卡信息置零。每个请求发送前、返回后均验证当前身份，不复用主账号会话代查协助账号。
+独立 CookieJar；先经统一身份认证（`ids.xmu.edu.cn`，按身份隔离复用 `CampusSsoCookiePool` TGT）访问 `https://ecardias.xmu.edu.cn/ias/prelogin?sysid=FWDT`，从返回表单中提取真实的 32 位 `ssoticketid`（及 `errorcode`/`continueurl`），再 POST `/cassyno/index` 换取 `ecardpay` 会话，允许同源有限重定向。随后 `/User/GetCardInfo` 的 query_card 内 sno 必须与当前身份一致。外层 IsSucceed 可能为 false，卡信息以嵌套 retcode 为准；不能因外层状态把真实卡信息置零。每个请求发送前、返回后均验证当前身份，不复用主账号会话代查协助账号。
 
 请求为表单，带 json=true；学校页面 cookie 中的 pageToken 用于 X_REQUESTED_WITH。令牌、Cookie、原始身份响应和订单签名不写日志或仓库。接口失效按错误恢复，不更换身份兜底。
 

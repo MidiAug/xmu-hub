@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:xmu_hub/features/campus_card/campus_card_client.dart';
 import 'package:xmu_hub/features/campus_card/electricity_client.dart';
@@ -44,6 +45,8 @@ class CampusCardFixtureClient extends CampusCardClient {
   @override
   Future<CampusCardInfo> fetch({
     required String studentNo,
+    String? password,
+    CookieJar? sso,
     CancelToken? cancelToken,
     bool force = false,
   }) async {

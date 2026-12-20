@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:pointycastle/export.dart';
+import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
 import 'campus_card_models.dart';
@@ -24,18 +26,29 @@ class CampusCardClient {
     attachCampusHttpGuards(_dio);
   }
   static const baseUrl = 'https://ecardpay.xmu.edu.cn';
+  static final ecardiasPreloginUri = Uri.parse(
+    'https://ecardias.xmu.edu.cn/ias/prelogin?sysid=FWDT',
+  );
+  static const _casAllowedHosts = {'ecardias.xmu.edu.cn', 'ids.xmu.edu.cn'};
   final Dio _dio;
   final RateLimiter limiter;
   final _cookies = CookieJar();
   Future<bool> Function()? identityGuard;
   CampusCardInfo? _info;
   String? _studentNo;
+  String? _password;
+  CookieJar? _sso;
   Future<CampusCardInfo>? _flight;
   bool _writing = false;
-  void close() => _dio.close(force: true);
+  void close() {
+    _password = null;
+    _sso = null;
+    _dio.close(force: true);
+  }
+
   Future<void> _guard() async {
     if (identityGuard != null && !await identityGuard!()) {
-      throw StateError('账号已切换');
+      throw AccountSwitchedException();
     }
   }
 
@@ -55,7 +68,14 @@ class CampusCardClient {
       // GetCardInfo owns its retry in _fetch. Never await our own _flight.
       if (prior == null || _studentNo == null) throw _verificationFailed;
       if (identical(prior, _info)) await _reset();
-      final verified = await _connect(_studentNo!, null, false, false);
+      final verified = await _connect(
+        _studentNo!,
+        _password,
+        _sso,
+        null,
+        false,
+        false,
+      );
       if (verified.account != prior.account) {
         throw const CampusCardException('校园卡账户已变化，请重新打开页面');
       }
@@ -183,25 +203,131 @@ class CampusCardClient {
     throw const CampusCardException('校园卡连接失败，请稍后重试');
   }
 
+  static ({String ticket, String errorCode, String continueUrl})
+  parseEcardiasTicketForm(String html) {
+    final doc = html_parser.parse(html);
+    String field(String name) =>
+        doc.querySelector('input[name="$name"]')?.attributes['value']?.trim() ??
+        '';
+    final ticket = field('ssoticketid');
+    if (ticket.isEmpty) {
+      throw const CampusCardException('校园卡单点登录票据获取失败，请稍后重试');
+    }
+    final errorCode = field('errorcode');
+    return (
+      ticket: ticket,
+      errorCode: errorCode.isEmpty ? '1' : errorCode,
+      continueUrl: field('continueurl'),
+    );
+  }
+
+  Future<Response<dynamic>> _casHop(
+    String method,
+    Uri uri, {
+    Object? data,
+    String? contentType,
+    Map<String, String>? extraHeaders,
+    CancelToken? cancelToken,
+  }) async {
+    if (!uri.isScheme('https') ||
+        !_casAllowedHosts.contains(uri.host) ||
+        uri.userInfo.isNotEmpty) {
+      throw const CampusCardException('校园卡登录跳转异常');
+    }
+    final response = await limiter.schedule(() async {
+      await _guard();
+      return _dio.requestUri<dynamic>(
+        uri,
+        data: data,
+        cancelToken: cancelToken,
+        options: Options(
+          method: method,
+          contentType: contentType,
+          responseType: ResponseType.plain,
+          followRedirects: false,
+          validateStatus: (s) => s != null && s < 500,
+          headers: {'User-Agent': TronEndpoints.userAgent, ...?extraHeaders},
+        ),
+      );
+    });
+    await _guard();
+    return response;
+  }
+
+  Future<({String ticket, String errorCode, String continueUrl})>
+  _acquireSsoTicket({
+    required String studentNo,
+    String? password,
+    CookieJar? sso,
+    CancelToken? cancelToken,
+  }) async {
+    await CampusSsoCookiePool.seedFromSso(
+      _cookies,
+      username: studentNo,
+      sso: sso,
+    );
+    ({String ticket, String errorCode, String continueUrl})? ticketForm;
+    await runCampusCasRedirectLoop(
+      initialUri: ecardiasPreloginUri,
+      hop: (method, uri, {data, contentType, extraHeaders}) => _casHop(
+        method,
+        uri,
+        data: data,
+        contentType: contentType,
+        extraHeaders: extraHeaders,
+        cancelToken: cancelToken,
+      ),
+      username: studentNo,
+      password: password,
+      normalizeUri: (uri) =>
+          uri.scheme == 'http' && _casAllowedHosts.contains(uri.host)
+          ? uri.replace(scheme: 'https')
+          : uri,
+      tooManyRedirectsMessage: '校园卡登录跳转过多',
+      onLoginRequired: () => const CampusCardException('请重新登录所选账号以连接校园卡'),
+      onAuthError: (error) => CampusCardException(error.message),
+      onNonRedirect: (uri, response, html) {
+        if (uri.host == ecardiasPreloginUri.host &&
+            response.statusCode == 200) {
+          ticketForm = parseEcardiasTicketForm(html);
+          return CasLoopDone(uri);
+        }
+        throw const CampusCardException('校园卡单点登录未完成，请稍后重试');
+      },
+    );
+    await CampusSsoCookiePool.captureFromJar(_cookies, username: studentNo);
+    return ticketForm ??
+        (throw const CampusCardException('校园卡单点登录票据获取失败，请稍后重试'));
+  }
+
   Future<CampusCardInfo> fetch({
     required String studentNo,
+    String? password,
+    CookieJar? sso,
     CancelToken? cancelToken,
     bool force = false,
-  }) => _connect(studentNo, cancelToken, force, true);
+  }) => _connect(studentNo, password, sso, cancelToken, force, true);
 
   Future<CampusCardInfo> _connect(
     String studentNo,
+    String? password,
+    CookieJar? sso,
     CancelToken? cancelToken,
     bool force,
     bool allowRecovery,
   ) => _flight ??= _fetch(
     studentNo,
+    password,
+    sso,
     cancelToken,
     force,
     allowRecovery,
   ).whenComplete(() => _flight = null);
+
   Future<CampusCardInfo> _fetch(
     String studentNo,
+    String? password,
+    CookieJar? sso,
     CancelToken? cancelToken,
     bool force,
     bool allowRecovery,
@@ -211,13 +337,21 @@ class CampusCardClient {
       throw const CampusCardException('校园卡会话与所选账号不一致');
     }
     await _guard();
+    if (password != null) _password = password;
+    if (sso != null) _sso = sso;
     if (_info != null && !force) return _info!;
     try {
       if (_info == null) {
+        final ticketForm = await _acquireSsoTicket(
+          studentNo: studentNo,
+          password: _password,
+          sso: _sso,
+          cancelToken: cancelToken,
+        );
         await _formDocument('/cassyno/index', {
-          'errorcode': '1',
-          'continueurl': '',
-          'ssoticketid': studentNo,
+          'errorcode': ticketForm.errorCode,
+          'continueurl': ticketForm.continueUrl,
+          'ssoticketid': ticketForm.ticket,
         }, cancelToken: cancelToken);
       }
       final result = parseCardInfoResponse(
@@ -233,7 +367,7 @@ class CampusCardClient {
     } on _SessionRejected {
       await _reset();
       if (!allowRecovery) throw _verificationFailed;
-      return _fetch(studentNo, cancelToken, false, false);
+      return _fetch(studentNo, _password, _sso, cancelToken, false, false);
     }
   }
 

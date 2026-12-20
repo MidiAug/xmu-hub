@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pointycastle/export.dart';
+import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/features/campus_card/campus_card_client.dart';
 import '../fixtures/campus_card_fixture.dart';
@@ -12,6 +13,9 @@ import '../fixtures/campus_card_fixture.dart';
 class _Wire implements HttpClientAdapter {
   final calls = <RequestOptions>[];
   String studentNo = '20260000000001';
+  String ssoTicket = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+  bool requireCasRedirect = false;
+  String? customPreloginHtml;
   Object? Function(RequestOptions)? reply;
   Completer<void>? holdPayment;
   int? electricStatus;
@@ -23,6 +27,42 @@ class _Wire implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     calls.add(o);
+    if (o.uri.host == 'ecardias.xmu.edu.cn' && o.uri.path == '/ias/prelogin') {
+      if (requireCasRedirect && o.uri.queryParameters['ticket'] == null) {
+        return ResponseBody.fromString(
+          '',
+          302,
+          headers: {
+            'location': [
+              'http://ids.xmu.edu.cn/authserver/login?service=${Uri.encodeComponent(o.uri.toString())}',
+            ],
+          },
+        );
+      }
+      final html =
+          customPreloginHtml ??
+          '<form method="post"><input type="hidden" name="errorcode" value="1"><input type="hidden" name="continueurl" value=""><input type="hidden" name="ssoticketid" value="$ssoTicket"></form>';
+      return ResponseBody.fromString(
+        html,
+        200,
+        headers: {
+          'content-type': ['text/html; charset=utf-8'],
+          'set-cookie': ['ssoticketid=$ssoTicket; Path=/; Secure'],
+        },
+      );
+    }
+    if (o.uri.host == 'ids.xmu.edu.cn' && o.uri.path == '/authserver/login') {
+      return ResponseBody.fromString(
+        '',
+        302,
+        headers: {
+          'location': [
+            'https://ecardias.xmu.edu.cn/ias/prelogin?sysid=FWDT&ticket=ST-fixture',
+          ],
+          'set-cookie': ['CASTGC=TGT-fixture; Path=/authserver; Secure'],
+        },
+      );
+    }
     if (o.uri.path == '/Tsm/TsmCommon' && electricStatus != null) {
       return ResponseBody.fromString('', electricStatus!);
     }
@@ -168,13 +208,17 @@ void main() {
   late _Wire wire;
   late CampusCardClient client;
   setUp(() {
+    CampusSsoCookiePool.clear();
     wire = _Wire();
     client = CampusCardClient(
       Dio()..httpClientAdapter = wire,
       limiter: RateLimiter(minInterval: Duration.zero),
     );
   });
-  tearDown(() => client.close());
+  tearDown(() {
+    client.close();
+    CampusSsoCookiePool.clear();
+  });
   Future<void> connect() => client.fetch(studentNo: '20260000000001');
   for (final status in [302, 401, 403]) {
     test('persistent rejection $status reconnects only once', () async {
@@ -206,7 +250,7 @@ void main() {
     wire.reply = (o) => count++ == 0 ? {'Msg': -404} : null;
     await connect();
     expect(count, 2);
-    expect(wire.calls[3].headers['cookie'], isNull);
+    expect(wire.calls[5].headers['cookie'], isNull);
     expect(
       wire.calls.last.headers['cookie'],
       contains('ASP.NET_SessionId=fixture'),
@@ -225,8 +269,9 @@ void main() {
         ? {'Msg': '-405'}
         : null;
     expect(await client.accounts(), isEmpty);
-    expect(wire.calls.skip(3).map((o) => o.uri.path), [
+    expect(wire.calls.skip(4).map((o) => o.uri.path), [
       '/User/GetCardAccInfo',
+      '/ias/prelogin',
       '/cassyno/index',
       '/Error/PError',
       '/User/GetCardInfo',
@@ -241,7 +286,7 @@ void main() {
       client.recharge(100),
       throwsA(isA<CampusCardWriteUncertain>()),
     );
-    expect(wire.calls.skip(3).map((o) => o.uri.path), ['/User/Account_Pay']);
+    expect(wire.calls.skip(4).map((o) => o.uri.path), ['/User/Account_Pay']);
   });
   test(
     'actual card envelope accepts outer false, keeps units and rejects missing data',
@@ -282,11 +327,15 @@ void main() {
     () async {
       await Future.wait([connect(), connect()]);
       expect(wire.calls.map((c) => c.uri.path), [
+        '/ias/prelogin',
         '/cassyno/index',
         '/Error/PError',
         '/User/GetCardInfo',
       ]);
-      expect((wire.calls.first.data as Map)['ssoticketid'], '20260000000001');
+      final cassynoCall = wire.calls.firstWhere(
+        (c) => c.uri.path == '/cassyno/index',
+      );
+      expect((cassynoCall.data as Map)['ssoticketid'], wire.ssoTicket);
       final records = await client.records(CardRecordKind.transactions, 1);
       expect(records.rows, hasLength(15));
       expect(records.nextPage, 2);
@@ -311,7 +360,50 @@ void main() {
   test('identity mismatch stops before business requests', () async {
     wire.studentNo = '20260000000002';
     await expectLater(connect(), throwsFormatException);
-    expect(wire.calls, hasLength(3));
+    expect(wire.calls, hasLength(4));
+  });
+  test(
+    'CAS redirect acquires 32-char ecardias ticket and captures TGT in SSO pool',
+    () async {
+      wire.requireCasRedirect = true;
+      await connect();
+      expect(wire.calls.map((c) => '${c.uri.host}${c.uri.path}'), [
+        'ecardias.xmu.edu.cn/ias/prelogin',
+        'ids.xmu.edu.cn/authserver/login',
+        'ecardias.xmu.edu.cn/ias/prelogin',
+        'ecardpay.xmu.edu.cn/cassyno/index',
+        'ecardpay.xmu.edu.cn/Error/PError',
+        'ecardpay.xmu.edu.cn/User/GetCardInfo',
+      ]);
+      final cassynoCall = wire.calls.firstWhere(
+        (c) => c.uri.path == '/cassyno/index',
+      );
+      expect((cassynoCall.data as Map)['ssoticketid'], wire.ssoTicket);
+      final secondWire = _Wire()..requireCasRedirect = true;
+      final secondClient = CampusCardClient(
+        Dio()..httpClientAdapter = secondWire,
+        limiter: RateLimiter(minInterval: Duration.zero),
+      );
+      addTearDown(secondClient.close);
+      await secondClient.fetch(studentNo: '20260000000001');
+      final idsCall = secondWire.calls.firstWhere(
+        (c) => c.uri.host == 'ids.xmu.edu.cn',
+      );
+      expect(idsCall.headers['cookie'], contains('CASTGC=TGT-fixture'));
+    },
+  );
+  test('missing ssoticketid in ecardias prelogin HTML throws clearly', () async {
+    wire.customPreloginHtml = '<html><body>empty</body></html>';
+    await expectLater(
+      connect(),
+      throwsA(
+        isA<CampusCardException>().having(
+          (e) => e.message,
+          'message',
+          contains('票据获取失败'),
+        ),
+      ),
+    );
   });
   test('rice final page is retained even when nextpage is zero', () async {
     await connect();
@@ -398,7 +490,7 @@ void main() {
       );
       final order = await client.payElectricity(room, 2000);
       expect(order.id, 'fixture-electricity');
-      expect(wire.calls.skip(3).map((c) => c.uri.path), [
+      expect(wire.calls.skip(4).map((c) => c.uri.path), [
         '/Tsm/TsmCommon',
         '/Page/Page',
         '/PPage/ComePage',

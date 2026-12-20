@@ -135,7 +135,12 @@ class CampusCardNotifier extends ScopedSwrNotifier<CampusCardInfo> {
     }
     _client.identityGuard = () async =>
         isCurrent(revision) && await access.isCurrent();
-    return _client.fetch(studentNo: access.username!, force: force);
+    return _client.fetch(
+      studentNo: access.username!,
+      password: access.password,
+      sso: access.sso,
+      force: force,
+    );
   }
 
   Future<CampusCardInfo> account() async {

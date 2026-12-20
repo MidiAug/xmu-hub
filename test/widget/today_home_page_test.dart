@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/agenda/agenda_models.dart';
+import 'package:xmu_hub/features/campus/campus_summary.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/campus/today_copywriting.dart';
 import 'package:xmu_hub/features/campus/today_home_page.dart';
 import 'package:xmu_hub/features/homework/homework_cache.dart';
 import 'package:xmu_hub/features/homework/homework_models.dart';
@@ -133,6 +136,19 @@ void main() {
               findsOneWidget,
             );
             expect(find.text('正在上课'), findsOneWidget);
+            expect(find.text('今日课程'), findsNothing);
+            expect(find.text('11月20日 周五  第11周'), findsOneWidget);
+            if (width < 600) {
+              expect(find.text('今日'), findsNothing);
+              expect(find.byType(AppSettingsActionButton), findsNothing);
+            }
+            expect(
+              find.ancestor(
+                of: find.byKey(const ValueKey('today-quick-actions')),
+                matching: find.byType(Panel),
+              ),
+              findsNothing,
+            );
             expect(find.text('软件工程与系统架构'), findsWidgets);
             expect(find.text('海韵教学楼 204'), findsOneWidget);
             expect(find.text('体系结构设计报告'), findsOneWidget);
@@ -142,6 +158,28 @@ void main() {
         );
       }
     }
+    testWidgets('hides mobile settings gear even when onSettings is passed', (
+      tester,
+    ) async {
+      await _pumpToday(
+        tester,
+        size: const Size(390, 844),
+        child: TodayHomeView(
+          data: CampusCachedData(schedule: _sampleSchedule()),
+          now: DateTime(2026, 11, 20, 10, 30),
+          onSettings: () {},
+          hasUpdate: true,
+          onTimetable: () {},
+          onHomework: () {},
+          onOpenHomework: (_) {},
+        ),
+      );
+
+      expect(find.byType(AppSettingsActionButton), findsNothing);
+      expect(find.text('今日'), findsNothing);
+      expect(find.text('11月20日 周五  第11周'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('TodayHomeView signed-out state', () {
@@ -227,18 +265,26 @@ void main() {
     testWidgets('shows finished-day calm state after last class', (
       tester,
     ) async {
+      final now = DateTime(2026, 11, 20, 22, 0);
+      final expected = resolveTodayCalmCopy(
+        now: now,
+        schedule: _sampleSchedule(),
+        summary: const CampusCourseSummary(hasCoursesToday: true),
+      );
       await _pumpToday(
         tester,
         child: TodayHomeView(
           data: CampusCachedData(schedule: _sampleSchedule()),
-          now: DateTime(2026, 11, 20, 22, 0),
+          now: now,
           onTimetable: () {},
           onHomework: () {},
           onOpenHomework: (_) {},
         ),
       );
 
-      expect(find.text('今天的课程已结束'), findsOneWidget);
+      expect(find.text(expected.title), findsOneWidget);
+      expect(find.text(expected.subtitle), findsOneWidget);
+      expect(find.text('今日课程'), findsNothing);
       expect(
         find.byKey(const ValueKey('today-hero-secondary-class')),
         findsNothing,
@@ -246,20 +292,29 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('shows no-class calm state on empty day', (tester) async {
+    testWidgets('shows weekend calm state on empty Saturday', (tester) async {
       // Saturday in week 11 has no rows in _sampleSchedule.
+      final now = DateTime(2026, 11, 21, 10, 0);
+      final expected = resolveTodayCalmCopy(
+        now: now,
+        schedule: _sampleSchedule(),
+        summary: const CampusCourseSummary(),
+      );
       await _pumpToday(
         tester,
         child: TodayHomeView(
           data: CampusCachedData(schedule: _sampleSchedule()),
-          now: DateTime(2026, 11, 21, 10, 0),
+          now: now,
           onTimetable: () {},
           onHomework: () {},
           onOpenHomework: (_) {},
         ),
       );
 
-      expect(find.text('今天没有课程'), findsOneWidget);
+      expect(expected.scenario, TodayCalmScenario.weekendNoClass);
+      expect(find.text(expected.title), findsOneWidget);
+      expect(find.text(expected.subtitle), findsOneWidget);
+      expect(find.text('今日课程'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -288,15 +343,53 @@ void main() {
           onOpenHomework: (_) {},
         ),
       );
-      expect(find.text('尚未获取教务课表'), findsOneWidget);
+      expect(find.text('尚未同步教务课表'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
-  group('TodayHomeView trustworthy homework coverage states', () {
+  group('TodayHomeView trustworthy homework coverage and collapse states', () {
     final now = DateTime(2026, 11, 20, 12, 0);
 
-    testWidgets('unknown + empty shows 打开作业查看待办', (tester) async {
+    testWidgets('collapses empty homework and exams into single all-clear strip', (
+      tester,
+    ) async {
+      var homeworkTaps = 0;
+      var agendaTaps = 0;
+      await _pumpToday(
+        tester,
+        size: const Size(390, 844),
+        child: TodayHomeView(
+          data: const CampusCachedData(
+            homeworkCoverage: HomeworkCacheCoverage.complete,
+            homeworkCachedCourses: 5,
+            homeworkTotalCourses: 5,
+          ),
+          now: now,
+          upcomingExams: const [],
+          onTimetable: () {},
+          onHomework: () => homeworkTaps++,
+          onOpenHomework: (_) {},
+          onAgenda: () => agendaTaps++,
+        ),
+      );
+
+      expect(find.byKey(const ValueKey('today-all-clear')), findsOneWidget);
+      expect(find.text('近期无待办作业与考试'), findsOneWidget);
+      expect(find.byKey(const ValueKey('today-homework-card')), findsNothing);
+      expect(find.byKey(const ValueKey('today-exams-card')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('today-open-homework')));
+      await tester.tap(find.byKey(const ValueKey('today-open-agenda')));
+      await tester.pumpAndSettle();
+      expect(homeworkTaps, 1);
+      expect(agendaTaps, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('unknown + empty collapses truthfully without claiming all clear', (
+      tester,
+    ) async {
       await _pumpToday(
         tester,
         child: TodayHomeView(
@@ -309,15 +402,15 @@ void main() {
           onOpenHomework: (_) {},
         ),
       );
-      expect(find.text('打开作业查看待办'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('today-homework-partial-notice')),
-        findsNothing,
-      );
+      expect(find.byKey(const ValueKey('today-all-clear')), findsOneWidget);
+      expect(find.text('打开作业同步待办，近期暂无考试'), findsOneWidget);
+      expect(find.text('近期无待办作业与考试'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('partial + empty shows 部分课程尚未同步', (tester) async {
+    testWidgets('partial + empty collapses truthfully without claiming all clear', (
+      tester,
+    ) async {
       await _pumpToday(
         tester,
         child: TodayHomeView(
@@ -332,8 +425,9 @@ void main() {
           onOpenHomework: (_) {},
         ),
       );
-      expect(find.text('部分课程尚未同步'), findsOneWidget);
-      expect(find.text('暂无待办事项'), findsNothing);
+      expect(find.byKey(const ValueKey('today-all-clear')), findsOneWidget);
+      expect(find.text('部分课程尚未同步，近期暂无已知考试'), findsOneWidget);
+      expect(find.text('近期无待办作业与考试'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -370,6 +464,10 @@ void main() {
         ),
       );
 
+      expect(find.byKey(const ValueKey('today-all-clear')), findsNothing);
+      expect(find.byKey(const ValueKey('today-homework-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('today-exams-card')), findsNothing);
+      expect(find.byKey(const ValueKey('today-exams-empty')), findsOneWidget);
       expect(find.text('实验三：并发控制'), findsOneWidget);
       expect(find.text('已提交的作业'), findsNothing);
       expect(find.text('部分课程尚未同步（已同步 2/5 门）'), findsOneWidget);
@@ -380,7 +478,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('complete + empty shows 暂无待办事项', (tester) async {
+    testWidgets('exams only shows exam card and minimal homework strip', (
+      tester,
+    ) async {
       await _pumpToday(
         tester,
         child: TodayHomeView(
@@ -390,16 +490,30 @@ void main() {
             homeworkTotalCourses: 5,
           ),
           now: now,
+          upcomingExams: [
+            AgendaItem(
+              id: 'exam:5',
+              title: '编译原理',
+              subtitle: '期末考试',
+              location: '海韵 101',
+              startAt: DateTime(2026, 11, 23, 9, 0),
+              endAt: DateTime(2026, 11, 23, 11, 0),
+              kind: AgendaItemKind.exam,
+            ),
+          ],
           onTimetable: () {},
           onHomework: () {},
           onOpenHomework: (_) {},
+          onAgenda: () {},
         ),
       );
-      expect(find.text('暂无待办事项'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('today-homework-partial-notice')),
-        findsNothing,
-      );
+
+      expect(find.byKey(const ValueKey('today-all-clear')), findsNothing);
+      expect(find.byKey(const ValueKey('today-homework-card')), findsNothing);
+      expect(find.byKey(const ValueKey('today-homework-empty')), findsOneWidget);
+      expect(find.text('暂无待办作业'), findsOneWidget);
+      expect(find.byKey(const ValueKey('today-exams-card')), findsOneWidget);
+      expect(find.text('编译原理'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -484,21 +598,33 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('shows calm empty state when no upcoming exams', (
+    testWidgets('shows minimal empty exams strip when homework exists', (
       tester,
     ) async {
       await _pumpToday(
         tester,
         child: TodayHomeView(
-          data: const CampusCachedData(),
+          data: CampusCachedData(
+            homeworkCoverage: HomeworkCacheCoverage.complete,
+            homework: [
+              HomeworkItem(
+                id: 50,
+                title: '算法作业',
+                courseName: '算法设计与分析',
+                dueAt: DateTime(2026, 11, 22, 23, 59),
+              ),
+            ],
+          ),
           now: DateTime(2026, 11, 20, 12, 0),
           upcomingExams: const [],
           onTimetable: () {},
           onHomework: () {},
           onOpenHomework: (_) {},
+          onAgenda: () {},
         ),
       );
 
+      expect(find.byKey(const ValueKey('today-exams-card')), findsNothing);
       expect(find.byKey(const ValueKey('today-exams-empty')), findsOneWidget);
       expect(find.text('近期暂无考试安排'), findsOneWidget);
       expect(tester.takeException(), isNull);

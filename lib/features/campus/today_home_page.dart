@@ -13,6 +13,7 @@ import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/campus/campus_search_page.dart';
 import 'package:xmu_hub/features/campus/campus_summary.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/campus/today_copywriting.dart';
 import 'package:xmu_hub/features/classrooms/classroom_page.dart';
 import 'package:xmu_hub/features/homework/homework_badge.dart';
 import 'package:xmu_hub/features/homework/homework_cache.dart';
@@ -178,19 +179,14 @@ class TodayHomeView extends StatelessWidget {
     final padX = AppSpace.pageXOf(context);
     final stackGap = AppSpace.stackOf(context);
     final touch = AppMobileUi.useTouchChrome(context);
-    final subtitle = _formatDateSubtitle(now, signedIn ? accountName : null);
+    final subtitle = formatTodayDateHeader(now, schedule: data.schedule);
 
     return PageScaffold(
       title: '今日',
       subtitle: subtitle,
       compactHeader: touch,
       trailing: touch
-          ? (onSettings == null
-                ? null
-                : AppSettingsActionButton(
-                    hasUpdate: hasUpdate,
-                    onPressed: onSettings!,
-                  ))
+          ? null
           : (onSearch == null
                 ? null
                 : AppIconButton(
@@ -217,7 +213,7 @@ class TodayHomeView extends StatelessWidget {
                   children: [
                     _SignedOutHeroCard(onSignIn: onSignIn),
                     SizedBox(height: stackGap),
-                    _QuickActionsCard(
+                    _QuickActionsStrip(
                       onRollcall: onRollcall,
                       onClassrooms: onClassrooms,
                       onCampusMap: onCampusMap,
@@ -228,6 +224,14 @@ class TodayHomeView extends StatelessWidget {
               );
             }
 
+            final pendingHomework = selectPendingHomeworkTodos(
+              data.homework,
+              now,
+            );
+            final hasHomework = pendingHomework.isNotEmpty;
+            final hasExams = upcomingExams.isNotEmpty;
+            final allClear = !loading && !hasHomework && !hasExams;
+
             final courseHero = _TodayClassHeroCard(
               schedule: data.schedule,
               now: now,
@@ -235,26 +239,76 @@ class TodayHomeView extends StatelessWidget {
               scheduleSyncing: scheduleSyncing,
               onTimetable: onTimetable,
             );
-            final quickActions = _QuickActionsCard(
+            final quickActions = _QuickActionsStrip(
               onRollcall: onRollcall,
               onClassrooms: onClassrooms,
               onCampusMap: onCampusMap,
               onSearch: onSearch,
             );
-            final homeworkCard = _PendingHomeworkCard(
-              data: data,
-              now: now,
-              loading: loading,
-              maxItems: _maxHomeworkPreview,
-              onHomework: onHomework,
-              onOpenHomework: onOpenHomework,
-            );
-            final examsCard = _UpcomingExamsCard(
-              exams: upcomingExams,
-              now: now,
-              maxItems: _maxExamPreview,
-              onAgenda: onAgenda,
-            );
+
+            final taskWidgets = <Widget>[
+              if (allClear)
+                _AllClearStrip(
+                  coverage: data.homeworkCoverage,
+                  onHomework: onHomework,
+                  onAgenda: onAgenda,
+                )
+              else if (loading) ...[
+                _PendingHomeworkCard(
+                  data: data,
+                  pending: pendingHomework,
+                  now: now,
+                  loading: true,
+                  maxItems: _maxHomeworkPreview,
+                  onHomework: onHomework,
+                  onOpenHomework: onOpenHomework,
+                ),
+                if (hasExams) ...[
+                  SizedBox(height: stackGap),
+                  _UpcomingExamsCard(
+                    exams: upcomingExams,
+                    now: now,
+                    maxItems: _maxExamPreview,
+                    onAgenda: onAgenda,
+                  ),
+                ],
+              ] else ...[
+                if (hasHomework)
+                  _PendingHomeworkCard(
+                    data: data,
+                    pending: pendingHomework,
+                    now: now,
+                    loading: false,
+                    maxItems: _maxHomeworkPreview,
+                    onHomework: onHomework,
+                    onOpenHomework: onOpenHomework,
+                  )
+                else
+                  _MinimalEmptyLinkStrip(
+                    key: const ValueKey('today-homework-empty'),
+                    message: _homeworkEmptyMessage(data.homeworkCoverage),
+                    linkLabel: '查看作业',
+                    linkKey: const ValueKey('today-open-homework'),
+                    onPressed: onHomework,
+                  ),
+                SizedBox(height: stackGap),
+                if (hasExams)
+                  _UpcomingExamsCard(
+                    exams: upcomingExams,
+                    now: now,
+                    maxItems: _maxExamPreview,
+                    onAgenda: onAgenda,
+                  )
+                else
+                  _MinimalEmptyLinkStrip(
+                    key: const ValueKey('today-exams-empty'),
+                    message: '近期暂无考试安排',
+                    linkLabel: '查看日程',
+                    linkKey: const ValueKey('today-open-agenda'),
+                    onPressed: onAgenda,
+                  ),
+              ],
+            ];
 
             if (wide) {
               return SingleChildScrollView(
@@ -279,11 +333,7 @@ class TodayHomeView extends StatelessWidget {
                       flex: 10,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          homeworkCard,
-                          SizedBox(height: stackGap),
-                          examsCard,
-                        ],
+                        children: taskWidgets,
                       ),
                     ),
                   ],
@@ -301,9 +351,7 @@ class TodayHomeView extends StatelessWidget {
                   SizedBox(height: stackGap),
                   quickActions,
                   SizedBox(height: stackGap),
-                  homeworkCard,
-                  SizedBox(height: stackGap),
-                  examsCard,
+                  ...taskWidgets,
                 ],
               ),
             );
@@ -380,6 +428,14 @@ class _TodayClassHeroCard extends StatelessWidget {
     final next = summary.next;
     final primary = current ?? next;
     final secondary = current != null ? next : summary.afterNext;
+    final calmCopy = !loading && primary == null
+        ? resolveTodayCalmCopy(
+            now: now,
+            schedule: currentSchedule,
+            summary: summary,
+            scheduleSyncing: scheduleSyncing,
+          )
+        : null;
 
     return AppGlassSurface(
       key: const ValueKey('today-class-hero'),
@@ -391,42 +447,41 @@ class _TodayClassHeroCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Row(
-                  children: [
-                    Text(
-                      '今日课程',
-                      style: AppTypography.sectionTitle.copyWith(color: p.ink),
-                    ),
-                    const SizedBox(width: AppSpace.xs),
-                    if (loading)
-                      const AppStatusBadge(
-                        '读取中',
-                        tone: AppStatusTone.neutral,
-                        pill: true,
-                      )
-                    else if (current != null)
-                      const AppStatusBadge(
-                        '正在上课',
-                        tone: AppStatusTone.accent,
-                        pill: true,
-                      )
-                    else if (next != null)
-                      const AppStatusBadge(
-                        '下一节',
-                        tone: AppStatusTone.success,
-                        pill: true,
-                      )
-                    else if (scheduleSyncing)
-                      const AppStatusBadge(
-                        '同步中',
-                        tone: AppStatusTone.accent,
-                        pill: true,
-                      ),
-                  ],
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: loading
+                      ? const AppStatusBadge(
+                          '读取中',
+                          tone: AppStatusTone.neutral,
+                          pill: true,
+                        )
+                      : current != null
+                      ? const AppStatusBadge(
+                          '正在上课',
+                          tone: AppStatusTone.accent,
+                          pill: true,
+                        )
+                      : next != null
+                      ? const AppStatusBadge(
+                          '下一节',
+                          tone: AppStatusTone.success,
+                          pill: true,
+                        )
+                      : calmCopy?.badgeLabel != null
+                      ? AppStatusBadge(
+                          calmCopy!.badgeLabel!,
+                          tone:
+                              calmCopy.scenario ==
+                                  TodayCalmScenario.scheduleSyncing
+                              ? AppStatusTone.accent
+                              : AppStatusTone.neutral,
+                          pill: true,
+                        )
+                      : const SizedBox.shrink(),
                 ),
               ),
               AppTextLink(
-                '查看课表',
+                '课表',
                 key: const ValueKey('today-open-timetable'),
                 onPressed: onTimetable,
               ),
@@ -435,23 +490,11 @@ class _TodayClassHeroCard extends StatelessWidget {
           const SizedBox(height: AppSpace.md),
           if (loading)
             const _TodaySkeleton(lines: 3)
-          else if (schedule == null)
-            _HeroCalmMessage(
-              title: scheduleSyncing ? '正在更新课表…' : '尚未获取教务课表',
-              detail: scheduleSyncing
-                  ? '同步完成后会自动显示今天的课程与教室'
-                  : '打开课表同步后，这里会直接提示当前与下一节课程',
-            )
-          else if (primary == null)
-            _HeroCalmMessage(
-              title: summary.emptyMessage ?? '今天没有课程',
-              detail: summary.hasCoursesToday
-                  ? '今日教学安排已全部完成，可以专注待办作业或休息一下'
-                  : '今天没有排课，自由安排学习与校园事务',
-            )
+          else if (calmCopy != null)
+            _HeroCalmMessage(title: calmCopy.title, detail: calmCopy.subtitle)
           else ...[
             AppTruncatedText(
-              primary.title,
+              primary!.title,
               key: const ValueKey('today-hero-course-title'),
               style: AppTypography.cardTitle.copyWith(color: p.ink),
             ),
@@ -589,8 +632,8 @@ class _MetaChip extends StatelessWidget {
   }
 }
 
-class _QuickActionsCard extends StatelessWidget {
-  const _QuickActionsCard({
+class _QuickActionsStrip extends StatelessWidget {
+  const _QuickActionsStrip({
     this.onRollcall,
     this.onClassrooms,
     this.onCampusMap,
@@ -604,89 +647,63 @@ class _QuickActionsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    return Panel(
+    return Row(
       key: const ValueKey('today-quick-actions'),
-      lifted: true,
-      outlined: true,
-      padding: const EdgeInsets.all(AppSpace.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            '快捷服务',
-            style: AppTypography.sectionTitle.copyWith(color: p.ink),
+      children: [
+        Expanded(
+          child: _QuickActionPill(
+            key: const ValueKey('today-action-rollcall'),
+            label: '课堂签到',
+            icon: AppIcons.rollcallSelected,
+            tone: AppServiceTone.primary,
+            onTap: onRollcall,
           ),
-          const SizedBox(height: AppSpace.md),
-          Row(
-            children: [
-              Expanded(
-                child: _QuickServiceTile(
-                  key: const ValueKey('today-action-rollcall'),
-                  title: '课堂签到',
-                  subtitle: '进行中与记录',
-                  icon: AppIcons.rollcallSelected,
-                  tone: AppServiceTone.primary,
-                  onTap: onRollcall,
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: _QuickServiceTile(
-                  key: const ValueKey('today-action-classrooms'),
-                  title: '空教室',
-                  subtitle: '自习与座位',
-                  icon: AppIcons.serviceClassrooms,
-                  tone: AppServiceTone.teal,
-                  onTap: onClassrooms,
-                ),
-              ),
-            ],
+        ),
+        const SizedBox(width: AppSpace.xs),
+        Expanded(
+          child: _QuickActionPill(
+            key: const ValueKey('today-action-classrooms'),
+            label: '空教室',
+            icon: AppIcons.serviceClassrooms,
+            tone: AppServiceTone.teal,
+            onTap: onClassrooms,
           ),
-          const SizedBox(height: AppSpace.sm),
-          Row(
-            children: [
-              Expanded(
-                child: _QuickServiceTile(
-                  key: const ValueKey('today-action-map'),
-                  title: '校园地图',
-                  subtitle: '楼栋与导航',
-                  icon: AppIcons.serviceMap,
-                  tone: AppServiceTone.emerald,
-                  onTap: onCampusMap,
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: _QuickServiceTile(
-                  key: const ValueKey('today-action-search'),
-                  title: '全局搜索',
-                  subtitle: '课程服务直达',
-                  icon: AppIcons.search,
-                  tone: AppServiceTone.indigo,
-                  onTap: onSearch,
-                ),
-              ),
-            ],
+        ),
+        const SizedBox(width: AppSpace.xs),
+        Expanded(
+          child: _QuickActionPill(
+            key: const ValueKey('today-action-map'),
+            label: '校园地图',
+            icon: AppIcons.serviceMap,
+            tone: AppServiceTone.emerald,
+            onTap: onCampusMap,
           ),
-        ],
-      ),
+        ),
+        const SizedBox(width: AppSpace.xs),
+        Expanded(
+          child: _QuickActionPill(
+            key: const ValueKey('today-action-search'),
+            label: '全局搜索',
+            icon: AppIcons.search,
+            tone: AppServiceTone.indigo,
+            onTap: onSearch,
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _QuickServiceTile extends StatelessWidget {
-  const _QuickServiceTile({
+class _QuickActionPill extends StatelessWidget {
+  const _QuickActionPill({
     super.key,
-    required this.title,
-    required this.subtitle,
+    required this.label,
     required this.icon,
     required this.tone,
     this.onTap,
   });
 
-  final String title;
-  final String subtitle;
+  final String label;
   final IconData icon;
   final AppServiceTone tone;
   final VoidCallback? onTap;
@@ -696,36 +713,26 @@ class _QuickServiceTile extends StatelessWidget {
     final p = AppPalette.of(context);
     return AppHoverSurface(
       onTap: onTap,
-      backgroundColor: p.insetSurface,
-      hoverColor: p.cardHover,
-      pressedColor: p.hover,
+      outlined: false,
+      backgroundColor: Colors.transparent,
+      hoverColor: p.hover,
+      pressedColor: p.cardHover,
       borderRadius: BorderRadius.circular(AppRadii.card),
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.sm,
+        horizontal: 4,
         vertical: AppSpace.sm,
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          AppServiceSymbol(icon: icon, size: 36, tone: tone),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppTruncatedText(
-                  title,
-                  style: AppTypography.body.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: p.ink,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                AppTruncatedText(
-                  subtitle,
-                  style: AppTypography.caption.copyWith(color: p.muted),
-                ),
-              ],
+          AppServiceSymbol(icon: icon, size: 40, tone: tone),
+          const SizedBox(height: 6),
+          AppTruncatedText(
+            label,
+            textAlign: TextAlign.center,
+            style: AppTypography.caption.copyWith(
+              fontWeight: FontWeight.w500,
+              color: p.inkBody,
             ),
           ),
         ],
@@ -734,9 +741,123 @@ class _QuickServiceTile extends StatelessWidget {
   }
 }
 
+class _AllClearStrip extends StatelessWidget {
+  const _AllClearStrip({
+    required this.coverage,
+    required this.onHomework,
+    this.onAgenda,
+  });
+
+  final HomeworkCacheCoverage coverage;
+  final VoidCallback onHomework;
+  final VoidCallback? onAgenda;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final message = switch (coverage) {
+      HomeworkCacheCoverage.complete => '近期无待办作业与考试',
+      HomeworkCacheCoverage.partial => '部分课程尚未同步，近期暂无已知考试',
+      HomeworkCacheCoverage.unknown => '打开作业同步待办，近期暂无考试',
+    };
+    return Container(
+      key: const ValueKey('today-all-clear'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: 12,
+      ),
+      decoration: BoxDecoration(
+        color: p.insetSurface,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            AppIcons.checkCircle,
+            size: 16,
+            color: coverage == HomeworkCacheCoverage.complete
+                ? p.success
+                : p.muted,
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(
+              message,
+              style: AppTypography.caption.copyWith(
+                fontSize: 13,
+                color: p.muted,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          AppTextLink(
+            '作业',
+            key: const ValueKey('today-open-homework'),
+            onPressed: onHomework,
+          ),
+          if (onAgenda != null) ...[
+            const SizedBox(width: AppSpace.sm),
+            AppTextLink(
+              '日程',
+              key: const ValueKey('today-open-agenda'),
+              onPressed: onAgenda!,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MinimalEmptyLinkStrip extends StatelessWidget {
+  const _MinimalEmptyLinkStrip({
+    super.key,
+    required this.message,
+    required this.linkLabel,
+    required this.linkKey,
+    this.onPressed,
+  });
+
+  final String message;
+  final String linkLabel;
+  final Key linkKey;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              message,
+              style: AppTypography.caption.copyWith(
+                fontSize: 13,
+                color: p.muted,
+              ),
+            ),
+          ),
+          if (onPressed != null)
+            AppTextLink(linkLabel, key: linkKey, onPressed: onPressed!),
+        ],
+      ),
+    );
+  }
+}
+
+String _homeworkEmptyMessage(HomeworkCacheCoverage coverage) =>
+    switch (coverage) {
+      HomeworkCacheCoverage.complete => '暂无待办作业',
+      HomeworkCacheCoverage.partial => '部分课程尚未同步',
+      HomeworkCacheCoverage.unknown => '打开作业查看待办',
+    };
+
 class _PendingHomeworkCard extends StatelessWidget {
   const _PendingHomeworkCard({
     required this.data,
+    required this.pending,
     required this.now,
     required this.loading,
     required this.maxItems,
@@ -745,6 +866,7 @@ class _PendingHomeworkCard extends StatelessWidget {
   });
 
   final CampusCachedData data;
+  final List<HomeworkItem> pending;
   final DateTime now;
   final bool loading;
   final int maxItems;
@@ -754,7 +876,6 @@ class _PendingHomeworkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final pending = selectPendingHomeworkTodos(data.homework, now);
     final activeCount = countActiveHomeworkTodos(pending, now);
     final overdueOnlyCount = pending.length - activeCount;
     final visible = pending.take(maxItems).toList(growable: false);
@@ -1100,15 +1221,6 @@ class _TodaySkeleton extends StatelessWidget {
       ],
     );
   }
-}
-
-String _formatDateSubtitle(DateTime now, String? accountName) {
-  const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-  final local = now.toLocal();
-  final datePart = '${local.month}月${local.day}日 ${weekdays[local.weekday - 1]}';
-  final name = accountName?.trim();
-  if (name == null || name.isEmpty) return datePart;
-  return '$datePart  $name';
 }
 
 String _formatHm(DateTime t) {

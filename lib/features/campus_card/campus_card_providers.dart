@@ -1,3 +1,4 @@
+import 'package:xmu_hub/app/app_error_state.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
@@ -58,7 +59,7 @@ class CampusCardNotifier extends ScopedSwrNotifier<CampusCardInfo> {
 
   @override
   String formatError(Object error) =>
-      error is FormatException ? error.message : '校园卡更新失败，请稍后重试';
+      campusFailureMessage(error, source: runtimeType);
 
   @override
   void watchExtraDependencies() {

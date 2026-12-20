@@ -52,7 +52,7 @@ class CampusCardClient {
             contentType: Headers.formUrlEncodedContentType,
             responseType: ResponseType.plain,
             followRedirects: false,
-            validateStatus: (s) => s != null && s < 500,
+            validateStatus: (s) => s != null && s < 400,
             headers: {
               'User-Agent': TronEndpoints.userAgent,
               'X_REQUESTED_WITH':
@@ -68,6 +68,10 @@ class CampusCardClient {
       await _guard();
       if (response.statusCode != 200) {
         if (write) throw const CampusCardWriteUncertain();
+        if ((response.statusCode ?? 0) >= 300) {
+          _info = null;
+          throw const CampusCardException('校园卡会话异常，请重新登录后重试');
+        }
         throw const CampusCardException('校园卡服务暂不可用，请稍后重试');
       }
       final data = cardDecode(response.data);
@@ -76,7 +80,10 @@ class CampusCardClient {
         throw const CampusCardException('校园卡会话已过期，请更新账户');
       }
       return data;
-    } on DioException {
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 401 || e.response?.statusCode == 403) {
+        _info = null;
+      }
       if (write) throw const CampusCardWriteUncertain();
       rethrow;
     } on FormatException catch (e) {
@@ -106,7 +113,7 @@ class CampusCardClient {
             contentType: Headers.formUrlEncodedContentType,
             followRedirects: false,
             responseType: ResponseType.plain,
-            validateStatus: (s) => s != null && s < 500,
+            validateStatus: (s) => s != null && s < 400,
             headers: {'User-Agent': TronEndpoints.userAgent},
           ),
         );
@@ -167,7 +174,10 @@ class CampusCardClient {
     final root = cardMap(value), inner = cardMap(root['Msg']);
     final data = cardMap(inner[name]);
     if (cardText(data['retcode']) != '0') {
-      throw CampusCardException(cardText(data['errmsg']));
+      final message = cardText(data['errmsg']);
+      throw CampusCardException(
+        message.isEmpty ? '校园卡服务未返回有效结果，请稍后重试' : message,
+      );
     }
     return data;
   }

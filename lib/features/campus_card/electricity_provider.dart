@@ -1,3 +1,4 @@
+import 'package:xmu_hub/app/app_error_state.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,7 +61,7 @@ class ElectricityNotifier
 
   @override
   String formatError(Object error) =>
-      error is FormatException ? error.message : '电费查询未完成，请稍后重试';
+      campusFailureMessage(error, source: runtimeType);
 
   @override
   void watchExtraDependencies() {

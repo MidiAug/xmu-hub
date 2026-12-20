@@ -1,3 +1,4 @@
+import 'package:xmu_hub/app/app_error_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
@@ -30,18 +31,22 @@ mixin CampusCardPageSession<T extends ConsumerStatefulWidget>
     });
   }
 
-  Future<void> perform(Future<void> Function() action) async {
+  Future<void> perform(
+    Future<void> Function() action, {
+    bool keepErrorWhileRetrying = false,
+  }) async {
     if (busy || !current) return;
     setState(() {
       busy = true;
-      error = null;
+      if (!keepErrorWhileRetrying) error = null;
     });
     try {
       await action();
+      if (keepErrorWhileRetrying && current) error = null;
     } catch (e) {
       if (current) {
         setState(
-          () => error = e is FormatException ? e.message : '操作未完成，请检查网络后重试',
+          () => error = campusFailureMessage(e, source: widget.runtimeType),
         );
       }
     } finally {

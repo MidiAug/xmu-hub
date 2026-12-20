@@ -108,7 +108,7 @@ class _GpaPageState extends ConsumerState<GpaPage> {
           : data!.when(
               skipLoadingOnReload: data.hasValue,
               skipLoadingOnRefresh: data.hasValue,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const AppSkeletonList(),
               error: (error, _) => EmptyHint(
                 icon: AppIcons.document,
                 title: '暂时无法读取成绩',

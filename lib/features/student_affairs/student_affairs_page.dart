@@ -219,10 +219,7 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
               ],
               state.when(
                 skipLoadingOnReload: state.hasValue,
-                loading: () => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpace.xl),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
+                loading: () => const AppSkeletonList(),
                 error: (error, _) => Panel(
                   outlined: true,
                   child: Column(

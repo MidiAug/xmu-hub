@@ -305,25 +305,11 @@ class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
               children: [
                 info!.when(
                   skipLoadingOnReload: info.hasValue,
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (e, _) => Panel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('暂时无法读取校园卡'),
-                        const SizedBox(height: AppSpace.sm),
-                        Text(
-                          e is FormatException ? e.message : '请检查网络后重试',
-                          style: TextStyle(color: palette.muted),
-                        ),
-                        const SizedBox(height: AppSpace.md),
-                        AppButton(
-                          label: '重试',
-                          onPressed: () => notifier!.refresh(),
-                        ),
-                      ],
-                    ),
+                  loading: () => const AppSkeletonList(),
+                  error: (e, _) => AppErrorState(
+                    title: '暂时无法读取校园卡',
+                    message: campusFailureMessage(e),
+                    onRetry: () => notifier!.refresh(),
                   ),
                   data: (card) => desktop
                       ? IntrinsicHeight(

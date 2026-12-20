@@ -65,7 +65,7 @@ abstract final class AppTheme {
         foregroundColor: p.ink,
         elevation: 0,
         scrolledUnderElevation: 0,
-        centerTitle: false,
+        centerTitle: _mobile,
         titleTextStyle: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w600,
@@ -366,10 +366,12 @@ abstract final class AppTheme {
     );
   }
 
+  static bool get _mobile =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+
   static TextTheme _textTheme(Color ink, Color muted, Color body) {
-    final mobile =
-        defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS;
+    final mobile = _mobile;
     return TextTheme(
       displaySmall: TextStyle(
         fontSize: 28,

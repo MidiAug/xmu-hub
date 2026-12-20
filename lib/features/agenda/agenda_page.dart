@@ -141,16 +141,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
           return asyncItems.when(
             skipLoadingOnReload: asyncItems.hasValue,
             skipLoadingOnRefresh: asyncItems.hasValue,
-            loading: () => const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('正在聚合本地日程…'),
-                ],
-              ),
-            ),
+            loading: () => const AppSkeletonList(),
             error: (_, _) => Center(
               child: Padding(
                 padding: contentInsets + pagePadding,

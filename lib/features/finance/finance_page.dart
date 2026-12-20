@@ -93,10 +93,7 @@ class _FinancePageState extends ConsumerState<FinancePage>
               children: [
                 state.when(
                   skipLoadingOnReload: state.hasValue,
-                  loading: () => const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 64),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
+                  loading: () => const AppSkeletonList(),
                   error: (error, _) => _buildErrorPanel(
                     context,
                     error is FormatException ? error.message : '暂时无法读取财务缴费信息',

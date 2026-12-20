@@ -64,7 +64,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
       return;
     }
     await loadChoices();
-  });
+  }, keepErrorWhileRetrying: true);
   static const _dirTtl = Duration(minutes: 30);
 
   Future<List<CardChoice>> _cachedDir(
@@ -109,13 +109,13 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
   Future<void> loadChoices() async {
     final result = await _electricApplications();
     if (!current) return;
-    applications = result;
     if (result.length == 1) {
       application = result.single;
       final values = await _electricAreas(application!);
       if (!current) return;
       areas = values;
     }
+    applications = result;
   }
 
   Future<void> beginEditing() async {
@@ -257,13 +257,40 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
     final readings = ref.watch(electricityProvider);
     final electricity = readings.valueOrNull;
     final canPay = campusCardCanPayOn(Theme.of(context).platform);
+    if (applications == null && error != null) {
+      return SubpageScaffold(
+        title: '宿舍电费',
+        isBusy: () => busy,
+        body: AppPageViewport(
+          maxWidth: AppLayout.readingMaxWidth,
+          builder: (context, insets) => CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+                sliver: SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: AppErrorState(
+                    title: '暂时无法加载电费服务',
+                    message: error!,
+                    busy: busy,
+                    onRetry: load,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return SubpageScaffold(
       title: '宿舍电费',
       actions: [
-        AppRefreshButton(
-          busy: ref.read(electricityProvider.notifier).updating,
-          onRefresh: () => ref.read(electricityProvider.notifier).refresh(),
-        ),
+        // Balance refresh only operates on saved rooms, never the directory.
+        if (saved.isNotEmpty)
+          AppRefreshButton(
+            busy: ref.read(electricityProvider.notifier).updating,
+            onRefresh: () => ref.read(electricityProvider.notifier).refresh(),
+          ),
       ],
       isBusy: () => busy,
       body: AppPageViewport(
@@ -271,11 +298,9 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
         builder: (context, insets) => ListView(
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
-            if (applications == null) ...[
-              if (busy) const Center(child: CircularProgressIndicator()),
-              if (error != null) Text(error!),
-              if (!busy) AppButton(label: '重试', onPressed: load),
-            ] else if (applications!.isEmpty)
+            if (applications == null)
+              const AppSkeletonList()
+            else if (applications!.isEmpty)
               const EmptyHint(icon: AppIcons.info, title: '暂无可用的电费服务')
             else ...[
               if (saved.isNotEmpty)

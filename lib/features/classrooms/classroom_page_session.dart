@@ -1,3 +1,4 @@
+import 'package:xmu_hub/app/app_error_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
@@ -38,7 +39,7 @@ mixin ClassroomPageSession<T extends ConsumerStatefulWidget>
     } catch (e) {
       if (current) {
         setState(
-          () => error = e is FormatException ? e.message : '操作未完成，请检查网络后重试',
+          () => error = campusFailureMessage(e, source: widget.runtimeType),
         );
       }
     } finally {

@@ -14,6 +14,7 @@ class _Wire implements HttpClientAdapter {
   String studentNo = '20260000000001';
   Object? Function(RequestOptions)? reply;
   Completer<void>? holdPayment;
+  int? electricStatus;
   String publicKey = '';
   @override
   Future<ResponseBody> fetch(
@@ -22,6 +23,9 @@ class _Wire implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     calls.add(o);
+    if (o.uri.path == '/Tsm/TsmCommon' && electricStatus != null) {
+      return ResponseBody.fromString('', electricStatus!);
+    }
     if (o.uri.path == '/cassyno/index') {
       return ResponseBody.fromString(
         '',
@@ -166,6 +170,36 @@ void main() {
   });
   tearDown(() => client.close());
   Future<void> connect() => client.fetch(studentNo: '20260000000001');
+  test('electric redirect expires the session and retry reconnects', () async {
+    await connect();
+    wire.electricStatus = 302;
+    await expectLater(
+      client.electricApplications(),
+      throwsA(
+        isA<CampusCardException>().having(
+          (e) => e.message,
+          'message',
+          contains('会话'),
+        ),
+      ),
+    );
+    await connect();
+    expect(
+      wire.calls.where((o) => o.uri.path == '/cassyno/index'),
+      hasLength(2),
+    );
+    wire.electricStatus = 403;
+    await expectLater(
+      client.electricApplications(),
+      throwsA(
+        isA<DioException>().having(
+          (e) => e.response?.statusCode,
+          'status',
+          403,
+        ),
+      ),
+    );
+  });
   test(
     'actual card envelope accepts outer false, keeps units and rejects missing data',
     () {

@@ -269,7 +269,7 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
           skipError: true,
           skipLoadingOnReload: visibleItems.hasValue,
           skipLoadingOnRefresh: visibleItems.hasValue,
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const AppSkeletonList(),
           error: (e, _) => ListView(
             primary: true,
             physics: const AlwaysScrollableScrollPhysics(),
@@ -304,7 +304,7 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
           ),
           data: (items) {
             if (teaching.isLoading && !teaching.hasValue) {
-              return const Center(child: CircularProgressIndicator());
+              return const AppSkeletonList();
             }
             final studentItems = (overview.valueOrNull?.items ?? items)
                 .where((i) => !teachingIds.contains('${i.courseId}'))
@@ -312,7 +312,7 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
             if (studentItems.isEmpty && teachingCourses.isEmpty) {
               if (overview.isLoading ||
                   (overview.valueOrNull?.pendingRefresh ?? false)) {
-                return const Center(child: CircularProgressIndicator());
+                return const AppSkeletonList();
               }
               return CustomScrollView(
                 primary: true,

@@ -24,6 +24,7 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
   final rows = <CardRecord>[];
   int? nextPage = 1;
   bool loaded = false;
+  bool _loadingMore = false;
   int _generation = 0;
   String get title => switch (widget.kind) {
     CardRecordKind.transactions => '使用记录',
@@ -74,6 +75,7 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
 
   Future<void> load({bool more = false}) => perform(() async {
     if (more && nextPage == null) return;
+    _loadingMore = more;
     // A user load supersedes the cached homepage revalidation, including when
     // the user appends a page before that background response arrives.
     final generation = ++_generation;
@@ -105,14 +107,17 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
         builder: (context, insets) => ListView(
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
-            if (error != null)
+            if (error != null && !_loadingMore)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.md),
-                child: Text(error!),
+                child: AppErrorState(
+                  message: error!,
+                  onRetry: load,
+                  busy: busy,
+                ),
               ),
-            if (!loaded && busy)
-              const Center(child: CircularProgressIndicator()),
-            if (loaded && rows.isEmpty)
+            if (!loaded && busy) const AppSkeletonList(),
+            if (loaded && rows.isEmpty && error == null)
               const EmptyHint(icon: AppIcons.history, title: '暂无记录'),
             for (final group in groups.entries)
               SettingsSection(
@@ -133,7 +138,13 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
                     ),
                 ],
               ),
-            if (loaded && nextPage != null)
+            if (error != null && _loadingMore)
+              AppErrorState(
+                message: error!,
+                onRetry: () => load(more: true),
+                busy: busy,
+              )
+            else if (loaded && nextPage != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.md),
                 child: AppButton(
@@ -143,8 +154,6 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
                   onPressed: () => load(more: true),
                 ),
               ),
-            if (!busy && error != null && rows.isEmpty)
-              AppButton(label: '重试', onPressed: load),
           ],
         ),
       ),
@@ -323,10 +332,10 @@ class _CampusCardBillsPageState extends ConsumerState<CampusCardBillsPage>
               ),
             ),
             const SizedBox(height: AppSpace.lg),
-            if (busy && categories == null)
-              const Center(child: CircularProgressIndicator()),
-            if (error != null) Text(error!),
-            if (categories != null && categories!.isEmpty)
+            if (busy && categories == null) const AppSkeletonList(),
+            if (error != null)
+              AppErrorState(message: error!, onRetry: load, busy: busy),
+            if (error == null && categories != null && categories!.isEmpty)
               const EmptyHint(icon: AppIcons.document, title: '本月暂无账单'),
             if (categories?.isNotEmpty == true) ...[
               Panel(
@@ -402,7 +411,6 @@ class _CampusCardBillsPageState extends ConsumerState<CampusCardBillsPage>
                 ),
               ],
             ),
-            if (error != null && !busy) AppButton(label: '重试', onPressed: load),
           ],
         ),
       ),
@@ -488,10 +496,10 @@ class _CampusCardCategoryPageState extends ConsumerState<CampusCardCategoryPage>
               style: TextStyle(color: AppPalette.of(context).muted),
             ),
             const SizedBox(height: AppSpace.md),
-            if (busy && rows == null)
-              const Center(child: CircularProgressIndicator()),
-            if (error != null) Text(error!),
-            if (rows?.isEmpty == true)
+            if (busy && rows == null) const AppSkeletonList(),
+            if (error != null)
+              AppErrorState(message: error!, onRetry: load, busy: busy),
+            if (error == null && rows?.isEmpty == true)
               const EmptyHint(icon: AppIcons.document, title: '暂无记录'),
             if (rows?.isNotEmpty == true)
               SettingsSection(

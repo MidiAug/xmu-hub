@@ -87,16 +87,7 @@ class _ExamPageState extends ConsumerState<ExamPage>
         : data!.when(
             skipLoadingOnReload: data.hasValue,
             skipLoadingOnRefresh: data.hasValue,
-            loading: () => const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('正在读取考试安排…'),
-                ],
-              ),
-            ),
+            loading: () => const AppSkeletonList(),
               error: (error, _) => EmptyHint(
                 icon: AppIcons.calendar,
                 title: '暂时无法读取考试安排',

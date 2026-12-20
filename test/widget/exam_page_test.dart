@@ -111,7 +111,7 @@ void main() {
       final refresh = find.byType(AppRefreshButton);
       await tester.tap(origin == 'retry' ? find.text('重试') : refresh);
       await tester.pump();
-      expect(find.text('正在读取考试安排…'), findsOneWidget);
+      expect(find.byType(AppSkeletonList), findsOneWidget);
       expect(tester.widget<AppRefreshButton>(refresh).busy, isTrue);
       final iconButton = find.descendant(
         of: refresh,
@@ -178,17 +178,14 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(
-            theme: AppTheme.light(),
-            home: const ExamPage(),
-          ),
+          child: MaterialApp(theme: AppTheme.light(), home: const ExamPage()),
         ),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('已排课程'), findsOneWidget);
       expect(find.text('测试楼A101'), findsOneWidget);
-      expect(find.text('正在读取考试安排…'), findsNothing);
+      expect(find.byType(AppSkeletonList), findsNothing);
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(examCacheKey(1, 1, '20261'));
@@ -204,7 +201,7 @@ void main() {
       expect(reloading.hasValue, isTrue);
       expect(find.text('已排课程'), findsOneWidget);
       expect(find.text('测试楼A101'), findsOneWidget);
-      expect(find.text('正在读取考试安排…'), findsNothing);
+      expect(find.byType(AppSkeletonList), findsNothing);
       expect(
         tester.widget<AppRefreshButton>(find.byType(AppRefreshButton)).busy,
         isTrue,
@@ -214,7 +211,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('已排课程'), findsOneWidget);
-      expect(find.text('正在读取考试安排…'), findsNothing);
+      expect(find.byType(AppSkeletonList), findsNothing);
       expect(
         tester.widget<AppRefreshButton>(find.byType(AppRefreshButton)).busy,
         isFalse,

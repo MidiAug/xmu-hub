@@ -49,7 +49,7 @@ mixin LogisticsIdentityPage<T extends ConsumerStatefulWidget>
     } catch (e) {
       if (current) {
         setState(
-          () => error = e is FormatException ? e.message : '操作未完成，请检查网络后重试',
+          () => error = campusFailureMessage(e, source: widget.runtimeType),
         );
       }
     } finally {

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:xmu_hub/app/app_skeleton.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +20,23 @@ import 'package:xmu_hub/features/lifestyle/life_services_page.dart';
 import '../fixtures/campus_card_fixture.dart';
 import 'package:xmu_hub/features/campus_card/electricity_provider.dart';
 import '../fixtures/desktop_ui_capture.dart';
+
+class _AreaRetryClient extends CampusCardFixtureClient {
+  int attempts = 0;
+  final retry = Completer<void>();
+
+  @override
+  Future<List<CardChoice>> electricAreas(CardChoice app) async {
+    if (++attempts == 1) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/fixture'),
+        type: DioExceptionType.receiveTimeout,
+      );
+    }
+    await retry.future;
+    return super.electricAreas(app);
+  }
+}
 
 const identity = (ownerId: 1, userId: 1, assistId: null);
 void main() {
@@ -167,7 +186,7 @@ void main() {
     final loading = CampusCardFixtureClient()
       ..pending = Completer<CampusCardInfo>();
     await pump(tester, loading, seed: false);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AppSkeletonList), findsOneWidget);
     expect(find.text('¥0.00'), findsNothing);
     loading.pending!.complete(cardFixture());
     await tester.pumpAndSettle();
@@ -216,6 +235,41 @@ void main() {
       expect(find.byType(CampusCardPaymentPage), findsNothing);
     });
   }
+  testWidgets('electricity area timeout retries the incomplete directory', (
+    tester,
+  ) async {
+    final client = _AreaRetryClient();
+    await pump(tester, client, width: 360);
+    await press(tester, find.text('电费缴费'));
+    expect(find.textContaining('连接超时'), findsOneWidget);
+    expect(tester.getCenter(find.text('宿舍电费')).dx, closeTo(180, 1));
+    await captureDesktopUi(tester, 'astra-electric-retry');
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+    expect(tester.widget<AppButton>(find.byType(AppButton)).busy, isTrue);
+    client.retry.complete();
+    await tester.pumpAndSettle();
+    expect(client.attempts, 2);
+    expect(find.text('园区'), findsOneWidget);
+    expect(find.textContaining('连接超时'), findsNothing);
+    expect(client.writes, isEmpty);
+  });
+
+  testWidgets('retry a failed next page without resetting the list', (
+    tester,
+  ) async {
+    final client = CampusCardFixtureClient();
+    await pump(tester, client, width: 390);
+    await press(tester, find.text('使用记录'));
+    client.fail = true;
+    await press(tester, find.text('加载更多'));
+    client.fail = false;
+    await press(tester, find.text('重试'));
+    // The failed session check never reached the records endpoint.
+    expect(client.pages, [1, 2]);
+    expect(find.text('加载更多'), findsNothing);
+  });
+
   testWidgets('uncertain top-up cannot create a second order', (tester) async {
     final client = CampusCardFixtureClient()..uncertain = true;
     final launched = <Uri>[];

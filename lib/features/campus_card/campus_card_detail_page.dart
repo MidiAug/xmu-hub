@@ -24,8 +24,9 @@ class _CampusCardDetailPageState extends ConsumerState<CampusCardDetailPage>
   void initState() {
     super.initState();
     final cache = ref.read(featureSessionCacheProvider);
-    final cached =
-        cache.get<List<({String name, double balance})>>(_accountsCacheKey);
+    final cached = cache.get<List<({String name, double balance})>>(
+      _accountsCacheKey,
+    );
     if (cached != null) {
       accounts = cached.data;
       if (!cache.isFresh(_accountsCacheKey, _accountsTtl)) {
@@ -106,9 +107,10 @@ class _CampusCardDetailPageState extends ConsumerState<CampusCardDetailPage>
             if (busy && accounts.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(AppSpace.lg),
-                child: Center(child: CircularProgressIndicator()),
+                child: AppSkeletonList(count: 1),
               ),
-            if (error != null) Text(error!),
+            if (error != null)
+              AppErrorState(message: error!, onRetry: load, busy: busy),
             if (accounts.isNotEmpty)
               SettingsSection(
                 header: '其他账户',

@@ -1,6 +1,8 @@
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' as html_parser;
 import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
@@ -17,12 +19,8 @@ final _locationRedirectPattern = RegExp(
   r'''(?:(?:window|top|parent)\.)?location(?:\.href)?\s*(?:=\s*|\.replace\s*\(\s*)['"]([^'"]+)['"]''',
   caseSensitive: false,
 );
-final _metaRefreshPattern = RegExp(
-  r'''<meta\b[^>]*http-equiv\s*=\s*['"]?refresh['"]?[^>]*content\s*=\s*['"][^'"]*url\s*=\s*([^'">\s;]+)''',
-  caseSensitive: false,
-);
-final _formActionPattern = RegExp(
-  r'''<form\b[^>]*action\s*=\s*['"]([^'"]+)['"]''',
+final _metaRefreshUrlPattern = RegExp(
+  r'''url\s*=\s*['"]?([^'";\s]+)''',
   caseSensitive: false,
 );
 
@@ -34,115 +32,103 @@ bool _isLoginBounceTarget(String target) {
       lower.contains('login.aspx');
 }
 
-final _scriptOrStylePattern = RegExp(
-  r'<(script|style)\b[^>]*>[\s\S]*?</\1>',
-  caseSensitive: false,
-);
-final _brPattern = RegExp(r'<br\s*/?>', caseSensitive: false);
-final _tagPattern = RegExp(r'<[^>]+>');
+const _blockSeparatorTags = {'p', 'div', 'li', 'tr', 'td', 'th'};
 final _whitespacePattern = RegExp(r'\s+');
-final _trPattern = RegExp(r'<tr\b[^>]*>([\s\S]*?)</tr>', caseSensitive: false);
-final _cellPattern = RegExp(
-  r'<(t[dh])\b[^>]*>([\s\S]*?)</\1>',
-  caseSensitive: false,
-);
-final _billViewHrefPattern = RegExp(
-  r'''(?:href\s*=\s*['"]|window\.open\s*\(\s*['"])([^'"]*BillView\.aspx[^'"]*)['"]''',
+final _windowOpenBillViewPattern = RegExp(
+  r'''window\.open\s*\(\s*['"]([^'"]*BillView\.aspx[^'"]*)['"]''',
   caseSensitive: false,
 );
 final _billViewRawPattern = RegExp(
   r'((?:\.\./|/wsyh/|https?://cwcxsjf\.xmu\.edu\.cn/wsyh/)?BillView\.aspx\?pid=[A-Za-z0-9_\-%&=]+)',
   caseSensitive: false,
 );
-final _numericEntityPattern = RegExp(r'&#(\d+);');
-final _hexEntityPattern = RegExp(r'&#x([0-9a-fA-F]+);');
 
-String _decodeHtmlEntities(String text) {
-  var result = text
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll('&amp;', '&')
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>')
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&apos;', "'")
-      .replaceAll('&yen;', '¥')
-      .replaceAll('&#165;', '¥');
-  result = result.replaceAllMapped(_numericEntityPattern, (m) {
-    final code = int.tryParse(m[1] ?? '');
-    if (code == null || code <= 0 || code > 0x10FFFF) return m[0]!;
-    return String.fromCharCode(code);
-  });
-  result = result.replaceAllMapped(_hexEntityPattern, (m) {
-    final code = int.tryParse(m[1] ?? '', radix: 16);
-    if (code == null || code <= 0 || code > 0x10FFFF) return m[0]!;
-    return String.fromCharCode(code);
-  });
-  return result;
+void _collectVisibleText(dom.Node node, StringBuffer buffer) {
+  if (node is dom.Text) {
+    buffer.write(node.text);
+    return;
+  }
+  if (node is dom.Element) {
+    final tag = node.localName?.toLowerCase();
+    if (tag == 'script' || tag == 'style') return;
+    if (tag == 'br') {
+      buffer.write(' ');
+      return;
+    }
+    final isBlock = tag != null && _blockSeparatorTags.contains(tag);
+    if (isBlock) buffer.write(' ');
+    for (final child in node.nodes) {
+      _collectVisibleText(child, buffer);
+    }
+    if (isBlock) buffer.write(' ');
+  }
 }
 
-String _stripHtml(String raw) {
-  final withoutScripts = raw.replaceAll(_scriptOrStylePattern, ' ');
-  final withBreaks = withoutScripts.replaceAll(_brPattern, ' ');
-  final withoutTags = withBreaks.replaceAll(_tagPattern, ' ');
-  final decoded = _decodeHtmlEntities(withoutTags);
-  return decoded.replaceAll(_whitespacePattern, ' ').trim();
+String _extractElementText(dom.Element element) {
+  final buffer = StringBuffer();
+  for (final child in element.nodes) {
+    _collectVisibleText(child, buffer);
+  }
+  return buffer.toString().replaceAll(_whitespacePattern, ' ').trim();
 }
 
-/// Extracts the full `<table ... id="$tableId">...</table>` block, handling
-/// nested tables by tracking open/close depth.
-String? _extractTableById(String html, String tableId) {
-  final openPattern = RegExp(
-    '<table\\b[^>]*\\bid\\s*=\\s*(?:"$tableId"|\'$tableId\'|$tableId\\b)[^>]*>',
-    caseSensitive: false,
-  );
-  final startMatch = openPattern.firstMatch(html);
-  if (startMatch == null) return null;
-
-  final tokenPattern = RegExp(r'</?table\b[^>]*>', caseSensitive: false);
-  var depth = 0;
-  for (final match in tokenPattern.allMatches(html, startMatch.start)) {
-    final token = match.group(0)!.toLowerCase();
-    if (token.startsWith('</table')) {
-      depth--;
-      if (depth <= 0) {
-        return html.substring(startMatch.start, match.end);
-      }
-    } else {
-      depth++;
+/// Finds `<table id="$tableId">` (case-insensitive) via DOM traversal.
+dom.Element? _findTableById(dom.Document document, String tableId) {
+  final targetId = tableId.toLowerCase();
+  for (final table in document.querySelectorAll('table')) {
+    if (table.id.toLowerCase() == targetId) {
+      return table;
     }
   }
-  return html.substring(startMatch.start);
+  return null;
+}
+
+List<dom.Element> _directTableRows(dom.Element table) {
+  final rows = <dom.Element>[];
+  for (final child in table.children) {
+    final tag = child.localName?.toLowerCase();
+    if (tag == 'tr') {
+      rows.add(child);
+    } else if (tag == 'thead' || tag == 'tbody' || tag == 'tfoot') {
+      for (final sectionChild in child.children) {
+        if (sectionChild.localName?.toLowerCase() == 'tr') {
+          rows.add(sectionChild);
+        }
+      }
+    }
+  }
+  return rows;
 }
 
 class _ParsedTableRow {
   const _ParsedTableRow({
-    required this.rawHtml,
+    required this.element,
     required this.cells,
     required this.hasHeaderCells,
   });
 
-  final String rawHtml;
+  final dom.Element element;
   final List<String> cells;
   final bool hasHeaderCells;
 }
 
-List<_ParsedTableRow> _extractRows(String tableHtml) {
+List<_ParsedTableRow> _extractRows(dom.Element table) {
   final rows = <_ParsedTableRow>[];
-  for (final trMatch in _trPattern.allMatches(tableHtml)) {
-    final rowHtml = trMatch.group(1) ?? '';
+  for (final tr in _directTableRows(table)) {
     final cells = <String>[];
     var hasTh = false;
-    for (final cellMatch in _cellPattern.allMatches(rowHtml)) {
-      if ((cellMatch.group(1) ?? '').toLowerCase() == 'th') {
+    for (final child in tr.children) {
+      final tag = child.localName?.toLowerCase();
+      if (tag != 'td' && tag != 'th') continue;
+      if (tag == 'th') {
         hasTh = true;
       }
-      cells.add(_stripHtml(cellMatch.group(2) ?? ''));
+      cells.add(_extractElementText(child));
     }
     if (cells.isNotEmpty) {
       rows.add(
         _ParsedTableRow(
-          rawHtml: rowHtml,
+          element: tr,
           cells: cells,
           hasHeaderCells: hasTh,
         ),
@@ -174,14 +160,51 @@ bool _isEmptyPlaceholderRow(List<String> cells) {
   return false;
 }
 
-String? _extractBillViewUrl(String rowHtml, Uri baseUri) {
-  final match =
-      _billViewHrefPattern.firstMatch(rowHtml) ??
-      _billViewRawPattern.firstMatch(rowHtml);
-  final rawTarget = match?.group(1);
-  if (rawTarget == null || rawTarget.trim().isEmpty) return null;
-  final decoded = _decodeHtmlEntities(rawTarget.trim());
-  final resolved = baseUri.resolve(decoded);
+String? _extractBillViewTarget(dom.Element rowElement) {
+  for (final anchor in rowElement.querySelectorAll('a')) {
+    final href = anchor.attributes['href']?.trim();
+    if (href == null || href.isEmpty) continue;
+    if (!href.toLowerCase().contains('billview.aspx')) continue;
+    if (href.toLowerCase().startsWith('javascript:')) {
+      final jsTarget =
+          _windowOpenBillViewPattern.firstMatch(href)?.group(1) ??
+          _billViewRawPattern.firstMatch(href)?.group(1);
+      if (jsTarget != null && jsTarget.trim().isNotEmpty) {
+        return jsTarget.trim();
+      }
+      continue;
+    }
+    return href;
+  }
+
+  for (final element in rowElement.querySelectorAll('[onclick]')) {
+    final onclick = element.attributes['onclick'];
+    if (onclick == null || onclick.isEmpty) continue;
+    final target =
+        _windowOpenBillViewPattern.firstMatch(onclick)?.group(1) ??
+        _billViewRawPattern.firstMatch(onclick)?.group(1);
+    if (target != null && target.trim().isNotEmpty) {
+      return target.trim();
+    }
+  }
+
+  for (final script in rowElement.querySelectorAll('script')) {
+    final text = script.text;
+    final target =
+        _windowOpenBillViewPattern.firstMatch(text)?.group(1) ??
+        _billViewRawPattern.firstMatch(text)?.group(1);
+    if (target != null && target.trim().isNotEmpty) {
+      return target.trim();
+    }
+  }
+
+  return _billViewRawPattern.firstMatch(rowElement.text)?.group(1)?.trim();
+}
+
+String? _extractBillViewUrl(dom.Element rowElement, Uri baseUri) {
+  final rawTarget = _extractBillViewTarget(rowElement);
+  if (rawTarget == null || rawTarget.isEmpty) return null;
+  final resolved = baseUri.resolve(rawTarget);
   if (resolved.host != FinanceClient.origin.host) return null;
   return _normalizeAllowedFinanceUri(resolved).toString();
 }
@@ -207,7 +230,8 @@ Uri _normalizeAllowedFinanceUri(Uri uri) {
 
 /// Parses `Modules/xmcx/xmcx.aspx` (`table#table_xm`) into [FinanceFeeItem]s.
 List<FinanceFeeItem> parseFinanceCurrentFeesHtml(String html) {
-  final table = _extractTableById(html, 'table_xm');
+  final document = html_parser.parse(html);
+  final table = _findTableById(document, 'table_xm');
   if (table == null) {
     throw const FormatException('财务待缴费用页面结构异常，结果不确定');
   }
@@ -242,7 +266,8 @@ List<FinanceReceiptRecord> parseFinanceReceiptsHtml(
   String html, {
   Uri? baseUri,
 }) {
-  final table = _extractTableById(html, 'Table1');
+  final document = html_parser.parse(html);
+  final table = _findTableById(document, 'Table1');
   if (table == null) {
     throw const FormatException('财务已缴记录页面结构异常，结果不确定');
   }
@@ -261,7 +286,7 @@ List<FinanceReceiptRecord> parseFinanceReceiptsHtml(
         payDate: payDate,
         creator: row.cells[2],
         electronicReceipt: row.cells[3],
-        receiptUrl: _extractBillViewUrl(row.rawHtml, effectiveBase),
+        receiptUrl: _extractBillViewUrl(row.element, effectiveBase),
         note: row.cells.length > 5 ? row.cells[5] : '',
       ),
     );
@@ -271,7 +296,8 @@ List<FinanceReceiptRecord> parseFinanceReceiptsHtml(
 
 /// Parses `Modules/ddcx/jyjl.aspx?type=0` (`table#table`) into [FinanceBankOrder]s.
 List<FinanceBankOrder> parseFinanceOrdersHtml(String html) {
-  final table = _extractTableById(html, 'table');
+  final document = html_parser.parse(html);
+  final table = _findTableById(document, 'table');
   if (table == null) {
     throw const FormatException('财务交易流水页面结构异常，结果不确定');
   }
@@ -397,12 +423,33 @@ class FinanceClient {
         html.contains('请重新登录')) {
       return true;
     }
-    for (final pattern in [
-      _locationRedirectPattern,
-      _metaRefreshPattern,
-      _formActionPattern,
-    ]) {
-      for (final match in pattern.allMatches(html)) {
+    final document = html_parser.parse(html);
+    for (final meta in document.querySelectorAll('meta')) {
+      final httpEquiv = meta.attributes['http-equiv']?.trim().toLowerCase();
+      if (httpEquiv != 'refresh') continue;
+      final content = meta.attributes['content'] ?? '';
+      final target = _metaRefreshUrlPattern.firstMatch(content)?.group(1);
+      if (target != null && _isLoginBounceTarget(target)) {
+        return true;
+      }
+    }
+    for (final form in document.querySelectorAll('form')) {
+      final action = form.attributes['action']?.trim();
+      if (action != null && _isLoginBounceTarget(action)) {
+        return true;
+      }
+    }
+    for (final script in document.querySelectorAll('script')) {
+      for (final match in _locationRedirectPattern.allMatches(script.text)) {
+        final target = match.group(1) ?? '';
+        if (_isLoginBounceTarget(target)) {
+          return true;
+        }
+      }
+    }
+    for (final element in document.querySelectorAll('[onload]')) {
+      final onload = element.attributes['onload'] ?? '';
+      for (final match in _locationRedirectPattern.allMatches(onload)) {
         final target = match.group(1) ?? '';
         if (_isLoginBounceTarget(target)) {
           return true;
@@ -450,13 +497,16 @@ class FinanceClient {
       onLoginRequired: () => const FormatException('请重新登录所选账号以连接财务缴费平台'),
       onNonRedirect: (uri, response, html) {
         if (uri.host == origin.host && response.statusCode == 200) {
-          final jsMatch = _jsRedirectPattern.firstMatch(html);
-          if (jsMatch != null) {
-            final target = jsMatch.group(1)?.trim();
-            if (target != null && target.isNotEmpty) {
-              return CasLoopContinue(
-                _normalizeAllowedFinanceUri(uri.resolve(target)),
-              );
+          final document = html_parser.parse(html);
+          for (final script in document.querySelectorAll('script')) {
+            final jsMatch = _jsRedirectPattern.firstMatch(script.text);
+            if (jsMatch != null) {
+              final target = jsMatch.group(1)?.trim();
+              if (target != null && target.isNotEmpty) {
+                return CasLoopContinue(
+                  _normalizeAllowedFinanceUri(uri.resolve(target)),
+                );
+              }
             }
           }
 

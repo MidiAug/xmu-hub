@@ -263,4 +263,143 @@ void main() {
     expect(ElectricityClient.deriveSharedLivingRoomId('1205'), isNull);
     expect(ElectricityClient.deriveSharedLivingRoomId('1021'), isNull);
   });
+  test(
+    'DOM parsing handles reordered attributes, extra CSS classes, and whitespace identically',
+    () async {
+      const messyInitial = '''
+        <form class="elec-form">
+          <input value = "state-reordered-0"
+                 class="hidden-field"
+                 name = "__VIEWSTATE"
+                 type = 'hidden' />
+          <input class="btn primary" value="查询" name="dxbtnQuery" type="submit">
+          <select class="form-select wide"
+                  data-role="area"
+                  name = 'drxiaoqu'
+                  id="drxiaoqu">
+            <option class="placeholder" value=""> 请选择 </option>
+            <option data-index="1"
+                    class="opt-item"
+                    value = '55'>
+              &nbsp;翔安校区博士后公寓区&nbsp;
+            </option>
+          </select>
+        </form>
+      ''';
+      const messyArea = '''
+        <input value="state-reordered-1" class="hidden" name="__VIEWSTATE" type="hidden">
+        <select id="drlou" class="form-select" name="drlou">
+          <option class="opt" value="DX1">  DX1  </option>
+          <option class="opt" value='DX2'>DX2</option>
+        </select>
+      ''';
+      const messyResult = '''
+        <div class="summary-wrap">
+          <label class="balance-label highlight"
+                 data-test="bal"
+                 id = "lableft">
+            <span>账户余额：5.54元</span>&nbsp;&nbsp;<span>剩余电量：10.46度</span>
+          </label>
+        </div>
+        <table class="dxgvTable_DevEx" id="dxgvElec_DXMainTable">
+          <tbody>
+            <tr class="dxgvHeaderRow" id="dxgvElec_DXHeadersRow0">
+              <td class="dxgvHeader"><table><tr><td> 日期 </td></tr></table></td>
+              <td class="dxgvHeader"><table><tr><td>缴费用量(元)</td></tr></table></td>
+              <td class="dxgvHeader"><table><tr><td>补助用量(元)</td></tr></table></td>
+              <td class="dxgvHeader"><table><tr><td>总用量(元)</td></tr></table></td>
+              <td class="dxgvHeader"><table><tr><td>缴费余额(元)</td></tr></table></td>
+              <td class="dxgvHeader"><table><tr><td>补助余额(元)</td></tr></table></td>
+              <td class="dxgvHeader"><table><tr><td>总余额(元)</td></tr></table></td>
+            </tr>
+            <tr class="dxgvDataRow alt"
+                data-row="0"
+                id = 'dxgvElec_DXDataRow0'>
+              <td class="cell"> 2026/12/19 23:56:40 </td>
+              <td class="cell">&nbsp;</td>
+              <td class="cell">0.47</td>
+              <td class="cell"> 0.47 </td>
+              <td class="cell">2.90</td>
+              <td class="cell">2.95</td>
+              <td class="cell"> 5.85 </td>
+            </tr>
+            <tr class="dxgvDataRow" id="dxgvElec_DXDataRow1">
+              <td>2026/12/18 23:55:10</td><td></td><td>0.43</td><td>0.43</td><td>2.90</td><td>3.42</td><td>6.32</td>
+            </tr>
+          </tbody>
+        </table>
+        <table class="dxgvTable_DevEx" id="dxgvSubInfo_DXMainTable">
+          <tbody>
+            <tr class="dxgvDataRow recharge"
+                data-row="0"
+                id = "dxgvSubInfo_DXDataRow0">
+              <td class="c0">40010301</td>
+              <td class="c1"> 2026/12/1 9:50:00 </td>
+              <td class="c2">系统&amp;补助</td>
+              <td class="c3">DX1-301</td>
+              <td class="c4"> 10.66 </td>
+            </tr>
+          </tbody>
+        </table>
+      ''';
+
+      // Direct option & reading parsing checks
+      final areaChoices = electricOptions(messyInitial, 'drxiaoqu');
+      expect(areaChoices, hasLength(1));
+      expect(areaChoices.single.id, '55');
+      expect(areaChoices.single.name, '翔安校区博士后公寓区');
+
+      final buildingChoices = electricOptions(messyArea, 'drlou');
+      expect(buildingChoices.map((e) => e.id), ['DX1', 'DX2']);
+      expect(buildingChoices.map((e) => e.name), ['DX1', 'DX2']);
+
+      // Full client flow verifying <input> hidden fields with reordered attributes
+      final calls = <RequestOptions>[];
+      final dio = Dio()
+        ..httpClientAdapter = _CallbackWire((o) {
+          calls.add(o);
+          final data = o.data as Map?;
+          return o.method == 'GET'
+              ? messyInitial
+              : data?['txtRoomid'] == ''
+              ? messyArea
+              : messyResult;
+        });
+      final client = ElectricityClient(
+        dio: dio,
+        limiter: RateLimiter(minInterval: Duration.zero),
+      );
+      addTearDown(client.close);
+
+      final reading = await client.read(room('0301'));
+      expect((calls[1].data as Map)['__VIEWSTATE'], 'state-reordered-0');
+      expect((calls[2].data as Map)['__VIEWSTATE'], 'state-reordered-1');
+      expect(reading.balance, 5.54);
+      expect(reading.kwh, 10.46);
+      expect(reading.reportedAt, '2026-12-19');
+      expect(reading.dailyUsage, hasLength(2));
+      expect(reading.dailyUsage.last.date, '2026-12-19');
+      expect(reading.dailyUsage.last.costYuan, closeTo(0.47, 0.001));
+      expect(reading.dailyUsage.last.remainingYuan, closeTo(5.85, 0.001));
+      expect(reading.recharges, hasLength(1));
+      expect(reading.recharges.single.time, '2026/12/1 9:50:00');
+      expect(reading.recharges.single.channel, '系统&补助');
+      expect(reading.recharges.single.amountYuan, 10.66);
+    },
+  );
+}
+
+class _CallbackWire implements HttpClientAdapter {
+  _CallbackWire(this.responder);
+  final String Function(RequestOptions) responder;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString(responder(options), 200);
+
+  @override
+  void close({bool force = false}) {}
 }

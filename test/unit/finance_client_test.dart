@@ -282,6 +282,152 @@ void main() {
         ),
       );
     });
+
+    test(
+      'DOM parsing handles reordered attributes, extra CSS classes, and nested markup',
+      () {
+        const feesHtml = '''
+        <html lang="zh-CN"><body>
+          <div class="wrapper">
+            <table class="grid striped" data-role="fees" id="table_xm" cellspacing="0">
+              <thead class="grid-head">
+                <tr class="header-row">
+                  <th class="col-period">收费期间</th><th class="col-name">收费项目</th>
+                  <th>收费起始</th><th>收费终止</th><th>收费状态</th><th>收费类型</th>
+                  <th>应缴金额</th><th>实缴金额</th><th>欠费金额</th><th>支付状态</th>
+                </tr>
+              </thead>
+              <tbody class="grid-body">
+                <tr data-index="0" class="row-odd highlight">
+                  <td class="c0"><span class="tag">2026-2027学年</span></td>
+                  <td class="c1">
+                    <div class="cell-wrap">
+                      <span class="title"><strong>本科学费</strong> &amp; <em>培养费</em></span>
+                      <script>var ignored = "noise";</script>
+                      <style>.ignored { display: none; }</style>
+                    </div>
+                  </td>
+                  <td class="c2"><span>2026-09-01</span></td>
+                  <td class="c3"><span>2026-09-30</span></td>
+                  <td class="c4"><table><tr><td>正常收费</td></tr></table></td>
+                  <td class="c5"><b class="type">学宿费</b></td>
+                  <td class="c6">&nbsp;&yen;<span class="num">5,460.00</span>&nbsp;</td>
+                  <td class="c7">&#165;0.00</td>
+                  <td class="c8"><span class="debt">￥<b>5,460.00</b></span></td>
+                  <td class="c9"><span class="badge unpaid">未交清</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </body></html>
+        ''';
+
+        final fees = parseFinanceCurrentFeesHtml(feesHtml);
+        expect(fees, hasLength(1));
+        expect(fees.single.period, '2026-2027学年');
+        expect(fees.single.name, '本科学费 & 培养费');
+        expect(fees.single.startDate, '2026-09-01');
+        expect(fees.single.endDate, '2026-09-30');
+        expect(fees.single.feeStatus, '正常收费');
+        expect(fees.single.feeType, '学宿费');
+        expect(fees.single.payableAmount, 5460.0);
+        expect(fees.single.paidAmount, 0.0);
+        expect(fees.single.arrearsAmount, 5460.0);
+        expect(fees.single.payStatus, '未交清');
+        expect(fees.single.isUnpaid, isTrue);
+
+        const receiptsHtml = '''
+        <table class="receipt-grid" data-section="receipts" id="Table1">
+          <tbody>
+            <tr class="hdr">
+              <td class="h">收费单号</td><td class="h">收费日期</td>
+              <td class="h">制单人</td><td class="h">电子票据</td>
+              <td class="h">操作列</td><td class="h">票据申请及查询</td>
+            </tr>
+            <tr data-row="1" class="data-row">
+              <td class="bill"><span>BILL20260001</span></td>
+              <td class="date"><time datetime="2026-09-05">2026-09-05</time></td>
+              <td class="creator"><span>系统自动</span></td>
+              <td class="link">
+                <a class="btn btn-primary" target="_blank" data-track="receipt"
+                   href="../../BillView.aspx?pid=FAKEPID001&amp;fmt=pdf">
+                  <i class="icon-pdf"></i><span>查看电子票据</span>
+                </a>
+              </td>
+              <td class="op"><button type="button" class="btn-detail">详情</button></td>
+              <td class="note"><em>已开具电子票据</em></td>
+            </tr>
+            <tr data-row="2" class="data-row alt">
+              <td>BILL20260002</td>
+              <td>2026-09-06</td>
+              <td>财务窗口</td>
+              <td>
+                <button class="btn-open" type="button"
+                        onclick="window.open('../../BillView.aspx?pid=FAKEPID002')">
+                  <span>打开票据</span>
+                </button>
+              </td>
+              <td>—</td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+        ''';
+
+        final receipts = parseFinanceReceiptsHtml(receiptsHtml);
+        expect(receipts, hasLength(2));
+        expect(receipts[0].billNo, 'BILL20260001');
+        expect(receipts[0].payDate, '2026-09-05');
+        expect(receipts[0].creator, '系统自动');
+        expect(receipts[0].electronicReceipt, '查看电子票据');
+        expect(
+          receipts[0].receiptUrl,
+          'https://cwcxsjf.xmu.edu.cn/wsyh/BillView.aspx?pid=FAKEPID001&fmt=pdf',
+        );
+        expect(receipts[0].note, '已开具电子票据');
+        expect(receipts[1].billNo, 'BILL20260002');
+        expect(
+          receipts[1].receiptUrl,
+          'https://cwcxsjf.xmu.edu.cn/wsyh/BillView.aspx?pid=FAKEPID002',
+        );
+
+        const ordersHtml = '''
+        <table class="orders-table" data-type="0" id="table">
+          <thead>
+            <tr>
+              <th>银行订单</th><th>订单日期</th><th>订单时间</th><th>交易银行</th>
+              <th>订单金额</th><th>手续费</th><th>交易金额</th><th>支付成功</th><th>操作列</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="order-row success">
+              <td><span class="mono">ORD20260001</span></td>
+              <td><span>2026-09-05</span></td>
+              <td><span>10:15:30</span></td>
+              <td><div class="bank"><span>聚合支付</span>(<b>微信</b>)</div></td>
+              <td><span class="amt">￥1,200.00</span></td>
+              <td><span class="amt">￥0.00</span></td>
+              <td><span class="amt">￥1,200.00</span></td>
+              <td><span class="status-ok">成功</span></td>
+              <td><a class="view" href="#"><span>查看</span></a></td>
+            </tr>
+          </tbody>
+        </table>
+        ''';
+
+        final orders = parseFinanceOrdersHtml(ordersHtml);
+        expect(orders, hasLength(1));
+        expect(orders.single.orderNo, 'ORD20260001');
+        expect(orders.single.orderDate, '2026-09-05');
+        expect(orders.single.orderTime, '10:15:30');
+        expect(orders.single.bankName, '聚合支付(微信)');
+        expect(orders.single.orderAmount, 1200.0);
+        expect(orders.single.feeAmount, 0.0);
+        expect(orders.single.tradeAmount, 1200.0);
+        expect(orders.single.paySuccess, isTrue);
+        expect(orders.single.payStatusText, '成功');
+      },
+    );
   });
 
   group('FinanceSnapshot serialization & helpers', () {
@@ -491,6 +637,44 @@ void main() {
           (u) => u.path.endsWith('/CasLogin.aspx'),
         ),
         isTrue,
+      );
+    });
+
+    test('meta refresh login bounce with reordered attributes is detected', () async {
+      final dio = Dio();
+      final adapter = _FakeAdapter((options) {
+        if (options.uri.path.endsWith('/CasLogin.aspx')) {
+          return _textResponse(
+            "<script>window.location.href='main.aspx'</script>",
+          );
+        }
+        if (options.uri.path.endsWith('/main.aspx')) {
+          return _textResponse('<html><title>校园缴费平台</title></html>');
+        }
+        return _textResponse(
+          '<html><head>'
+          '<meta content="0; url=https://cwcxsjf.xmu.edu.cn/wsyh/CasLogin.aspx" http-equiv="Refresh">'
+          '</head><body>Redirecting...</body></html>',
+        );
+      });
+      dio.httpClientAdapter = adapter;
+
+      final client = FinanceClient(
+        dio: dio,
+        limiter: RateLimiter(minInterval: Duration.zero),
+      );
+      addTearDown(client.close);
+
+      await client.connect(username: '20260000000001');
+      await expectLater(
+        client.fetchSnapshot(),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            '财务缴费会话已过期，请刷新重试',
+          ),
+        ),
       );
     });
 

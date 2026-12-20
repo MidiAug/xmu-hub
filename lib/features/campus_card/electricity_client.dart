@@ -1,52 +1,42 @@
 import 'package:dio/dio.dart';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:html/dom.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'campus_card_models.dart';
 
-String _text(String html) => html
-    .replaceAll(RegExp(r'<[^>]*>'), '')
-    .replaceAll('&nbsp;', ' ')
-    .replaceAll('&amp;', '&')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&#39;', "'")
-    .trim();
-
-Map<String, String> _attrs(String tag) => {
-  for (final m in RegExp(
-    r'''([\w-]+)\s*=\s*(["'])(.*?)\2''',
-    dotAll: true,
-  ).allMatches(tag))
-    m[1]!.toLowerCase(): _text(m[3]!),
-};
+String _cleanText(String text) => text.replaceAll('\u00A0', ' ').trim();
 
 List<CardChoice> electricOptions(String html, String name) {
-  final select = RegExp(
-    '<select[^>]*name="$name"[^>]*>(.*?)</select>',
-    dotAll: true,
-  ).firstMatch(html)?.group(1);
+  final doc = html_parser.parse(html);
+  Element? select;
+  for (final candidate in doc.querySelectorAll('select')) {
+    if (candidate.attributes['name'] == name) {
+      select = candidate;
+      break;
+    }
+  }
   if (select == null) throw const FormatException('电费查询页面已变化，请稍后重试');
   return [
-    for (final m in RegExp(
-      r'<option\b([^>]*)>(.*?)</option>',
-      dotAll: true,
-    ).allMatches(select))
-      if ((_attrs(m[1]!)['value'] ?? '').isNotEmpty)
-        CardChoice(_attrs(m[1]!)['value']!, _text(m[2]!)),
+    for (final option in select.querySelectorAll('option'))
+      if (_cleanText(option.attributes['value'] ?? '').isNotEmpty)
+        CardChoice(
+          _cleanText(option.attributes['value']!),
+          _cleanText(option.text),
+        ),
   ];
 }
 
-Map<String, String> _fields(String html) => {
-  for (final m in RegExp(
-    r'<input\b[^>]*>',
-    caseSensitive: false,
-  ).allMatches(html))
-    if (_attrs(m[0]!) case {
-      'name': final String name,
-      'value': final String value,
-    })
-      name: value,
-};
+Map<String, String> _fields(String html) {
+  final doc = html_parser.parse(html);
+  return {
+    for (final input in doc.querySelectorAll('input'))
+      if (input.attributes['name'] case final String name)
+        if (input.attributes['value'] case final String value)
+          _cleanText(name): _cleanText(value),
+  };
+}
 
 String? _normalizeDate(String raw) {
   final m = RegExp(r'(\d{4})[-/](\d{1,2})[-/](\d{1,2})').firstMatch(raw);
@@ -301,29 +291,46 @@ class ElectricReading {
   );
 }
 
-List<String> _rowCells(String rowHtml) => [
-  for (final cell in RegExp(
-    r'<td\b[^>]*>(.*?)</td>',
-    dotAll: true,
-    caseSensitive: false,
-  ).allMatches(rowHtml))
-    _text(cell[1]!),
+List<String> _rowCells(Element row) => [
+  for (final cell in row.children)
+    if (cell.localName == 'td' || cell.localName == 'th') _cleanText(cell.text),
 ];
+
+bool _isAsciiDigits(String value) {
+  if (value.isEmpty) return false;
+  for (var i = 0; i < value.length; i++) {
+    final code = value.codeUnitAt(i);
+    if (code < 0x30 || code > 0x39) return false;
+  }
+  return true;
+}
+
+Document _tableDocument(Document doc, String html) {
+  if (doc.querySelector('tr[id^="dxgvElec_"], tr[id^="dxgvSubInfo_"]') !=
+      null) {
+    return doc;
+  }
+  if (html.contains('dxgvElec_') || html.contains('dxgvSubInfo_')) {
+    return html_parser.parse('<table><tbody>$html</tbody></table>');
+  }
+  return doc;
+}
+
+List<Element> _gridDataRows(Document doc, String gridId) {
+  final prefix = '${gridId}_DXDataRow';
+  return [
+    for (final row in doc.querySelectorAll('tr[id^="$prefix"]'))
+      if (_isAsciiDigits(row.id.substring(prefix.length))) row,
+  ];
+}
 
 /// Extracts visible column header texts from a DevExpress grid header row
 /// (`<tr id="{gridId}_DXHeadersRow0">...</tr>`), handling nested header tables.
-List<String> _gridHeaders(String html, String gridId) {
-  final start = html.indexOf('id="${gridId}_DXHeadersRow0"');
-  if (start < 0) return const [];
-  final nextData = html.indexOf('id="${gridId}_DXDataRow0"', start);
-  final end = nextData > start
-      ? nextData
-      : (start + 4000 < html.length ? start + 4000 : html.length);
-  final snippet = html.substring(start, end);
-  return [
-    for (final m in RegExp(r'>([^<]+)<').allMatches(snippet))
-      if (_text(m[1]!).isNotEmpty) _text(m[1]!),
-  ];
+List<String> _gridHeaders(Document doc, String gridId) {
+  final headerRow = doc.getElementById('${gridId}_DXHeadersRow0');
+  if (headerRow == null) return const [];
+  final headers = _rowCells(headerRow);
+  return headers.any((h) => h.isNotEmpty) ? headers : const [];
 }
 
 int _findHeader(List<String> headers, List<String> keywords) {
@@ -335,11 +342,9 @@ int _findHeader(List<String> headers, List<String> keywords) {
 }
 
 ElectricReading parseElectricReading(String html, CardElectricRoom room) {
-  final label = RegExp(
-    r'<label[^>]*id="lableft"[^>]*>(.*?)</label>',
-    dotAll: true,
-  ).firstMatch(html)?.group(1);
-  final text = _text(label ?? '');
+  final doc = html_parser.parse(html);
+  final label = doc.querySelector('label#lableft');
+  final text = _cleanText(label?.text ?? '');
   final amount = RegExp(r'账户余额[：:]\s*(-?\d+(?:\.\d+)?)\s*元').firstMatch(text);
   final energy = RegExp(r'剩余电量[：:]\s*(-?\d+(?:\.\d+)?)\s*度').firstMatch(text);
   if (amount == null || energy == null) {
@@ -355,7 +360,8 @@ ElectricReading parseElectricReading(String html, CardElectricRoom room) {
       : 0.53;
   final unitPrice = (rawRate >= 0.3 && rawRate <= 1.5) ? rawRate : 0.53;
 
-  final elecHeaders = _gridHeaders(html, 'dxgvElec');
+  final tableDoc = _tableDocument(doc, html);
+  final elecHeaders = _gridHeaders(tableDoc, 'dxgvElec');
   final dateCol = _findHeader(elecHeaders, ['日期', '时间']);
   final costCol = _findHeader(elecHeaders, ['总用量', '用量(元)', '用量（元）']);
   final kwhCol = _findHeader(elecHeaders, ['用电量']);
@@ -364,16 +370,13 @@ ElectricReading parseElectricReading(String html, CardElectricRoom room) {
 
   final fallbackDates = <String>[];
   final usageByDate = <String, ElectricDailyUsage>{};
-  for (final row in RegExp(
-    r'<tr[^>]*id="dxgvElec_DXDataRow\d+"[^>]*>(.*?)</tr>',
-    dotAll: true,
-  ).allMatches(html)) {
-    final rowHtml = row[1]!;
-    final cells = _rowCells(rowHtml);
+  for (final row in _gridDataRows(tableDoc, 'dxgvElec')) {
+    final cells = _rowCells(row);
+    final rowText = _cleanText(row.text);
     final rawDate = (dateCol >= 0 && dateCol < cells.length)
         ? cells[dateCol]
-        : (cells.isNotEmpty ? cells[0] : _text(rowHtml));
-    final date = _normalizeDate(rawDate) ?? _normalizeDate(_text(rowHtml));
+        : (cells.isNotEmpty ? cells[0] : rowText);
+    final date = _normalizeDate(rawDate) ?? _normalizeDate(rowText);
     if (date == null) continue; // Skip summary rows such as '小结' / '总计'.
     fallbackDates.add(date);
 
@@ -433,11 +436,8 @@ ElectricReading parseElectricReading(String html, CardElectricRoom room) {
   // Real dxgvSubInfo columns:
   // [0] 房间编号 | [1] 时间 | [2] 账号/来源 | [3] 房间名称 | [4] 金额（元）
   final recharges = <ElectricRechargeRecord>[];
-  for (final row in RegExp(
-    r'<tr[^>]*id="dxgvSubInfo_DXDataRow\d+"[^>]*>(.*?)</tr>',
-    dotAll: true,
-  ).allMatches(html)) {
-    final cells = _rowCells(row[1]!);
+  for (final row in _gridDataRows(tableDoc, 'dxgvSubInfo')) {
+    final cells = _rowCells(row);
     if (cells.length >= 5) {
       final time = cells[1].trim();
       final channel = cells[2].trim();

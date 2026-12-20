@@ -258,6 +258,8 @@ abstract final class AppSpace {
 
 /// Controls, grouped content and overlays have distinct corner scales.
 abstract final class AppRadii {
+  static const xs = 6.0;
+  static const sm = 8.0;
   static const island = 26.0;
   static const hero = 18.0;
   static const subWell = 12.0;
@@ -271,6 +273,7 @@ abstract final class AppRadii {
   static const card = 14.0;
   static const group = 14.0;
   static const dialog = 18.0;
+  static const pill = 999.0;
 }
 
 /// Shares the density breakpoint while layout keeps following live constraints.

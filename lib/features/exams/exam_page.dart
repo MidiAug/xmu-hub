@@ -525,7 +525,7 @@ class _ExamCard extends StatelessWidget {
                   exam.room.isEmpty ? '地点待公布' : exam.room,
                   style: TextStyle(
                     color: finished ? p.muted : p.inkBody,
-                    fontSize: 13.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w500,
                     height: 1.4,
                   ),
@@ -547,7 +547,7 @@ class _ExamCard extends StatelessWidget {
                     '座位 ${exam.seat}',
                     style: TextStyle(
                       color: finished ? p.muted : p.ink,
-                      fontSize: 12.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -629,7 +629,7 @@ class _ExamCard extends StatelessWidget {
                         '周${'一二三四五六日'[date.weekday - 1]}',
                         style: TextStyle(
                           color: featured ? p.primary : p.muted,
-                          fontSize: 11.5,
+                          fontSize: 12,
                         ),
                       ),
                     ],

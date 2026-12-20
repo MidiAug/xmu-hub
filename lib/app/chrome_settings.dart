@@ -96,22 +96,46 @@ class SettingsSection extends StatelessWidget {
 
 /// Shared caption grid for grouped cards, including composite course headings.
 class AppSectionHeading extends StatelessWidget {
-  const AppSectionHeading({super.key, required this.child});
+  const AppSectionHeading({
+    super.key,
+    required this.child,
+    this.trailing,
+    this.inset,
+  });
   final Widget child;
+  final Widget? trailing;
+  final double? inset;
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
     final touch = AppMobileUi.useTouchChrome(context);
-    final inset = touch ? 14.0 : 4.0;
+    final resolvedInset = inset ?? (touch ? 14.0 : 4.0);
+    final content = trailing == null
+        ? child
+        : Row(
+            children: [
+              Expanded(child: child),
+              DefaultTextStyle.merge(
+                style: AppTypography.caption.copyWith(color: p.subtle),
+                child: trailing!,
+              ),
+            ],
+          );
     return Padding(
-      padding: EdgeInsets.fromLTRB(inset, 0, inset, AppSpace.sectionGap),
+      padding: EdgeInsets.fromLTRB(
+        resolvedInset,
+        0,
+        resolvedInset,
+        AppSpace.sectionGap,
+      ),
       child: DefaultTextStyle.merge(
         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-          color: AppPalette.of(context).muted,
+          color: p.muted,
           fontSize: touch ? 13 : null,
-          fontWeight: touch ? FontWeight.w400 : FontWeight.w600,
+          fontWeight: touch ? FontWeight.w500 : FontWeight.w600,
         ),
-        child: child,
+        child: content,
       ),
     );
   }

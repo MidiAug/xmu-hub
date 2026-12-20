@@ -47,7 +47,7 @@ class LectureProgressTrailing extends ConsumerWidget {
     final p = AppPalette.of(context);
     final done = required != null && success >= required;
     final base = AppTypography.caption.copyWith(
-      fontSize: 12.5,
+      fontSize: 13,
       height: 1.25,
       color: p.muted,
       fontFeatures: const [FontFeature.tabularFigures()],
@@ -64,7 +64,7 @@ class LectureProgressTrailing extends ConsumerWidget {
             Text(
               '$success',
               style: base.copyWith(
-                fontSize: 15.5,
+                fontSize: 15,
                 color: done ? p.success : p.ink,
                 fontWeight: FontWeight.w600,
                 height: 1.1,
@@ -78,7 +78,7 @@ class LectureProgressTrailing extends ConsumerWidget {
         Text(
           done ? '已达标' : '场次',
           style: base.copyWith(
-            fontSize: 10.5,
+            fontSize: 11,
             height: 1.15,
             color: done ? p.success : p.subtle,
           ),

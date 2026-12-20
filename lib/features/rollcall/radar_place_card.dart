@@ -1,5 +1,6 @@
 import 'package:xmu_hub/features/location/campus_tile_cache.dart';
 import 'package:flutter/material.dart';
+import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -257,51 +258,40 @@ Future<RadarLocationAction?> showRadarLocationSheet(BuildContext context) {
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: false,
-    backgroundColor: AppPalette.of(context).surface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadii.dialog),
-      ),
-    ),
+    backgroundColor: Colors.transparent,
     builder: (ctx) {
-      final p = AppPalette.of(ctx);
-      final pageX = AppSpace.pageXOf(ctx);
-      return SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(pageX, 16, pageX, AppSpace.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                child: Text(
-                  '更换位置',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
-                    color: p.ink,
+      return AppSheetFrame(
+        padding: EdgeInsets.zero,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AppSheetHeader(title: '更换位置'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SheetAction(
+                    icon: AppIcons.locate,
+                    title: '使用当前定位',
+                    onTap: () => Navigator.pop(ctx, RadarLocationAction.device),
                   ),
-                ),
+                  _SheetAction(
+                    icon: AppIcons.map,
+                    title: '在地图上选择',
+                    onTap: () => Navigator.pop(ctx, RadarLocationAction.map),
+                  ),
+                  _SheetAction(
+                    icon: AppIcons.bookmark,
+                    title: '已保存的地点',
+                    onTap: () => Navigator.pop(ctx, RadarLocationAction.preset),
+                  ),
+                ],
               ),
-              _SheetAction(
-                icon: AppIcons.locate,
-                title: '使用当前定位',
-                onTap: () => Navigator.pop(ctx, RadarLocationAction.device),
-              ),
-              _SheetAction(
-                icon: AppIcons.map,
-                title: '在地图上选择',
-                onTap: () => Navigator.pop(ctx, RadarLocationAction.map),
-              ),
-              _SheetAction(
-                icon: AppIcons.bookmark,
-                title: '已保存的地点',
-                onTap: () => Navigator.pop(ctx, RadarLocationAction.preset),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     },

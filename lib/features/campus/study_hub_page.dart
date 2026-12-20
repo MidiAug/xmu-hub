@@ -340,7 +340,7 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                                   overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(
-                                        fontSize: 12.5,
+                                        fontSize: 13,
                                         fontWeight: FontWeight.w500,
                                         color: p.muted,
                                       ),

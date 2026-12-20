@@ -208,7 +208,7 @@ class ElectricityBentoMetrics extends StatelessWidget {
                                 Text(
                                   '充值',
                                   style: AppTypography.caption.copyWith(
-                                    fontSize: 11.5,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: p.primary,
                                   ),
@@ -441,7 +441,7 @@ class _ElectricityTrendCardState extends State<ElectricityTrendCard> {
                 Text(
                   '统计至 ${_shortMonthDay(latestDate)}',
                   style: AppTypography.caption.copyWith(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     color: p.subtle,
                   ),
                 ),
@@ -600,7 +600,7 @@ class _TrendBarColumn extends StatelessWidget {
                       _compactDayLabel(entry.date),
                       maxLines: 1,
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 11,
                         height: 1.1,
                         fontWeight: selected
                             ? FontWeight.w700

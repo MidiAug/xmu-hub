@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 
@@ -288,20 +289,28 @@ Future<T?> _showAdaptiveSheet<T>({
     ),
     backgroundColor: Colors.transparent,
     builder: (ctx) {
-      return Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: _FrostedModalFrame(
-          title: title,
-          subtitle: subtitle,
-          headerActions: headerActions,
-          expandBody: expandBody,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppRadii.dialog),
+      final p = AppPalette.of(ctx);
+      return AppSheetFrame(
+        padding: EdgeInsets.zero,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+          child: Column(
+            mainAxisSize: expandBody ? MainAxisSize.max : MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppSheetHeader(
+                title: title,
+                subtitle: subtitle,
+                actions: headerActions,
+                onClose: () => Navigator.of(ctx).maybePop(),
+              ),
+              Divider(height: 1, thickness: 1, color: p.divider),
+              if (expandBody)
+                Expanded(child: Builder(builder: builder))
+              else
+                Flexible(child: Builder(builder: builder)),
+            ],
           ),
-          // Opaque sheet surface avoids per-frame BackdropFilter jank during
-          // bottom-sheet slide-up / drag transitions.
-          blur: 0,
-          child: Builder(builder: builder),
         ),
       );
     },

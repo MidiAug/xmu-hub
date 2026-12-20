@@ -479,7 +479,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.caption.copyWith(
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                     color: p.muted,
                                   ),
                                 ),
@@ -890,7 +890,7 @@ class _ProfileStatCell extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 15.5,
+              fontSize: 15,
               fontWeight: FontWeight.w700,
               color: highlight ? p.primary : p.ink,
               fontFeatures: const [FontFeature.tabularFigures()],
@@ -902,7 +902,7 @@ class _ProfileStatCell extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.caption.copyWith(
-              fontSize: 11.5,
+              fontSize: 12,
               color: p.muted,
             ),
           ),

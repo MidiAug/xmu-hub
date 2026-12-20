@@ -168,6 +168,64 @@ void main() {
       );
     });
 
+    test('forbids fractional fontSize values in lib/features', () {
+      final files = _scanDartFiles(const ['lib/features']);
+      expect(files, isNotEmpty);
+      final fractionalPattern = RegExp(r'fontSize:\s*\d+\.\d+');
+      final violations = <String>[];
+      for (final file in files) {
+        final path = _normalizePath(file.path);
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          if (fractionalPattern.hasMatch(lines[i])) {
+            violations.add('$path:${i + 1}');
+          }
+        }
+      }
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Use integer AppTypography tokens instead of fractional fontSize values: $violations',
+      );
+    });
+
+    test('requires showModalBottomSheet in lib/features to use AppSheetFrame', () {
+      final files = _scanDartFiles(const ['lib/features']);
+      expect(files, isNotEmpty);
+      final violations = <String>[];
+      for (final file in files) {
+        final content = file.readAsStringSync();
+        if (content.contains('showModalBottomSheet') &&
+            !content.contains('AppSheetFrame')) {
+          violations.add(_normalizePath(file.path));
+        }
+      }
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Bottom sheets in lib/features must wrap content in AppSheetFrame + AppSheetHeader (or use showAppAdaptiveModal): $violations',
+      );
+    });
+
+    test('ratchets hardcoded fontSize count in lib/features', () {
+      // Ratchet ceiling: only decrease this cap as pages migrate to AppTypography.
+      const maxHardcodedFontSizes = 335;
+      final files = _scanDartFiles(const ['lib/features']);
+      final pattern = RegExp(r'fontSize:\s*\d');
+      var total = 0;
+      for (final file in files) {
+        total += pattern.allMatches(file.readAsStringSync()).length;
+      }
+      expect(
+        total,
+        lessThanOrEqualTo(maxHardcodedFontSizes),
+        reason:
+            'Hardcoded fontSize count ($total) exceeded ratchet ceiling ($maxHardcodedFontSizes). Use AppTypography tokens instead.',
+      );
+    });
+
     test('enforces AppSettingsGlyph for leading icons in lib/features/settings outside legacy allowlist', () {
       const allowlist = {
         'lib/features/settings/course_schedule_editor.dart',

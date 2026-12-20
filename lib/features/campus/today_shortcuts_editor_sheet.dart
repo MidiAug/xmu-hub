@@ -50,24 +50,24 @@ class TodayShortcutsEditorBody extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _EditorSectionHeader(
-            title: '已添加',
-            count: enabled.length,
+          AppSectionHeading(
+            inset: 0,
+            trailing: Text('${enabled.length} 项'),
+            child: const Text('已添加'),
           ),
-          const SizedBox(height: 8),
           if (enabled.isEmpty)
             Container(
               key: const ValueKey('today-shortcuts-editor-empty'),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
               decoration: BoxDecoration(
                 color: p.surface,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadii.card),
                 border: Border.all(color: p.divider),
               ),
               child: Text(
                 '暂未添加快捷入口，可从下方选择添加',
-                style: AppTypography.caption.copyWith(
-                  fontSize: 12.5,
+                style: AppTypography.control.copyWith(
+                  fontWeight: FontWeight.w400,
                   color: p.muted,
                 ),
               ),
@@ -90,23 +90,23 @@ class TodayShortcutsEditorBody extends ConsumerWidget {
               ],
             ),
           const SizedBox(height: 18),
-          _EditorSectionHeader(
-            title: '更多可添加',
-            count: available.length,
+          AppSectionHeading(
+            inset: 0,
+            trailing: Text('${available.length} 项'),
+            child: const Text('更多可添加'),
           ),
-          const SizedBox(height: 8),
           if (available.isEmpty)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               decoration: BoxDecoration(
                 color: p.surface,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadii.card),
                 border: Border.all(color: p.divider),
               ),
               child: Text(
                 '已添加全部快捷入口',
-                style: AppTypography.caption.copyWith(
-                  fontSize: 12.5,
+                style: AppTypography.control.copyWith(
+                  fontWeight: FontWeight.w400,
                   color: p.muted,
                 ),
               ),
@@ -126,39 +126,6 @@ class TodayShortcutsEditorBody extends ConsumerWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-class _EditorSectionHeader extends StatelessWidget {
-  const _EditorSectionHeader({required this.title, required this.count});
-
-  final String title;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: AppTypography.caption.copyWith(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: p.muted,
-            ),
-          ),
-        ),
-        Text(
-          '$count 项',
-          style: AppTypography.caption.copyWith(
-            fontSize: 11.5,
-            color: p.subtle,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -203,7 +170,6 @@ class _EnabledShortcutRow extends StatelessWidget {
                 AppTruncatedText(
                   def.label,
                   style: AppTypography.body.copyWith(
-                    fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                     color: p.ink,
                   ),
@@ -211,10 +177,7 @@ class _EnabledShortcutRow extends StatelessWidget {
                 const SizedBox(height: 1),
                 AppTruncatedText(
                   def.hint,
-                  style: AppTypography.caption.copyWith(
-                    fontSize: 11.5,
-                    color: p.muted,
-                  ),
+                  style: AppTypography.caption.copyWith(color: p.muted),
                 ),
               ],
             ),
@@ -284,7 +247,6 @@ class _AvailableShortcutRow extends StatelessWidget {
                 AppTruncatedText(
                   def.label,
                   style: AppTypography.body.copyWith(
-                    fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                     color: p.ink,
                   ),
@@ -292,10 +254,7 @@ class _AvailableShortcutRow extends StatelessWidget {
                 const SizedBox(height: 1),
                 AppTruncatedText(
                   def.hint,
-                  style: AppTypography.caption.copyWith(
-                    fontSize: 11.5,
-                    color: p.muted,
-                  ),
+                  style: AppTypography.caption.copyWith(color: p.muted),
                 ),
               ],
             ),

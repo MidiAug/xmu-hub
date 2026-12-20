@@ -630,7 +630,7 @@ class _CourseRail extends StatelessWidget {
             child: Text(
               '本学期课程',
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: p.muted,
               ),
@@ -686,7 +686,7 @@ class _CourseRailRow extends StatelessWidget {
         child: AppTruncatedText(
           title,
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 13,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             color: selected ? p.primary : p.ink,
           ),

@@ -749,7 +749,7 @@ class _TodayClassHeroCard extends StatelessWidget {
                     child: AppTruncatedText(
                       secondary.title,
                       style: AppTypography.body.copyWith(
-                        fontSize: 13.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: p.ink,
                       ),
@@ -759,7 +759,7 @@ class _TodayClassHeroCard extends StatelessWidget {
                   Text(
                     '${_formatHm(secondary.start)}–${_formatHm(secondary.end)}',
                     style: AppTypography.caption.copyWith(
-                      fontSize: 12.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: p.muted,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -835,7 +835,7 @@ class _LiveStatusEyebrow extends StatelessWidget {
             Text(
               label,
               style: AppTypography.caption.copyWith(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: color,
               ),
@@ -870,7 +870,7 @@ class _HeroCalmMessage extends StatelessWidget {
         Text(
           title,
           style: AppTypography.cardTitle.copyWith(
-            fontSize: 17.5,
+            fontSize: 17,
             fontWeight: FontWeight.w600,
             color: p.ink,
           ),
@@ -878,7 +878,7 @@ class _HeroCalmMessage extends StatelessWidget {
         const SizedBox(height: 5),
         Text(
           detail,
-          style: AppTypography.body.copyWith(fontSize: 13.5, color: p.muted),
+          style: AppTypography.body.copyWith(fontSize: 13, color: p.muted),
         ),
       ],
     );
@@ -910,7 +910,7 @@ class _MetaChip extends StatelessWidget {
         Text(
           label,
           style: AppTypography.body.copyWith(
-            fontSize: 13.5,
+            fontSize: 13,
             fontWeight: highlight ? FontWeight.w600 : FontWeight.w500,
             color: highlight ? p.primary : p.inkBody,
             fontFeatures: tabular
@@ -1081,7 +1081,7 @@ class _QuickActionPill extends StatelessWidget {
                   AppTruncatedText(
                     label,
                     style: AppTypography.body.copyWith(
-                      fontSize: 13.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: p.ink,
                     ),
@@ -1090,7 +1090,7 @@ class _QuickActionPill extends StatelessWidget {
                   AppTruncatedText(
                     hint,
                     style: AppTypography.caption.copyWith(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       color: p.muted,
                     ),
                   ),
@@ -1149,7 +1149,7 @@ class _AllClearStrip extends StatelessWidget {
             child: Text(
               message,
               style: AppTypography.body.copyWith(
-                fontSize: 13.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: p.inkBody,
               ),
@@ -1261,7 +1261,7 @@ class _PendingHomeworkCard extends StatelessWidget {
                     Text(
                       '待办作业',
                       style: AppTypography.sectionTitle.copyWith(
-                        fontSize: 15.5,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: p.ink,
                       ),
@@ -1399,7 +1399,7 @@ class _HomeworkTodoTile extends StatelessWidget {
                 AppTruncatedText(
                   item.title.trim().isEmpty ? '未命名作业' : item.title,
                   style: AppTypography.body.copyWith(
-                    fontSize: 14.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: p.ink,
                   ),
@@ -1408,7 +1408,7 @@ class _HomeworkTodoTile extends StatelessWidget {
                 AppTruncatedText(
                   item.courseName.trim().isEmpty ? '课程作业' : item.courseName,
                   style: AppTypography.caption.copyWith(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     color: p.muted,
                   ),
                 ),
@@ -1462,7 +1462,7 @@ class _UpcomingExamsCard extends StatelessWidget {
                 child: Text(
                   '近期考试',
                   style: AppTypography.sectionTitle.copyWith(
-                    fontSize: 15.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: p.ink,
                   ),
@@ -1573,7 +1573,7 @@ class _ExamAgendaTile extends StatelessWidget {
                 AppTruncatedText(
                   item.title,
                   style: AppTypography.body.copyWith(
-                    fontSize: 14.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: p.ink,
                   ),
@@ -1584,7 +1584,7 @@ class _ExamAgendaTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.caption.copyWith(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     color: p.muted,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),

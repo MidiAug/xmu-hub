@@ -18,6 +18,15 @@ abstract final class AppTypography {
   ];
   static List<String>? get fallbackForPlatform =>
       family == null ? null : fallback;
+  static TextStyle get metric => TextStyle(
+    fontFamily: family,
+    fontFamilyFallback: fallbackForPlatform,
+    fontSize: 28,
+    height: 1.15,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
   static TextStyle get pageTitle => TextStyle(
     fontFamily: family,
     fontFamilyFallback: fallbackForPlatform,
@@ -30,7 +39,7 @@ abstract final class AppTypography {
     fontFamily: family,
     fontFamilyFallback: fallbackForPlatform,
     fontSize: 20,
-    height: 1.4,
+    height: 1.35,
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
   );
@@ -50,6 +59,14 @@ abstract final class AppTypography {
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
   );
+  static TextStyle get listTitle => TextStyle(
+    fontFamily: family,
+    fontFamilyFallback: fallbackForPlatform,
+    fontSize: 15,
+    height: 1.4,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0,
+  );
   static TextStyle get body => TextStyle(
     fontFamily: family,
     fontFamilyFallback: fallbackForPlatform,
@@ -61,4 +78,11 @@ abstract final class AppTypography {
   static TextStyle get control =>
       body.copyWith(fontSize: 13, fontWeight: FontWeight.w500, height: 1.4);
   static TextStyle get caption => body.copyWith(fontSize: 12, height: 1.45);
+  static TextStyle get micro =>
+      body.copyWith(fontSize: 11, fontWeight: FontWeight.w500, height: 1.3);
+
+  /// Applies tabular (monospaced) digits so live counters, scores, and clock
+  /// readouts never jitter horizontally on update.
+  static TextStyle tabular(TextStyle style) =>
+      style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 }

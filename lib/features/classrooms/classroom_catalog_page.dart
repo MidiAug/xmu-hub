@@ -442,7 +442,7 @@ class _CatalogState extends ConsumerState<ClassroomCatalogPage>
               Text(
                 v.content.isEmpty ? '暂无更多介绍' : v.content,
                 style: AppTypography.body.copyWith(
-                  fontSize: 13.5,
+                  fontSize: 13,
                   color: p.inkBody,
                   height: 1.55,
                 ),
@@ -461,7 +461,7 @@ class _CatalogState extends ConsumerState<ClassroomCatalogPage>
               Text(
                 v.content.isEmpty ? '暂无详细描述' : v.content,
                 style: AppTypography.body.copyWith(
-                  fontSize: 13.5,
+                  fontSize: 13,
                   color: p.inkBody,
                   height: 1.55,
                 ),

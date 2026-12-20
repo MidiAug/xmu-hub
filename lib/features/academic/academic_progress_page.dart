@@ -54,7 +54,7 @@ class AcademicProgressCreditsTrailing extends ConsumerWidget {
           Text(
             done ? '已达标' : '学分',
             style: base.copyWith(
-              fontSize: 10.5,
+              fontSize: 11,
               height: 1.15,
               color: done ? p.success : p.subtle,
             ),

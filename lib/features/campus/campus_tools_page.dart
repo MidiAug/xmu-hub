@@ -648,7 +648,7 @@ class _SharedPowerStrip extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontSize: 13.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w500,
                     color: p.inkBody,
                   ),
@@ -680,7 +680,7 @@ class _SharedPowerStrip extends StatelessWidget {
                     badge!,
                     maxLines: 1,
                     style: AppTypography.caption.copyWith(
-                      fontSize: 10.5,
+                      fontSize: 11,
                       fontWeight: warn ? FontWeight.w600 : FontWeight.w500,
                       color: warn ? p.danger : p.muted,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -760,7 +760,7 @@ class _CampusBalanceCard extends StatelessWidget {
                         badge!,
                         maxLines: 1,
                         style: AppTypography.caption.copyWith(
-                          fontSize: 10.5,
+                          fontSize: 11,
                           fontWeight: badgeWarn
                               ? FontWeight.w600
                               : FontWeight.w500,
@@ -798,7 +798,7 @@ class _CampusBalanceCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w500,
                   color: p.muted,
                 ),

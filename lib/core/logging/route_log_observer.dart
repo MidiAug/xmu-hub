@@ -4,6 +4,10 @@ import 'package:xmu_hub/core/logging/app_log.dart';
 /// Records high-level navigation transitions into [AppLog] (`ui.route`) without
 /// logging route arguments or sensitive user data.
 class AppRouteLogObserver extends NavigatorObserver {
+  AppRouteLogObserver({this.scope});
+
+  final String? scope;
+
   static String _labelOf(Route<dynamic>? route) {
     if (route == null) return '';
     final named = route.settings.name?.trim();
@@ -22,6 +26,7 @@ class AppRouteLogObserver extends NavigatorObserver {
       'ui.route',
       level: 'D',
       fields: {
+        if (scope != null && scope!.isNotEmpty) 'scope': scope,
         'action': action,
         if (toLabel.isNotEmpty) 'to': toLabel,
         if (fromLabel.isNotEmpty) 'from': fromLabel,

@@ -23,6 +23,7 @@ import 'package:xmu_hub/app/shell_tab_scope.dart';
 import 'package:xmu_hub/app/shell_tab_exit_guard.dart';
 import 'package:xmu_hub/app/shell_navigation.dart';
 import 'package:xmu_hub/app/retained_tab_viewport.dart';
+import 'package:xmu_hub/core/logging/route_log_observer.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/login_page.dart';
@@ -174,12 +175,16 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     );
   }
 
+  late final Map<AppDestination, AppRouteLogObserver> _routeLogObservers = {
+    for (final d in AppDestination.values) d: AppRouteLogObserver(scope: d.name),
+  };
+
   Widget _tabNavigator(AppDestination d, WidgetBuilder page) {
     return ShellTabDestination(
       destination: d,
       child: Navigator(
         key: _navKeys[d]!,
-        observers: [_routeObservers[d]!],
+        observers: [_routeObservers[d]!, _routeLogObservers[d]!],
         onGenerateRoute: (settings) {
           return AppPageRoutes.buildRoot<void>(
             (context) {

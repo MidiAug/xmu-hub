@@ -83,14 +83,13 @@ class TodayHomePage extends ConsumerWidget {
         )
         .toList(growable: false);
 
+    final cachedValue = cached.valueOrNull;
     return TodayHomeView(
-      data:
-          (cached.isLoading ? null : cached.valueOrNull) ??
-          const CampusCachedData(),
+      data: cachedValue ?? const CampusCachedData(),
       now: now,
       upcomingExams: upcomingExams,
       signedIn: auth.isSignedIn,
-      loading: auth.isSignedIn && cached.isLoading,
+      loading: auth.isSignedIn && cached.isLoading && !cached.hasValue,
       scheduleSyncing: scheduleSyncing,
       accountName: auth.profile?.name,
       hasUpdate: hasUpdate,

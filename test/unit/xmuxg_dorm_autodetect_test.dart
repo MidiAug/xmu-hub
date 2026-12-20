@@ -96,18 +96,49 @@ void main() {
     expect(dorm.bedNumber, '2');
   });
 
-  test('matchAreaHint and matchBuilding resolve xmuxg dorm uniquely', () {
+  test('matchAreaHint and matchBuilding resolve real elec.xmu.edu.cn options', () {
     const areas = [
-      CardChoice('1', '思明校区-芙蓉园区'),
-      CardChoice('2', '翔安校区-笃行园区'),
-      CardChoice('3', '翔安校区-映雪园区'),
+      CardChoice('01', '思明校区芙蓉区'),
+      CardChoice('08', '海韵学生公寓'),
+      CardChoice('09', '曾厝安学生公寓'),
+      CardChoice('23', '漳州校区笃行园'),
+      CardChoice('33', '翔安校区芙蓉区'),
+      CardChoice('40', '翔安笃行区'),
+      CardChoice('41', '翔安丰庭区'),
+      CardChoice('52', '翔安校区映雪区'),
     ];
-    final matchedArea = ElectricityClient.matchAreaHint(
-      areas,
-      campus: '翔安校区',
-      area: '笃行园区',
+    expect(
+      ElectricityClient.matchAreaHint(
+        areas,
+        campus: '翔安校区',
+        area: '笃行园区',
+      )?.id,
+      '40',
     );
-    expect(matchedArea?.id, '2');
+    expect(
+      ElectricityClient.matchAreaHint(
+        areas,
+        campus: '思明校区',
+        area: '芙蓉园区',
+      )?.id,
+      '01',
+    );
+    expect(
+      ElectricityClient.matchAreaHint(
+        areas,
+        campus: '思明校区',
+        area: '海韵二期',
+      )?.id,
+      '08',
+    );
+    expect(
+      ElectricityClient.matchAreaHint(
+        areas,
+        campus: '翔安校区',
+        area: '映雪园区',
+      )?.id,
+      '52',
+    );
 
     const buildings = [
       CardChoice('b1', '笃行1号'),

@@ -176,11 +176,20 @@ class ElectricityClient {
     required String campus,
     required String area,
   }) {
-    String clean(String value) => value
-        .replaceAll(RegExp(r'[\s\-_/（）()]'), '')
-        .replaceAll('学生公寓', '')
-        .replaceAll('校区', '')
-        .replaceAll('园区', '');
+    String clean(String value) {
+      var text = value
+          .replaceAll(RegExp(r'[\s\-_/（）()]'), '')
+          .replaceAll('学生公寓', '')
+          .replaceAll('公寓', '')
+          .replaceAll('校区', '')
+          .replaceAll('园区', '')
+          .replaceAll(RegExp(r'[一二三四]期'), '');
+      if (text.length > 2 && (text.endsWith('区') || text.endsWith('园'))) {
+        text = text.substring(0, text.length - 1);
+      }
+      return text;
+    }
+
     final targetArea = clean(area);
     final targetCampus = clean(campus);
     if (targetArea.isEmpty) return null;

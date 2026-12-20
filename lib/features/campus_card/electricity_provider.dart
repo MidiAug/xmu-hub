@@ -127,24 +127,47 @@ class ElectricityNotifier
       uid,
       () async => isCurrent(revision),
     );
-    if (!isCurrent(revision) || dorm == null) return null;
+    if (!isCurrent(revision)) return null;
+    if (dorm == null) {
+      AppLog.event(
+        'electricity.dorm.autodetect_skip',
+        fields: {'step': 'resolver_null'},
+      );
+      return null;
+    }
     final doorNumber = dorm.roomNumber;
-    if (doorNumber == null) return null;
+    if (doorNumber == null) {
+      AppLog.event(
+        'electricity.dorm.autodetect_skip',
+        fields: {'step': 'room_number_invalid'},
+      );
+      return null;
+    }
 
     final client = ref.read(electricityClientFactoryProvider)();
     client.identityGuard = () async => isCurrent(revision);
+    var step = 'areas';
     try {
       final areaChoices = await client.areas();
       if (!isCurrent(revision)) return null;
+      step = 'match_area';
       final area = ElectricityClient.matchAreaHint(
         areaChoices,
         campus: dorm.campus,
         area: dorm.area,
       );
-      if (area == null) return null;
+      if (area == null) {
+        AppLog.event(
+          'electricity.dorm.autodetect_skip',
+          fields: {'step': 'area_miss', 'areaCount': areaChoices.length},
+        );
+        return null;
+      }
 
+      step = 'buildings';
       final buildingChoices = await client.buildings(area);
       if (!isCurrent(revision)) return null;
+      step = 'match_building';
       final building = ElectricityClient.matchBuilding(
         buildingChoices,
         CardChoice('', dorm.building),
@@ -156,6 +179,7 @@ class ElectricityNotifier
         id: doorNumber,
         name: doorNumber,
       );
+      step = 'read';
       final reading = await client.read(room);
       if (!isCurrent(revision)) return null;
       await rememberElectricRoom(CardElectricRoomKind.personal, reading);
@@ -167,7 +191,7 @@ class ElectricityNotifier
       AppLog.event(
         'electricity.dorm.autodetect_match_failed',
         level: 'W',
-        fields: {'errorType': e.runtimeType.toString()},
+        fields: {'step': step, 'errorType': e.runtimeType.toString()},
       );
       return null;
     } finally {

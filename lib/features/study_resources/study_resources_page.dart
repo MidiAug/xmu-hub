@@ -87,6 +87,51 @@ class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage>
     );
   }
 
+  Future<void> _showMirrorRouteSheet() async {
+    await showAppAdaptiveModal<void>(
+      context: context,
+      title: 'GitHub 访问线路',
+      subtitle: '选择打开公开资料仓库与下载文件时使用的线路',
+      desktopMaxWidth: 440,
+      mobileMaxHeightFraction: 0.65,
+      builder: (modalContext) {
+        final current = ref.read(studyResourcePrefsProvider).mirrorMode;
+        final p = AppPalette.of(modalContext);
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: SafeArea(
+            top: false,
+            child: SettingsSection(
+              padTop: false,
+              children: [
+                for (final mode in StudyMirrorMode.values)
+                  SettingsRow(
+                    title: mode.label,
+                    subtitle: mode.description,
+                    trailing: current == mode
+                        ? Icon(AppIcons.check, size: 17, color: p.primary)
+                        : null,
+                    onTap: () {
+                      Navigator.of(modalContext).pop();
+                      if (mode == StudyMirrorMode.custom) {
+                        unawaited(_configureCustomMirror());
+                      } else {
+                        unawaited(
+                          ref
+                              .read(studyResourcePrefsProvider.notifier)
+                              .setMirrorMode(mode),
+                        );
+                      }
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _configureCustomMirror() async {
     final current = ref.read(studyResourcePrefsProvider).customMirrorPrefix;
     final controller = TextEditingController(text: current);
@@ -251,6 +296,12 @@ class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage>
         tooltip: '更多操作',
         actions: [
           AppMenuAction(
+            'mirror',
+            'GitHub 访问线路',
+            icon: AppIcons.downloadRoute,
+            subtitle: '当前：${prefs.mirrorMode.label}',
+          ),
+          AppMenuAction(
             'github',
             githubAuth.isBound ? '@${githubAuth.login}' : '绑定 GitHub',
             icon: AppIcons.person,
@@ -267,6 +318,8 @@ class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage>
         ],
         onSelected: (action) {
           switch (action) {
+            case 'mirror':
+              unawaited(_showMirrorRouteSheet());
             case 'github':
               unawaited(showGithubBindDialog(context, ref));
             case 'refresh':
@@ -294,65 +347,28 @@ class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage>
                     AppSpace.pageXOf(context) + 72,
                   ),
               children: [
-            LayoutBuilder(
-              builder: (context, bounds) {
-                final narrow = bounds.maxWidth < 560;
-                final searchField = AppSearchField(
-                  key: const ValueKey('study-resources-search-field'),
-                  controller: _query,
-                  hintText: '搜索仓库、课程、专业或关键词，例如软工、往年卷、LaTeX',
-                  onChanged: (_) => setState(() {}),
-                );
-                final mirrorSelect = AppShellSelect<StudyMirrorMode>(
-                  value: prefs.mirrorMode,
-                  items: StudyMirrorMode.values,
-                  labelOf: (m) => '线路 ${m.label}',
-                  menuLabelOf: (m) => m.label,
-                  menuSubtitleOf: (m) => m.description,
-                  menuTitle: 'GitHub 访问线路',
-                  onChanged: (mode) {
-                    if (mode == StudyMirrorMode.custom) {
-                      unawaited(_configureCustomMirror());
-                    } else {
-                      unawaited(
-                        ref
-                            .read(studyResourcePrefsProvider.notifier)
-                            .setMirrorMode(mode),
-                      );
-                    }
-                  },
-                );
-                if (narrow) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      searchField,
-                      const SizedBox(height: AppSpace.sm),
-                      Row(
-                        children: [
-                          mirrorSelect,
-                          if (widget.embedded) ...[
-                            const Spacer(),
-                            ...actions,
-                          ],
-                        ],
-                      ),
-                    ],
-                  );
-                }
-                return Row(
-                  children: [
-                    Expanded(child: searchField),
-                    const SizedBox(width: AppSpace.sm),
-                    mirrorSelect,
-                    if (widget.embedded) ...[
-                      const SizedBox(width: AppSpace.xs),
-                      ...actions,
-                    ],
-                  ],
-                );
-              },
-            ),
+            if (widget.embedded)
+              Row(
+                children: [
+                  Expanded(
+                    child: AppSearchField(
+                      key: const ValueKey('study-resources-search-field'),
+                      controller: _query,
+                      hintText: '搜索仓库、课程、专业或关键词，例如软工、往年卷、LaTeX',
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.xs),
+                  ...actions,
+                ],
+              )
+            else
+              AppSearchField(
+                key: const ValueKey('study-resources-search-field'),
+                controller: _query,
+                hintText: '搜索仓库、课程、专业或关键词，例如软工、往年卷、LaTeX',
+                onChanged: (_) => setState(() {}),
+              ),
             const SizedBox(height: AppSpace.md),
             AppFilterBar<StudyResourceCategory>(
               value: _category,

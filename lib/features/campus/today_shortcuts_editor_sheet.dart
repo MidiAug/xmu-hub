@@ -123,26 +123,33 @@ class TodayShortcutsEditorBody extends ConsumerWidget {
           ),
         ),
         Divider(height: 1, thickness: 1, color: p.divider),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              AppButton(
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Center(
+              child: TextButton(
                 key: const ValueKey('today-shortcuts-reset'),
-                label: '恢复默认',
-                kind: AppButtonKind.quiet,
-                compact: true,
                 onPressed: controller.resetDefault,
+                style: TextButton.styleFrom(
+                  foregroundColor: p.muted,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  minimumSize: Size(0, AppDensity.controlHeight(context)),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(AppIcons.refresh, size: 15),
+                    SizedBox(width: 6),
+                    Text('恢复默认'),
+                  ],
+                ),
               ),
-              const SizedBox(width: AppSpace.sm),
-              AppButton(
-                label: '完成',
-                kind: AppButtonKind.primary,
-                compact: true,
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-            ],
+            ),
           ),
         ),
       ],

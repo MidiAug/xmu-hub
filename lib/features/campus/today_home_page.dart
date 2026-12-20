@@ -250,11 +250,13 @@ class TodayHomeView extends StatelessWidget {
     final stackGap = AppSpace.stackOf(context);
     final touch = AppMobileUi.useTouchChrome(context);
     final subtitle = formatTodayDateHeader(now, schedule: data.schedule);
+    final siblingGap = touch ? 14.0 : stackGap;
+    const sectionGap = 24.0;
 
     return PageScaffold(
       title: '今日',
       subtitle: subtitle,
-      compactHeader: touch,
+      showHeader: !touch,
       trailing: touch
           ? null
           : (onSearch == null
@@ -272,7 +274,12 @@ class TodayHomeView extends StatelessWidget {
             final wide = constraints.maxWidth >= _wideBreakpoint;
             final pagePadding =
                 contentInsets +
-                EdgeInsets.fromLTRB(padX, AppSpace.sm, padX, AppSpace.xxl);
+                EdgeInsets.fromLTRB(
+                  padX,
+                  touch ? 14 : AppSpace.sm,
+                  padX,
+                  AppSpace.xxl,
+                );
 
             if (!signedIn) {
               return SingleChildScrollView(
@@ -281,8 +288,12 @@ class TodayHomeView extends StatelessWidget {
                   key: const ValueKey('today-signed-out'),
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (touch) ...[
+                      _MobileEditorialDateHeader(subtitle: subtitle),
+                      const SizedBox(height: 16),
+                    ],
                     _SignedOutHeroCard(onSignIn: onSignIn),
-                    SizedBox(height: stackGap),
+                    const SizedBox(height: sectionGap),
                     _QuickActionsStrip(
                       shortcuts: shortcuts,
                       resolveTap: _resolveShortcutTap,
@@ -332,7 +343,7 @@ class TodayHomeView extends StatelessWidget {
                   onOpenHomework: onOpenHomework,
                 ),
                 if (hasExams) ...[
-                  SizedBox(height: stackGap),
+                  SizedBox(height: siblingGap),
                   _UpcomingExamsCard(
                     exams: upcomingExams,
                     now: now,
@@ -359,7 +370,7 @@ class TodayHomeView extends StatelessWidget {
                     linkKey: const ValueKey('today-open-homework'),
                     onPressed: onHomework,
                   ),
-                SizedBox(height: stackGap),
+                SizedBox(height: siblingGap),
                 if (hasExams)
                   _UpcomingExamsCard(
                     exams: upcomingExams,
@@ -381,28 +392,37 @@ class TodayHomeView extends StatelessWidget {
             if (wide) {
               return SingleChildScrollView(
                 padding: pagePadding,
-                child: Row(
-                  key: const ValueKey('today-wide-layout'),
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      flex: 11,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          courseHero,
-                          SizedBox(height: stackGap),
-                          quickActions,
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.xl),
-                    Expanded(
-                      flex: 10,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: taskWidgets,
-                      ),
+                    if (touch) ...[
+                      _MobileEditorialDateHeader(subtitle: subtitle),
+                      const SizedBox(height: 16),
+                    ],
+                    Row(
+                      key: const ValueKey('today-wide-layout'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 11,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              courseHero,
+                              const SizedBox(height: sectionGap),
+                              quickActions,
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.xl),
+                        Expanded(
+                          flex: 10,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: taskWidgets,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -415,10 +435,14 @@ class TodayHomeView extends StatelessWidget {
                 key: const ValueKey('today-compact-layout'),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (touch) ...[
+                    _MobileEditorialDateHeader(subtitle: subtitle),
+                    const SizedBox(height: 16),
+                  ],
                   courseHero,
-                  SizedBox(height: stackGap),
+                  const SizedBox(height: sectionGap),
                   ...taskWidgets,
-                  SizedBox(height: stackGap),
+                  const SizedBox(height: sectionGap),
                   quickActions,
                 ],
               ),
@@ -430,8 +454,50 @@ class TodayHomeView extends StatelessWidget {
   }
 }
 
-/// Unified modern surface for Today dashboard cards: clean hairline rim,
-/// soft layered ambient shadow, and optional subtle porcelain tint for active hero.
+/// Editorial mobile date header: bold date beside calm muted weekday & week.
+class _MobileEditorialDateHeader extends StatelessWidget {
+  const _MobileEditorialDateHeader({required this.subtitle});
+
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final splitAt = subtitle.indexOf(' ');
+    final datePart = splitAt > 0 ? subtitle.substring(0, splitAt) : subtitle;
+    final metaPart = splitAt > 0 ? subtitle.substring(splitAt) : '';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: datePart,
+              style: AppTypography.cardTitle.copyWith(
+                fontSize: 22,
+                height: 1.2,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
+                color: p.ink,
+              ),
+            ),
+            if (metaPart.isNotEmpty)
+              TextSpan(
+                text: metaPart,
+                style: AppTypography.control.copyWith(color: p.muted),
+              ),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+}
+
+/// Unified calm surface for Today dashboard cards: hairline border,
+/// single soft ambient shadow, and optional porcelain tint for active hero.
 class _TodayCardSurface extends StatelessWidget {
   const _TodayCardSurface({
     super.key,
@@ -470,23 +536,17 @@ class _TodayCardSurface extends StatelessWidget {
               ? p.borderStrong
               : accentTint
               ? p.heroRim
-              : p.surfaceBorder,
+              : p.divider.withValues(alpha: 0.65),
         ),
         boxShadow: highContrast
             ? null
             : [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: p.isDark ? 0.24 : 0.05),
-                  blurRadius: 20,
-                  spreadRadius: -4,
-                  offset: const Offset(0, 6),
-                ),
-                BoxShadow(
                   color: Colors.black.withValues(
-                    alpha: p.isDark ? 0.12 : 0.025,
+                    alpha: p.isDark ? 0.22 : 0.035,
                   ),
-                  blurRadius: 3,
-                  offset: const Offset(0, 1),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
                 ),
               ],
       ),
@@ -514,15 +574,19 @@ class _SignedOutHeroCard extends StatelessWidget {
           Text(
             '登录厦大账号，开启今日概览',
             style: AppTypography.cardTitle.copyWith(
-              fontSize: 19,
+              height: 1.25,
               fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
               color: p.ink,
             ),
           ),
           const SizedBox(height: AppSpace.xs),
           Text(
             '自动汇总今日课程、教室位置、待办作业与近期考试安排',
-            style: AppTypography.body.copyWith(color: p.muted),
+            style: AppTypography.control.copyWith(
+              fontWeight: FontWeight.w400,
+              color: p.muted,
+            ),
           ),
           if (onSignIn != null) ...[
             const SizedBox(height: AppSpace.lg),
@@ -586,7 +650,7 @@ class _TodayClassHeroCard extends StatelessWidget {
     return _TodayCardSurface(
       key: const ValueKey('today-class-hero'),
       accentTint: current != null,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -643,59 +707,32 @@ class _TodayClassHeroCard extends StatelessWidget {
           else if (calmCopy != null)
             _HeroCalmMessage(title: calmCopy.title, detail: calmCopy.subtitle)
           else ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            AppTruncatedText(
+              primary!.title,
+              key: const ValueKey('today-hero-course-title'),
+              style: AppTypography.cardTitle.copyWith(
+                height: 1.25,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.3,
+                color: p.ink,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 14,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Container(
-                    width: 3.5,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: current != null ? p.primary : p.success,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
+                _MetaChip(
+                  icon: AppIcons.clock,
+                  label:
+                      '${_formatHm(primary.start)}–${_formatHm(primary.end)}',
+                  highlight: current != null,
+                  tabular: true,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppTruncatedText(
-                        primary!.title,
-                        key: const ValueKey('today-hero-course-title'),
-                        style: AppTypography.cardTitle.copyWith(
-                          fontSize: 19,
-                          height: 1.25,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.25,
-                          color: p.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          _MetaChip(
-                            icon: AppIcons.clock,
-                            label:
-                                '${_formatHm(primary.start)}–${_formatHm(primary.end)}',
-                            highlight: current != null,
-                            tabular: true,
-                          ),
-                          _MetaChip(
-                            icon: AppIcons.location,
-                            label: primary.room.isEmpty
-                                ? '教室未提供'
-                                : primary.room,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                _MetaChip(
+                  icon: AppIcons.location,
+                  label: primary.room.isEmpty ? '教室未提供' : primary.room,
                 ),
               ],
             ),
@@ -704,7 +741,7 @@ class _TodayClassHeroCard extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(99),
                 child: SizedBox(
-                  height: 3.5,
+                  height: 4,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -720,68 +757,49 @@ class _TodayClassHeroCard extends StatelessWidget {
               ),
             ],
             if (secondary != null) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Divider(height: 1, thickness: 1, color: p.divider),
-              const SizedBox(height: 12),
-              Row(
+              const SizedBox(height: 14),
+              Column(
                 key: const ValueKey('today-hero-secondary-class'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.insetSurface,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      current != null ? '随后' : '之后',
-                      style: AppTypography.caption.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                  Text(
+                    current != null ? '随后' : '之后',
+                    style: AppTypography.control.copyWith(color: p.muted),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppTruncatedText(
+                          secondary.title,
+                          style: AppTypography.listTitle.copyWith(color: p.ink),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        '${_formatHm(secondary.start)}–${_formatHm(secondary.end)}',
+                        style: AppTypography.tabular(
+                          AppTypography.control.copyWith(color: p.muted),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (secondary.room.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      secondary.room,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.control.copyWith(
+                        fontWeight: FontWeight.w400,
                         color: p.muted,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: AppTruncatedText(
-                      secondary.title,
-                      style: AppTypography.body.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${_formatHm(secondary.start)}–${_formatHm(secondary.end)}',
-                    style: AppTypography.caption.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: p.muted,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
+                  ],
                 ],
               ),
-              if (secondary.room.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Padding(
-                  padding: const EdgeInsets.only(left: 44),
-                  child: Text(
-                    secondary.room,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption.copyWith(
-                      fontSize: 12,
-                      color: p.muted,
-                    ),
-                  ),
-                ),
-              ],
             ],
           ],
         ],
@@ -834,9 +852,8 @@ class _LiveStatusEyebrow extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               label,
-              style: AppTypography.caption.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+              style: AppTypography.control.copyWith(
+                fontWeight: FontWeight.w600,
                 color: color,
               ),
             ),
@@ -844,10 +861,10 @@ class _LiveStatusEyebrow extends StatelessWidget {
         ),
         Text(
           trailing,
-          style: AppTypography.caption.copyWith(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: glow ? color.withValues(alpha: 0.85) : p.muted,
+          style: AppTypography.tabular(
+            AppTypography.control.copyWith(
+              color: glow ? color.withValues(alpha: 0.85) : p.muted,
+            ),
           ),
         ),
       ],
@@ -870,15 +887,19 @@ class _HeroCalmMessage extends StatelessWidget {
         Text(
           title,
           style: AppTypography.cardTitle.copyWith(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
+            height: 1.25,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
             color: p.ink,
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 6),
         Text(
           detail,
-          style: AppTypography.body.copyWith(fontSize: 13, color: p.muted),
+          style: AppTypography.control.copyWith(
+            fontWeight: FontWeight.w400,
+            color: p.muted,
+          ),
         ),
       ],
     );
@@ -902,22 +923,16 @@ class _MetaChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final fg = highlight ? p.primary : p.muted;
+    final style = AppTypography.control.copyWith(
+      fontWeight: highlight ? FontWeight.w600 : FontWeight.w500,
+      color: highlight ? p.primary : p.inkBody,
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 13.5, color: fg),
+        Icon(icon, size: 14, color: fg),
         const SizedBox(width: 5),
-        Text(
-          label,
-          style: AppTypography.body.copyWith(
-            fontSize: 13,
-            fontWeight: highlight ? FontWeight.w600 : FontWeight.w500,
-            color: highlight ? p.primary : p.inkBody,
-            fontFeatures: tabular
-                ? const [FontFeature.tabularFigures()]
-                : null,
-          ),
-        ),
+        Text(label, style: tabular ? AppTypography.tabular(style) : style),
       ],
     );
   }
@@ -949,18 +964,18 @@ class _QuickActionsStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final highContrast = MediaQuery.highContrastOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
             Expanded(
-              child: Text(
-                '快捷入口',
-                style: AppTypography.caption.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: p.muted,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Text(
+                  '快捷入口',
+                  style: AppTypography.listTitle.copyWith(color: p.ink),
                 ),
               ),
             ),
@@ -973,33 +988,40 @@ class _QuickActionsStrip extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         if (shortcuts.isEmpty)
-          _TodayCardSurface(
+          DecoratedBox(
             key: const ValueKey('today-quick-actions'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '暂未添加快捷入口',
-                    style: AppTypography.caption.copyWith(
-                      fontSize: 13,
-                      color: p.muted,
+            decoration: BoxDecoration(
+              color: p.insetSurface,
+              borderRadius: BorderRadius.circular(14),
+              border: highContrast ? Border.all(color: p.borderStrong) : null,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '暂未添加快捷入口',
+                      style: AppTypography.control.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: p.muted,
+                      ),
                     ),
                   ),
-                ),
-                AppTextLink(
-                  '添加',
-                  key: const ValueKey('today-add-shortcuts'),
-                  icon: null,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
+                  AppTextLink(
+                    '添加',
+                    key: const ValueKey('today-add-shortcuts'),
+                    icon: null,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    onPressed: onEdit ?? () {},
                   ),
-                  onPressed: onEdit ?? () {},
-                ),
-              ],
+                ],
+              ),
             ),
           )
         else
@@ -1054,9 +1076,10 @@ class _QuickActionPill extends StatelessWidget {
             ? null
             : [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: p.isDark ? 0.20 : 0.04),
+                  color: Colors.black.withValues(
+                    alpha: p.isDark ? 0.20 : 0.035,
+                  ),
                   blurRadius: 14,
-                  spreadRadius: -3,
                   offset: const Offset(0, 4),
                 ),
               ],
@@ -1068,7 +1091,7 @@ class _QuickActionPill extends StatelessWidget {
         hoverColor: p.hover,
         pressedColor: p.cardHover,
         borderRadius: BorderRadius.circular(16),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
             AppServiceSymbol(icon: icon, size: 34, tone: tone),
@@ -1080,24 +1103,19 @@ class _QuickActionPill extends StatelessWidget {
                 children: [
                   AppTruncatedText(
                     label,
-                    style: AppTypography.body.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: p.ink,
-                    ),
+                    style: AppTypography.listTitle.copyWith(color: p.ink),
                   ),
                   const SizedBox(height: 1),
                   AppTruncatedText(
                     hint,
-                    style: AppTypography.caption.copyWith(
-                      fontSize: 12,
+                    style: AppTypography.control.copyWith(
+                      fontWeight: FontWeight.w400,
                       color: p.muted,
                     ),
                   ),
                 ],
               ),
             ),
-            Icon(AppIcons.right, size: 13, color: p.subtle),
           ],
         ),
       ),
@@ -1127,7 +1145,7 @@ class _AllClearStrip extends StatelessWidget {
     };
     return _TodayCardSurface(
       key: const ValueKey('today-all-clear'),
-      radius: 18,
+      radius: 20,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
@@ -1148,11 +1166,7 @@ class _AllClearStrip extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: AppTypography.body.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: p.inkBody,
-              ),
+              style: AppTypography.control.copyWith(color: p.inkBody),
             ),
           ),
           const SizedBox(width: 8),
@@ -1192,23 +1206,30 @@ class _MinimalEmptyLinkStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    return _TodayCardSurface(
-      radius: 16,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              message,
-              style: AppTypography.caption.copyWith(
-                fontSize: 13,
-                color: p.muted,
+    final highContrast = MediaQuery.highContrastOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.insetSurface,
+        borderRadius: BorderRadius.circular(14),
+        border: highContrast ? Border.all(color: p.borderStrong) : null,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                message,
+                style: AppTypography.control.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: p.muted,
+                ),
               ),
             ),
-          ),
-          if (onPressed != null)
-            AppTextLink(linkLabel, key: linkKey, onPressed: onPressed!),
-        ],
+            if (onPressed != null)
+              AppTextLink(linkLabel, key: linkKey, onPressed: onPressed!),
+          ],
+        ),
       ),
     );
   }
@@ -1260,22 +1281,20 @@ class _PendingHomeworkCard extends StatelessWidget {
                   children: [
                     Text(
                       '待办作业',
-                      style: AppTypography.sectionTitle.copyWith(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: p.ink,
-                      ),
+                      style: AppTypography.listTitle.copyWith(color: p.ink),
                     ),
                     if (!loading && pending.isNotEmpty) ...[
-                      const SizedBox(width: AppSpace.xs),
-                      AppStatusBadge(
+                      const SizedBox(width: 6),
+                      Text(
                         activeCount > 0
                             ? '$activeCount'
                             : '$overdueOnlyCount 逾期',
-                        tone: activeCount > 0
-                            ? AppStatusTone.accent
-                            : AppStatusTone.warning,
-                        pill: true,
+                        style: AppTypography.tabular(
+                          AppTypography.listTitle.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: activeCount > 0 ? p.muted : p.warning,
+                          ),
+                        ),
                       ),
                     ],
                   ],
@@ -1304,7 +1323,10 @@ class _PendingHomeworkCard extends StatelessWidget {
                   HomeworkCacheCoverage.unknown => '打开作业查看待办',
                 },
                 key: const ValueKey('today-homework-empty'),
-                style: AppTypography.body.copyWith(color: p.muted),
+                style: AppTypography.control.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: p.muted,
+                ),
               ),
             )
           else ...[
@@ -1322,7 +1344,10 @@ class _PendingHomeworkCard extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 10, bottom: 2),
                 child: Text(
                   '还有 ${pending.length - visible.length} 项待办作业',
-                  style: AppTypography.caption.copyWith(color: p.muted),
+                  style: AppTypography.control.copyWith(
+                    fontWeight: FontWeight.w400,
+                    color: p.muted,
+                  ),
                 ),
               ),
             ],
@@ -1336,7 +1361,10 @@ class _PendingHomeworkCard extends StatelessWidget {
                   ? '部分课程尚未同步（已同步 ${data.homeworkCachedCourses}/${data.homeworkTotalCourses} 门）'
                   : '部分课程尚未同步',
               key: const ValueKey('today-homework-partial-notice'),
-              style: AppTypography.caption.copyWith(color: p.muted),
+              style: AppTypography.control.copyWith(
+                fontWeight: FontWeight.w400,
+                color: p.muted,
+              ),
             ),
           ],
         ],
@@ -1365,12 +1393,19 @@ class _HomeworkTodoTile extends StatelessWidget {
         due != null &&
         !overdue &&
         due.difference(now) <= const Duration(hours: 24);
+    final soon =
+        due != null &&
+        !overdue &&
+        !urgent &&
+        due.difference(now) <= const Duration(hours: 72);
     final deadline = _formatHomeworkDue(item, now);
-    final railColor = overdue
+    final deadlineColor = overdue
         ? p.danger
         : urgent
         ? p.warning
-        : p.primary.withValues(alpha: 0.45);
+        : soon
+        ? p.primary
+        : p.muted;
 
     return AppHoverSurface(
       key: ValueKey('today-homework-item-${item.id}'),
@@ -1380,52 +1415,36 @@ class _HomeworkTodoTile extends StatelessWidget {
       hoverColor: p.hover,
       pressedColor: p.cardHover,
       borderRadius: BorderRadius.circular(12),
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 11),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 3,
-            height: 28,
-            decoration: BoxDecoration(
-              color: railColor,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppTruncatedText(
                   item.title.trim().isEmpty ? '未命名作业' : item.title,
-                  style: AppTypography.body.copyWith(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: p.ink,
-                  ),
+                  style: AppTypography.listTitle.copyWith(color: p.ink),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 AppTruncatedText(
                   item.courseName.trim().isEmpty ? '课程作业' : item.courseName,
-                  style: AppTypography.caption.copyWith(
-                    fontSize: 13,
+                  style: AppTypography.control.copyWith(
+                    fontWeight: FontWeight.w400,
                     color: p.muted,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 10),
-          AppStatusBadge(
+          const SizedBox(width: 12),
+          Text(
             deadline,
-            tone: overdue
-                ? AppStatusTone.danger
-                : urgent
-                ? AppStatusTone.warning
-                : AppStatusTone.neutral,
+            style: AppTypography.tabular(
+              AppTypography.control.copyWith(color: deadlineColor),
+            ),
           ),
-          const SizedBox(width: 4),
-          Icon(AppIcons.right, size: 13, color: p.subtle),
         ],
       ),
     );
@@ -1461,11 +1480,7 @@ class _UpcomingExamsCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '近期考试',
-                  style: AppTypography.sectionTitle.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: p.ink,
-                  ),
+                  style: AppTypography.listTitle.copyWith(color: p.ink),
                 ),
               ),
               if (onAgenda != null)
@@ -1483,7 +1498,10 @@ class _UpcomingExamsCard extends StatelessWidget {
               child: Text(
                 '近期暂无考试安排',
                 key: const ValueKey('today-exams-empty'),
-                style: AppTypography.body.copyWith(color: p.muted),
+                style: AppTypography.control.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: p.muted,
+                ),
               ),
             )
           else
@@ -1525,7 +1543,7 @@ class _ExamAgendaTile extends StatelessWidget {
       hoverColor: p.hover,
       pressedColor: p.cardHover,
       borderRadius: BorderRadius.circular(12),
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 11),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -1536,7 +1554,7 @@ class _ExamAgendaTile extends StatelessWidget {
               color: emphasize ? p.dangerSoft : p.insetSurface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: emphasize ? p.dangerRim : p.surfaceBorder,
+                color: emphasize ? p.dangerRim : p.divider.withValues(alpha: 0.65),
               ),
             ),
             child: Column(
@@ -1544,22 +1562,20 @@ class _ExamAgendaTile extends StatelessWidget {
               children: [
                 Text(
                   '${start.month}月',
-                  style: AppTypography.caption.copyWith(
-                    fontSize: 10,
+                  style: AppTypography.control.copyWith(
                     height: 1.1,
-                    fontWeight: FontWeight.w600,
                     color: emphasize ? p.danger : p.muted,
                   ),
                 ),
                 const SizedBox(height: 1),
                 Text(
                   '${start.day}',
-                  style: AppTypography.body.copyWith(
-                    fontSize: 16,
-                    height: 1.1,
-                    fontWeight: FontWeight.w700,
-                    color: p.ink,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                  style: AppTypography.tabular(
+                    AppTypography.listTitle.copyWith(
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: p.ink,
+                    ),
                   ),
                 ),
               ],
@@ -1572,34 +1588,31 @@ class _ExamAgendaTile extends StatelessWidget {
               children: [
                 AppTruncatedText(
                   item.title,
-                  style: AppTypography.body.copyWith(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: p.ink,
-                  ),
+                  style: AppTypography.listTitle.copyWith(color: p.ink),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   '${_formatHm(start)}–${_formatHm(end)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.caption.copyWith(
-                    fontSize: 13,
-                    color: p.muted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                  style: AppTypography.tabular(
+                    AppTypography.control.copyWith(
+                      fontWeight: FontWeight.w400,
+                      color: p.muted,
+                    ),
                   ),
                 ),
                 if (item.location.trim().isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      Icon(AppIcons.location, size: 12, color: p.subtle),
+                      Icon(AppIcons.location, size: 13, color: p.subtle),
                       const SizedBox(width: 4),
                       Expanded(
                         child: AppTruncatedText(
                           item.location,
-                          style: AppTypography.caption.copyWith(
-                            fontSize: 12,
+                          style: AppTypography.control.copyWith(
+                            fontWeight: FontWeight.w400,
                             color: p.muted,
                           ),
                         ),
@@ -1610,10 +1623,14 @@ class _ExamAgendaTile extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          AppStatusBadge(
+          const SizedBox(width: 12),
+          Text(
             countdown,
-            tone: emphasize ? AppStatusTone.warning : AppStatusTone.neutral,
+            style: AppTypography.tabular(
+              AppTypography.control.copyWith(
+                color: emphasize ? p.warning : p.muted,
+              ),
+            ),
           ),
         ],
       ),

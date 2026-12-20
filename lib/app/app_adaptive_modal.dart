@@ -85,6 +85,7 @@ Future<T?> showAppInspector<T>({
   String? subtitle,
   List<Widget> headerActions = const [],
   double desktopWidth = 460,
+  bool mobileExpandBody = true,
   bool barrierDismissible = true,
   required WidgetBuilder builder,
 }) {
@@ -98,7 +99,7 @@ Future<T?> showAppInspector<T>({
       subtitle: subtitle,
       headerActions: headerActions,
       maxHeightFraction: 0.92,
-      expandBody: true,
+      expandBody: mobileExpandBody,
       barrierDismissible: barrierDismissible,
       builder: builder,
     );
@@ -308,7 +309,7 @@ Future<T?> _showAdaptiveSheet<T>({
               if (expandBody)
                 Expanded(child: Builder(builder: builder))
               else
-                Flexible(child: Builder(builder: builder)),
+                Flexible(fit: FlexFit.loose, child: Builder(builder: builder)),
             ],
           ),
         ),

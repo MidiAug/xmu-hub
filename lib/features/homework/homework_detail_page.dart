@@ -34,6 +34,7 @@ class HomeworkDetailPage extends ConsumerWidget {
     return showAppInspector<void>(
       context: context,
       title: '作业详情',
+      mobileExpandBody: false,
       builder: (_) => HomeworkDetailPage(
         seed: seed,
         inInspector: true,
@@ -97,81 +98,89 @@ class HomeworkDetailPage extends ConsumerWidget {
     }
 
     Widget buildBody(EdgeInsets contentInsets) {
+      final bottomInset = MediaQuery.paddingOf(context).bottom;
       final pad = inInspector
-          ? const EdgeInsets.fromLTRB(20, AppSpace.md, 20, AppSpace.xl)
+          ? EdgeInsets.fromLTRB(20, AppSpace.md, 20, AppSpace.xl + bottomInset)
           : contentInsets +
               EdgeInsets.fromLTRB(pageX, AppSpace.md, pageX, AppSpace.xl);
+      final errorPad = inInspector
+          ? EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset)
+          : contentInsets + EdgeInsets.all(pageX);
+      Widget scrollContent(EdgeInsets padding, List<Widget> children) {
+        if (inInspector) {
+          return SingleChildScrollView(
+            padding: padding,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          );
+        }
+        return ListView(padding: padding, children: children);
+      }
+
       return async.when(
         skipLoadingOnReload: async.hasValue,
         skipLoadingOnRefresh: async.hasValue,
-        loading: () => ListView(
-          padding: pad,
-          children: [
-            _DetailBody(
-              item: seed,
-              loadingDetail: true,
-              inInspector: inInspector,
-              onOpenCourse: openCourseAction(seed),
+        loading: () => scrollContent(pad, [
+          _DetailBody(
+            item: seed,
+            loadingDetail: true,
+            inInspector: inInspector,
+            onOpenCourse: openCourseAction(seed),
+          ),
+        ]),
+        error: (e, _) => scrollContent(errorPad, [
+          Panel(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '拉取失败',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: p.ink,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text('$e', style: TextStyle(color: p.muted)),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () =>
+                      ref.invalidate(homeworkDetailProvider(key)),
+                  child: const Text('重试'),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '以下为列表缓存摘要',
+                  style: TextStyle(fontSize: 12, color: p.muted),
+                ),
+              ],
             ),
-          ],
-        ),
-        error: (e, _) => ListView(
-          padding: inInspector
-              ? const EdgeInsets.all(20)
-              : contentInsets + EdgeInsets.all(pageX),
-          children: [
-            Panel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '拉取失败',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: p.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('$e', style: TextStyle(color: p.muted)),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () =>
-                        ref.invalidate(homeworkDetailProvider(key)),
-                    child: const Text('重试'),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '以下为列表缓存摘要',
-                    style: TextStyle(fontSize: 12, color: p.muted),
-                  ),
-                ],
-              ),
-            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          _DetailBody(
+            item: seed,
+            inInspector: inInspector,
+            onOpenCourse: openCourseAction(seed),
+          ),
+        ]),
+        data: (item) => scrollContent(pad, [
+          _DetailBody(
+            item: item,
+            inInspector: inInspector,
+            onOpenCourse: openCourseAction(item),
+          ),
+          if (courseId == null || courseId <= 0) ...[
             const SizedBox(height: AppSpace.md),
-            _DetailBody(
-              item: seed,
-              inInspector: inInspector,
-              onOpenCourse: openCourseAction(seed),
+            Text(
+              '未提供课程信息，暂时无法查看该课全部作业。',
+              style: TextStyle(fontSize: 12, color: p.muted),
             ),
           ],
-        ),
-        data: (item) => ListView(
-          padding: pad,
-          children: [
-            _DetailBody(
-              item: item,
-              inInspector: inInspector,
-              onOpenCourse: openCourseAction(item),
-            ),
-            if (courseId == null || courseId <= 0) ...[
-              const SizedBox(height: AppSpace.md),
-              Text(
-                '未提供课程信息，暂时无法查看该课全部作业。',
-                style: TextStyle(fontSize: 12, color: p.muted),
-              ),
-            ],
-          ],
-        ),
+        ]),
       );
     }
 
@@ -209,10 +218,12 @@ class _DetailBody extends StatelessWidget {
         description.isNotEmpty || item.attachments.isNotEmpty;
     return Column(
       key: ValueKey('homework-detail-content-${item.id}'),
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Column(
           key: ValueKey('homework-detail-summary-${item.id}'),
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(

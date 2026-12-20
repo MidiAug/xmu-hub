@@ -4,9 +4,10 @@ import 'package:xmu_hub/core/network/request_failure.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'ta_models.dart';
 
-bool taIsMobile(BuildContext context) =>
-    AppMobileUi.useTouchChrome(context) ||
-    MediaQuery.sizeOf(context).width < 600;
+bool taIsMobile(BuildContext context) {
+  final platform = Theme.of(context).platform;
+  return platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+}
 
 class TaTag extends StatelessWidget {
   const TaTag(this.text, {super.key, this.color});
@@ -248,24 +249,27 @@ class TaAssignmentTimeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final baseStyle = Theme.of(context).textTheme.bodySmall ?? const TextStyle();
-    return Wrap(
-      spacing: 16,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    final times = assignment.timeMetrics;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        for (final time in assignment.timeMetrics)
+        for (var i = 0; i < times.length; i++) ...[
+          if (i > 0) const SizedBox(height: 2),
           Text(
-            '${time.$1} ${time.$2}',
+            '${times[i].$1} ${times[i].$2}',
             maxLines: 1,
             softWrap: false,
+            overflow: TextOverflow.ellipsis,
             style: baseStyle.copyWith(
-              color: time.$1 == '开放' ? p.muted : p.inkBody,
+              color: times[i].$1 == '开放' ? p.subtle : p.muted,
               fontSize: 12,
               height: 1.3,
-              fontWeight: time.$1 == '开放' ? null : FontWeight.w500,
+              fontWeight: times[i].$1 == '开放' ? null : FontWeight.w500,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
+        ],
       ],
     );
   }
@@ -302,7 +306,7 @@ class TaAssignmentSummaryBar extends StatelessWidget {
                 showGraded: showGraded,
               ),
               const SizedBox(width: 12),
-              Container(width: 1, height: 14, color: p.borderStrong),
+              Container(width: 1, height: 22, color: p.borderStrong),
               const SizedBox(width: 12),
               Flexible(child: TaAssignmentTimeRow(assignment: assignment)),
             ],

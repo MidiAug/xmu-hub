@@ -584,8 +584,14 @@ class _CampusLifeQuickRow extends ConsumerWidget {
                   badge: powerBadge,
                   badgeWarn: primaryLow,
                   hasValue: primaryPower != null,
-                  onPressed: () =>
-                      AppPageRoutes.push(context, const CampusCardPowerPage()),
+                  onPressed: () => AppPageRoutes.push(
+                    context,
+                    CampusCardPowerPage(
+                      initialKind: primaryIsShared
+                          ? CardElectricRoomKind.shared
+                          : CardElectricRoomKind.personal,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -597,8 +603,12 @@ class _CampusLifeQuickRow extends ConsumerWidget {
             balance: shared.balance,
             badge: sharedBadge,
             warn: sharedLow,
-            onPressed: () =>
-                AppPageRoutes.push(context, const CampusCardPowerPage()),
+            onPressed: () => AppPageRoutes.push(
+              context,
+              const CampusCardPowerPage(
+                initialKind: CardElectricRoomKind.shared,
+              ),
+            ),
           ),
         ],
       ],

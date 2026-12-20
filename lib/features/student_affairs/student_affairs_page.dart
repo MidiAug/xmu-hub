@@ -349,55 +349,29 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
   }
 
   Widget _buildProcessRow(BuildContext context, XmuxgProcessInstance item) {
-    final palette = AppPalette.of(context);
     final timeText = _formatTime(item.updateTime ?? item.createTime);
     final nodeText = item.currentNodeName?.trim();
     final msgText = item.lastMessage?.trim();
 
-    return SettingsRow(
-      leading: AppSettingsGlyph(
-        item.isRunning
-            ? AppSettingsGlyphKind.clock
-            : AppSettingsGlyphKind.fileText,
-      ),
+    return _StudentAffairsItemRow(
+      glyph: item.isRunning
+          ? AppSettingsGlyphKind.clock
+          : AppSettingsGlyphKind.fileText,
       title: item.displayTitle,
-      truncateTitle: true,
-      trailing: AppStatusBadge(
+      detailLines: [
+        if (nodeText != null && nodeText.isNotEmpty) '当前节点：$nodeText',
+        if (msgText != null && msgText.isNotEmpty) msgText,
+      ],
+      timeText: timeText,
+      badge: AppStatusBadge(
         item.statusLabel,
         tone: _processTone(item),
-      ),
-      subtitleWidget: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (nodeText != null && nodeText.isNotEmpty)
-            AppTruncatedText(
-              '当前节点：$nodeText',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: palette.muted),
-            ),
-          if (msgText != null && msgText.isNotEmpty)
-            AppTruncatedText(
-              msgText,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: palette.muted),
-            ),
-          if (timeText.isNotEmpty)
-            Text(
-              timeText,
-              style: Theme.of(
-                context,
-              ).textTheme.labelSmall?.copyWith(color: palette.muted),
-            ),
-        ],
       ),
       onTap: () => _openPortal(item.displayTitle, StudentAffairsClient.origin),
     );
   }
 
   Widget _buildTodos(BuildContext context, StudentAffairsSnapshot data) {
-    final palette = AppPalette.of(context);
     final q = _query.toLowerCase();
     final items = q.isEmpty
         ? data.todos
@@ -437,32 +411,17 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
       padTop: false,
       children: [
         for (final item in items)
-          SettingsRow(
-            leading: const AppSettingsGlyph(AppSettingsGlyphKind.bell),
+          _StudentAffairsItemRow(
+            glyph: AppSettingsGlyphKind.bell,
             title: item.displayTitle,
-            truncateTitle: true,
-            trailing: const AppStatusBadge(
+            detailLines: [
+              if ((item.nodeName ?? item.taskName)?.trim().isNotEmpty == true)
+                (item.nodeName ?? item.taskName)!.trim(),
+            ],
+            timeText: _formatTime(item.createTime),
+            badge: const AppStatusBadge(
               '待处理',
               tone: AppStatusTone.warning,
-            ),
-            subtitleWidget: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if ((item.nodeName ?? item.taskName)?.trim().isNotEmpty == true)
-                  AppTruncatedText(
-                    (item.nodeName ?? item.taskName)!.trim(),
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: palette.muted),
-                  ),
-                if (_formatTime(item.createTime).isNotEmpty)
-                  Text(
-                    _formatTime(item.createTime),
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelSmall?.copyWith(color: palette.muted),
-                  ),
-              ],
             ),
             onTap: () {
               final rawUrl = item.url?.trim();
@@ -566,6 +525,108 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
       truncateTitle: true,
       trailing: const Icon(AppIcons.externalLink, size: 16),
       onTap: uri == null ? null : () => _openPortal(item.name, uri),
+    );
+  }
+}
+
+class _StudentAffairsItemRow extends StatelessWidget {
+  const _StudentAffairsItemRow({
+    required this.glyph,
+    required this.title,
+    required this.detailLines,
+    required this.timeText,
+    required this.badge,
+    required this.onTap,
+  });
+
+  final AppSettingsGlyphKind glyph;
+  final String title;
+  final List<String> detailLines;
+  final String timeText;
+  final Widget badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final hasMeta = detailLines.isNotEmpty || timeText.isNotEmpty;
+
+    return Semantics(
+      button: true,
+      child: AppHoverSurface(
+        outlined: false,
+        quiet: true,
+        backgroundColor: Colors.transparent,
+        borderRadius: BorderRadius.zero,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        onTap: onTap,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox.square(
+              dimension: 24,
+              child: Center(
+                child: AppSettingsGlyph(
+                  glyph,
+                  size: 19,
+                  color: palette.muted,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppTruncatedText(
+                    title,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
+                      color: palette.ink,
+                    ),
+                  ),
+                  if (hasMeta) ...[
+                    const SizedBox(height: 4),
+                    for (var i = 0; i < detailLines.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 2),
+                      AppTruncatedText(
+                        detailLines[i],
+                        style: textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                          height: 1.35,
+                          color: palette.muted,
+                        ),
+                      ),
+                    ],
+                    if (timeText.isNotEmpty) ...[
+                      if (detailLines.isNotEmpty) const SizedBox(height: 2),
+                      Text(
+                        timeText,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: textTheme.labelSmall?.copyWith(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w400,
+                          height: 1.3,
+                          color: palette.subtle,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            badge,
+          ],
+        ),
+      ),
     );
   }
 }

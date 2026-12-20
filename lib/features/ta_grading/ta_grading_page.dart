@@ -464,7 +464,7 @@ class _TaCoursesState extends State<_TaCourses> {
                                         children: [
                                           titleWidget,
                                           if (item.timeMetrics.isNotEmpty) ...[
-                                            const SizedBox(height: 8),
+                                            const SizedBox(height: 6),
                                             TaAssignmentTimeRow(
                                               assignment: item,
                                             ),

@@ -14,7 +14,8 @@ import 'electricity_dashboard_widgets.dart';
 import 'electricity_provider.dart';
 
 class CampusCardPowerPage extends ConsumerStatefulWidget {
-  const CampusCardPowerPage({super.key});
+  const CampusCardPowerPage({super.key, this.initialKind});
+  final CardElectricRoomKind? initialKind;
   @override
   ConsumerState<CampusCardPowerPage> createState() =>
       _CampusCardPowerPageState();
@@ -37,6 +38,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
   @override
   void initState() {
     super.initState();
+    kind = widget.initialKind ?? CardElectricRoomKind.personal;
     unawaited(load());
   }
 
@@ -69,7 +71,11 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
       }
     }
     if (saved.isNotEmpty) {
-      selectSaved(saved.keys.first);
+      final preferred = widget.initialKind;
+      final target = preferred != null && saved.containsKey(preferred)
+          ? preferred
+          : (saved.containsKey(kind) ? kind : saved.keys.first);
+      selectSaved(target);
       final cached = ref.read(electricityProvider).valueOrNull;
       final active = cached?[kind];
       final needsSchemaRefresh =

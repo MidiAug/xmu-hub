@@ -46,6 +46,15 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
   Future<void> load() => perform(() async {
     saved = await ref.read(electricityProvider.notifier).savedElectricRooms();
     if (!current) return;
+    if (saved.isEmpty) {
+      final detected = await ref
+          .read(electricityProvider.notifier)
+          .autoDetectPersonalRoom();
+      if (!current) return;
+      if (detected != null) {
+        saved = {CardElectricRoomKind.personal: detected};
+      }
+    }
     if (saved.isNotEmpty) {
       selectSaved(saved.keys.first);
     } else {

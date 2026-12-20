@@ -42,6 +42,10 @@
     - 返回 `{ "state": true, "data": [...] }`。
   - **`GET /api/currentUser/menus`**（当前身份可见服务菜单树）：
     - 返回 `{ "state": true, "data": [{ "id", "code", "name", "url", "level", "sort", "subMenus": [...] }] }`（包含 `MESSAGE_BOX` 消息盒子 `/messageBox/myMessage`、`MENTALITY_RESERVATION` 心理预约、`WORK_STUDY` 勤工助学、`I_SIGN` i签到等）。
+  - **个人住宿信息只读链路（2026-12-20 实测验证，支持自动识别本人宿舍）**：
+    - 第一步：`GET /api/app/169/business/now?getFirst=true`（`学生动态管理系统`，兜底 `appId=493` `新生信息登记表`），从响应 `data["0"].business.id` 提取当前学年 `businessId`。
+    - 第二步：`GET /api/formEngine/business/<businessId>/myFormInstance`，遍历 `data.formData` 按 `title` 匹配 `校区`/`宿舍校区`、`园区`/`宿舍园区`、`楼栋`/`宿舍楼栋号`、`房间号`/`宿舍房间号`，取值路径为 `value.stringValue`。
+    - 字段格式特征：`校区` 为 4 字校区名，`园区` 为 4 字园区名，`楼栋` 为 4 字园区名 + 2 位楼号，`房间号` 为 8 位纯数字内部编码（`ssbh`），经核对**其末尾 4 位精确等于免登录电费查询站所需的 4 位门牌号**。
 
 ## 4. 尚未验证事项
 

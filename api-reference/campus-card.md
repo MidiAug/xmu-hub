@@ -36,7 +36,12 @@
 
 本地卡摘要按主账号/所选身份双重分区，5分钟内复用，手动更新尝试间隔15秒；失败不推进成功时间、不覆盖旧值。工具目录仅读本地摘要并标注“上次”，身份切换不保留旧金额。电费账户余额是钱包金额，不能当作宿舍剩余电量。工具摘要仅显示个人房间电费，不将公共客厅计入；真实余量未取得时显示“—”。
 
-企业微信的后续已解密抓包已确认 getMe 提供本人绑定宿舍，getPubRoom 提供公共客厅，syje 为剩余金额；其登录依赖企业微信授权和学校 JSESSIONID。当前生产日常查询改用下述学校免登录查询站，不依赖该会话，也不由学号推测宿舍。
+企业微信的后续已解密抓包（`https://elec-app.xmu.edu.cn`）已确认以下只读端点（登录依赖 `/auth/gettoken`、`/auth/getuser` 经企业微信 OAuth 换取 `JSESSIONID`）：
+- `GET /sdk/getMe`：返回 `{ id, xgh, xm, ssbh, room: { code, name, area, building, bding: { id, code, name, area, yq: { code, name, xq, xiaoQu } }, jssj, syje } }`；其中 `ssbh` 为 8 位纯数字房间编码，**其末尾 4 位与 4 位门牌号 `room.name` 完全一致**。
+- `GET /sdk/getPubRoom`：返回公共客厅同结构对象及余额 `syje`。
+- `GET /sdk/getRoom?ssbh=<id>` / `GET /sdk/getCdzd?ssbh=<id>`（充值账单）/ `GET /sdk/getXfzd?pageNumber=&pageSize=&ssbh=<id>`（日用电消费账单）/ `GET /sdk/dostat?start=&end=&ssbh=<id>`（区间统计）。
+- `GET /sdk/getXqList`、`GET /sdk/getAreaList?xq=<id>`、`GET /sdk/getBuildingList?area=<id>`（层级目录）。
+当前生产日常查询改用下述学校免登录查询站，不依赖企业微信会话，也不由学号推测宿舍；若需自动识别本人宿舍，可经统一身份认证从学工平台（见 `finance-and-xmuxg.md`）只读获取校区、园区、楼栋与 `ssbh` 末尾 4 位门牌号。
 
 用户手动核对的个人房间与公共客厅分开保存至 `campus_card_rooms_v1_<ownerId>_<userId>`；点击复用时重新核对房间，直接打开金额页，付款前可返回修改。记录不冒充学校绑定宿舍，清理远端数据一并清除此记录。
 

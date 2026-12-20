@@ -4,11 +4,15 @@
 
 | 入口 | 内容 |
 | --- | --- |
-| [畅课 / TronClass](tronclass/README.md) | 助教作业、整批最终成绩、评分、导出、打包及课程课件与公告 |
+| [畅课 / TronClass](tronclass/README.md) | 助教作业、补交设置、整批最终成绩、评分、导出、打包及课程课件与公告 |
+| [校内实验平台（EduCoder / 头歌）](educoder-lab.md) | 校内实训作业列表、补交与打折设置、学生作答查看与成绩导出 |
+| [研究生助教管理（zjglappxmu）](ta-management.md) | 研究生助教申请、考核与学分认定只读协议观察 |
 | [校园卡与宿舍电费](campus-card.md) | 原生只读查询、充值、短信改密、挂失与电费订单流程 |
 | [信息门户认证流程](portal-login.md) | 门户页面、IDS、CAS 回跳与门户会话的边界 |
 | [培养进度与校园服务](academic-progress.md) | 本研学分完成情况、培养方案及学工只读接入证据 |
-| [财务处与学工平台](finance-and-xmuxg.md) | 校园缴费平台（`cwcxsjf`）、网上财务平台（`cwc2`）与学工 `xmuxg` 统一认证探测 |
+| [财务处与学工平台](finance-and-xmuxg.md) | 校园缴费平台（`cwcxsjf`）、网上财务平台（`cwc2`）与学工 `xmuxg` 统一认证探测（含个人住宿只读链路） |
+| [厦大体育与体测平台](sports-fitness.md) | `xdty.xmu.edu.cn` 体测通知、预约、年度与毕业成绩接口及乐跑/微信签名边界 |
+| [学院活动与讲座平台](college-lectures.md) | `unify.xmu.edu.cn` 信息学院活动报名、签到与资讯接口及微信 OAuth 边界 |
 
 原始个人数据不进入本目录。路径中的业务 ID 改为占位符；请求头只保留名称；参数和响应值只保留类型、数组规模，以及明确列出的少量根级状态标记。姓名、学号、真实成绩、票据、账号、密码、文件名、下载地址和用户正文均不保留。动态 JSON 键也需脱敏。
 

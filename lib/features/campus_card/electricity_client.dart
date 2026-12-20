@@ -169,12 +169,46 @@ class ElectricityClient {
     return area;
   }
 
+  /// Resolves a unique area choice from student-affairs campus/area hints.
+  /// Returns null when no unique match exists instead of guessing.
+  static CardChoice? matchAreaHint(
+    List<CardChoice> choices, {
+    required String campus,
+    required String area,
+  }) {
+    String clean(String value) => value
+        .replaceAll(RegExp(r'[\s\-_/（）()]'), '')
+        .replaceAll('学生公寓', '')
+        .replaceAll('校区', '')
+        .replaceAll('园区', '');
+    final targetArea = clean(area);
+    final targetCampus = clean(campus);
+    if (targetArea.isEmpty) return null;
+
+    final byArea = choices.where((v) {
+      final full = clean(v.path.join());
+      final leaf = clean(v.name);
+      return leaf == targetArea ||
+          full.endsWith(targetArea) ||
+          full.contains(targetArea);
+    }).toList();
+    if (byArea.length == 1) return byArea.single;
+    if (byArea.length > 1 && targetCampus.isNotEmpty) {
+      final narrowed = byArea
+          .where((v) => clean(v.path.join()).contains(targetCampus))
+          .toList();
+      if (narrowed.length == 1) return narrowed.single;
+    }
+    return null;
+  }
+
   static CardChoice matchBuilding(
     List<CardChoice> buildings,
     CardChoice source, {
     bool sameDirectory = false,
   }) {
-    String normal(String value) => value.replaceAll(RegExp(r'[\s#号楼幢栋]'), '');
+    String normal(String value) =>
+        value.replaceAll('园区', '').replaceAll(RegExp(r'[\s#号楼幢栋]'), '');
     var building = buildings
         .where(
           (v) =>

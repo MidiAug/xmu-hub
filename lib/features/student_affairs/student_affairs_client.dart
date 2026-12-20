@@ -79,6 +79,117 @@ List<XmuxgMenuItem> parseXmuxgMenus(Object? raw) {
   return items;
 }
 
+class XmuxgDormInfo {
+  const XmuxgDormInfo({
+    required this.campus,
+    required this.area,
+    required this.building,
+    required this.roomCode,
+    this.bedNumber = '',
+  });
+
+  final String campus;
+  final String area;
+  final String building;
+  final String roomCode;
+  final String bedNumber;
+
+  /// Extracts a 4-digit dorm door number from either a 3-4 digit door number
+  /// or an 8-digit school room code (`ssbh`) whose last 4 digits are the room.
+  String? get roomNumber {
+    final digits = RegExp(r'\d+').allMatches(roomCode).map((m) => m[0]!).join();
+    if (digits.length < 3) return null;
+    if (digits.length <= 4) return digits.padLeft(4, '0');
+    return digits.substring(digits.length - 4);
+  }
+}
+
+int? parseXmuxgBusinessId(Object? raw) {
+  final body = studentAffairsMap(raw);
+  if (body['state'] == false) return null;
+  final data = body['data'];
+  Iterable<Object?> candidates = const [];
+  if (data is Map) {
+    candidates = data.values;
+  } else if (data is List) {
+    candidates = data;
+  }
+  for (final item in candidates) {
+    if (item is! Map) continue;
+    final business = item['business'];
+    final idRaw = business is Map ? business['id'] : item['id'];
+    if (idRaw is int && idRaw > 0) return idRaw;
+    if (idRaw is num && idRaw > 0) return idRaw.toInt();
+    final parsed = int.tryParse('$idRaw');
+    if (parsed != null && parsed > 0) return parsed;
+  }
+  return null;
+}
+
+XmuxgDormInfo? parseXmuxgDormInfo(Object? raw) {
+  final body = studentAffairsMap(raw);
+  if (body['state'] == false) return null;
+  final data = body['data'];
+  if (data is! Map) return null;
+  final formData = data['formData'];
+  if (formData is! List) return null;
+
+  String campus = '';
+  String area = '';
+  String building = '';
+  String roomCode = '';
+  String bedNumber = '';
+
+  String readValue(Map<dynamic, dynamic> field) {
+    final value = field['value'];
+    if (value is Map) {
+      final str = '${value['stringValue'] ?? ''}'.trim();
+      if (str.isNotEmpty) return str;
+      final intVal = value['integerValue'];
+      if (intVal != null) return '$intVal'.trim();
+    } else if (value is String) {
+      return value.trim();
+    }
+    return '';
+  }
+
+  for (final entry in formData) {
+    if (entry is! Map) continue;
+    final title = '${entry['title'] ?? ''}'.trim();
+    if (title.isEmpty) continue;
+    final text = readValue(entry);
+    if (text.isEmpty) continue;
+    if (campus.isEmpty && (title == '校区' || title == '宿舍校区')) {
+      campus = text;
+    } else if (area.isEmpty &&
+        (title == '园区' || title == '宿舍园区' || title == '原宿舍园区')) {
+      area = text;
+    } else if (building.isEmpty &&
+        (title == '楼栋' ||
+            title == '宿舍楼栋' ||
+            title == '宿舍楼栋号' ||
+            title == '原宿舍楼栋')) {
+      building = text;
+    } else if (roomCode.isEmpty &&
+        (title == '房间号' || title == '宿舍房间号' || title == '原宿舍房间号')) {
+      roomCode = text;
+    } else if (bedNumber.isEmpty &&
+        (title == '床位号' || title == '宿舍床号' || title == '床号')) {
+      bedNumber = text;
+    }
+  }
+
+  if (area.isEmpty || building.isEmpty || roomCode.isEmpty) return null;
+  final info = XmuxgDormInfo(
+    campus: campus,
+    area: area,
+    building: building,
+    roomCode: roomCode,
+    bedNumber: bedNumber,
+  );
+  return info.roomNumber == null ? null : info;
+}
+
 class StudentAffairsClient {
   StudentAffairsClient({Dio? dio, RateLimiter? limiter})
     : dio = dio ?? Dio(),
@@ -312,6 +423,31 @@ class StudentAffairsClient {
           field: sectionSuccess[field] == true,
       },
     );
+  }
+
+  Future<XmuxgDormInfo?> fetchPersonalDorm({
+    List<int> appIds = const [169, 493],
+  }) async {
+    for (final appId in appIds) {
+      try {
+        final bizRaw = await _getJson(
+          '/api/app/$appId/business/now',
+          query: const {'getFirst': 'true'},
+        );
+        final bid = parseXmuxgBusinessId(bizRaw);
+        if (bid == null) continue;
+        final formRaw = await _getJson(
+          '/api/formEngine/business/$bid/myFormInstance',
+        );
+        final dorm = parseXmuxgDormInfo(formRaw);
+        if (dorm != null) return dorm;
+      } on StateError {
+        rethrow;
+      } catch (_) {
+        // Best-effort read-only probe across fallback student forms.
+      }
+    }
+    return null;
   }
 
   void close() {

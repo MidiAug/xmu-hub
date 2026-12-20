@@ -8,10 +8,50 @@ import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:xmu_hub/core/cache/scoped_swr_notifier.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/features/academic/academic_access.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/student_affairs/student_affairs_providers.dart';
 import 'campus_card_models.dart';
 import 'electricity_client.dart';
 export 'electricity_client.dart';
+
+final xmuxgDormResolverProvider =
+    Provider<
+      Future<XmuxgDormInfo?> Function(
+        int userId,
+        Future<bool> Function() isCurrent,
+      )
+    >((ref) {
+      return (userId, isCurrent) async {
+        final access = await ref.read(academicIdentityResolverProvider)(userId);
+        if (!await isCurrent() || access == null || access.username == null) {
+          return null;
+        }
+        final client = ref.read(studentAffairsClientFactoryProvider)();
+        client.identityGuard = () async =>
+            await isCurrent() && await access.isCurrent();
+        try {
+          await client.connect(
+            username: access.username!,
+            password: access.password,
+            sso: access.sso,
+          );
+          if (!await isCurrent()) return null;
+          return await client.fetchPersonalDorm();
+        } on StateError {
+          rethrow;
+        } catch (e) {
+          AppLog.event(
+            'electricity.dorm.autodetect_failed',
+            level: 'W',
+            fields: {'errorType': e.runtimeType.toString()},
+          );
+          return null;
+        } finally {
+          client.close();
+        }
+      };
+    });
 
 String electricityCacheKey(BrowserIdentity v) =>
     'campus_electricity_v1_${v.ownerId}_${v.userId}';
@@ -68,6 +108,70 @@ class ElectricityNotifier
       };
     } on FormatException {
       return {};
+    }
+  }
+
+  /// Best-effort read-only discovery of the signed-in student's dorm via
+  /// xmuxg (IDS) and immediate verification against elec.xmu.edu.cn.
+  Future<CardElectricRoom?> autoDetectPersonalRoom() async {
+    final revision = currentRevision;
+    final uid = identity.userId;
+    if (uid == null) return null;
+    final existing = await savedElectricRooms();
+    if (!isCurrent(revision)) return null;
+    if (existing.containsKey(CardElectricRoomKind.personal)) {
+      return existing[CardElectricRoomKind.personal];
+    }
+
+    final dorm = await ref.read(xmuxgDormResolverProvider)(
+      uid,
+      () async => isCurrent(revision),
+    );
+    if (!isCurrent(revision) || dorm == null) return null;
+    final doorNumber = dorm.roomNumber;
+    if (doorNumber == null) return null;
+
+    final client = ref.read(electricityClientFactoryProvider)();
+    client.identityGuard = () async => isCurrent(revision);
+    try {
+      final areaChoices = await client.areas();
+      if (!isCurrent(revision)) return null;
+      final area = ElectricityClient.matchAreaHint(
+        areaChoices,
+        campus: dorm.campus,
+        area: dorm.area,
+      );
+      if (area == null) return null;
+
+      final buildingChoices = await client.buildings(area);
+      if (!isCurrent(revision)) return null;
+      final building = ElectricityClient.matchBuilding(
+        buildingChoices,
+        CardChoice('', dorm.building),
+      );
+      final room = CardElectricRoom(
+        application: ElectricityClient.directory,
+        area: area,
+        building: building,
+        id: doorNumber,
+        name: doorNumber,
+      );
+      final reading = await client.read(room);
+      if (!isCurrent(revision)) return null;
+      await rememberElectricRoom(CardElectricRoomKind.personal, reading);
+      AppLog.event('electricity.dorm.autodetected');
+      return room;
+    } on StateError {
+      rethrow;
+    } catch (e) {
+      AppLog.event(
+        'electricity.dorm.autodetect_match_failed',
+        level: 'W',
+        fields: {'errorType': e.runtimeType.toString()},
+      );
+      return null;
+    } finally {
+      client.close();
     }
   }
 

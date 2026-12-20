@@ -630,16 +630,26 @@ class ClassroomTextDetailPage extends StatelessWidget {
   });
   final String title, body;
   @override
-  Widget build(BuildContext context) => SubpageScaffold(
-    title: title,
-    body: AppPageViewport(
-      maxWidth: AppLayout.readingMaxWidth,
-      builder: (context, insets) => ListView(
-        padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-        children: [Panel(child: SelectableText(body))],
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return SubpageScaffold(
+      title: title,
+      body: AppPageViewport(
+        maxWidth: AppLayout.readingMaxWidth,
+        builder: (context, insets) => ListView(
+          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+          children: [
+            Panel(
+              child: SelectableText(
+                body,
+                style: AppTypography.body.copyWith(color: p.ink, height: 1.6),
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class ClassroomDetailPage extends ConsumerStatefulWidget {
@@ -694,7 +704,33 @@ class _DetailState extends ConsumerState<ClassroomDetailPage>
   @override
   Widget build(BuildContext context) {
     watchSession();
+    final p = AppPalette.of(context);
     final v = room;
+    final subtitle = v == null
+        ? ''
+        : [
+            if (v.building.isNotEmpty) v.building,
+            if (v.floor.isNotEmpty) v.floor,
+          ].join(' ');
+    final metaRows = v == null
+        ? const <Widget>[]
+        : [
+            if (v.building.isNotEmpty)
+              SettingsRow(title: '楼栋', subtitle: v.building),
+            if (v.floor.isNotEmpty) SettingsRow(title: '楼层', subtitle: v.floor),
+            if (v.category.isNotEmpty)
+              SettingsRow(title: '类别', subtitle: v.category),
+            if (v.capacity.isNotEmpty)
+              SettingsRow(title: '座位', subtitle: v.capacity),
+          ];
+    final validImages = v == null
+        ? const <String>[]
+        : [
+            for (final image in v.images)
+              if (Uri.tryParse(image) case final Uri u
+                  when u.scheme == 'https' && u.host == 'eclass.xmu.edu.cn')
+                image,
+          ];
     return SubpageScaffold(
       title: v?.name ?? '教室详情',
       body: AppPageViewport(
@@ -703,27 +739,131 @@ class _DetailState extends ConsumerState<ClassroomDetailPage>
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
             if (busy && v == null) const AppSkeletonList(count: 2),
-            if (error != null)
+            if (error != null) ...[
               AppErrorState(message: error!, busy: busy, onRetry: load),
+              if (v != null) const SizedBox(height: AppSpace.md),
+            ],
             if (v != null) ...[
-              SettingsSection(
-                padTop: false,
-                hasLeading: false,
-                children: [
-                  SettingsRow(title: '楼栋', subtitle: v.building),
-                  SettingsRow(title: '类别', subtitle: v.category),
-                  SettingsRow(title: '座位', subtitle: v.capacity),
-                ],
+              AppGlassSurface(
+                hero: true,
+                blur: 0,
+                opacity: 1,
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppTruncatedText(
+                      v.name,
+                      style: AppTypography.cardTitle.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: p.ink,
+                      ),
+                    ),
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        subtitle,
+                        style: AppTypography.caption.copyWith(color: p.muted),
+                      ),
+                    ],
+                    if (v.category.isNotEmpty || v.capacity.isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.sm),
+                      Wrap(
+                        spacing: AppSpace.sm,
+                        runSpacing: AppSpace.xs,
+                        children: [
+                          if (v.category.isNotEmpty)
+                            AppStatusBadge(
+                              v.category,
+                              tone: AppStatusTone.accent,
+                            ),
+                          if (v.capacity.isNotEmpty)
+                            AppStatusBadge(
+                              '${v.capacity} 座',
+                              tone: AppStatusTone.neutral,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              if (v.introduction.isNotEmpty)
-                Panel(child: SelectableText(v.introduction)),
-              for (final image in v.images)
-                if (Uri.tryParse(image) case final Uri u
-                    when u.scheme == 'https' && u.host == 'eclass.xmu.edu.cn')
-                  Image.network(
-                    image,
-                    errorBuilder: (_, e, s) => const Text('照片暂未加载'),
+              if (metaRows.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.md),
+                const AppSectionHeading(child: Text('基本信息')),
+                SettingsSection(
+                  padTop: false,
+                  hasLeading: false,
+                  children: metaRows,
+                ),
+              ],
+              if (v.introduction.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.md),
+                const AppSectionHeading(child: Text('教室简介')),
+                Panel(
+                  child: SelectableText(
+                    v.introduction,
+                    style: AppTypography.body.copyWith(
+                      color: p.ink,
+                      height: 1.6,
+                    ),
                   ),
+                ),
+              ],
+              if (validImages.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.md),
+                AppSectionHeading(
+                  trailing: Text(
+                    '${validImages.length} 张',
+                    style: AppTypography.tabular(
+                      AppTypography.caption.copyWith(color: p.subtle),
+                    ),
+                  ),
+                  child: const Text('教室实景'),
+                ),
+                for (var i = 0; i < validImages.length; i++) ...[
+                  if (i > 0) const SizedBox(height: AppSpace.sm),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 10,
+                      child: Image.network(
+                        validImages[i],
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, progress) {
+                          if (progress == null) return child;
+                          return Container(
+                            color: p.insetSurface,
+                            alignment: Alignment.center,
+                            child: const AppSkeleton(
+                              child: AppSkeletonBox(width: 120, height: 14),
+                            ),
+                          );
+                        },
+                        errorBuilder: (_, e, s) => Container(
+                          color: p.insetSurface,
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.all(AppSpace.md),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(AppIcons.info, size: 20, color: p.subtle),
+                              const SizedBox(height: AppSpace.xs),
+                              Text(
+                                '照片暂未加载',
+                                style: AppTypography.caption.copyWith(
+                                  color: p.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ],
           ],
         ),

@@ -36,5 +36,16 @@ class MainActivity : FlutterActivity() {
         flutterEngine.plugins.add(AndroidMonitorPlugin())
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xmu_hub/update")
             .setMethodCallHandler(AppUpdateInstaller(this))
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "io.github.midiaug.xmu_hub/app_lifecycle",
+        ).setMethodCallHandler { call, result ->
+            if (call.method == "moveTaskToBack") {
+                moveTaskToBack(true)
+                result.success(true)
+            } else {
+                result.notImplemented()
+            }
+        }
     }
 }

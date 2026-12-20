@@ -100,23 +100,19 @@ class _AppShellSelectState<T> extends State<AppShellSelect<T>>
   final _portal = OverlayPortalController();
   late final AnimationController _popoverController = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 220),
-    reverseDuration: const Duration(milliseconds: 140),
+    duration: const Duration(milliseconds: 260),
+    reverseDuration: const Duration(milliseconds: 170),
   );
-  late final CurvedAnimation _popoverScaleCurve = CurvedAnimation(
+  late final CurvedAnimation _popoverMorphCurve = CurvedAnimation(
     parent: _popoverController,
     curve: AppMotion.springBounceCurve,
     reverseCurve: Curves.easeInCubic,
   );
-  late final CurvedAnimation _popoverOpacityCurve = CurvedAnimation(
+  late final CurvedAnimation _popoverContentOpacity = CurvedAnimation(
     parent: _popoverController,
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeInCubic,
+    curve: const Interval(0.18, 1.0, curve: Curves.easeOut),
+    reverseCurve: const Interval(0.0, 0.55, curve: Curves.easeIn),
   );
-  late final Animation<double> _popoverScale = Tween<double>(
-    begin: 0.86,
-    end: 1.0,
-  ).animate(_popoverScaleCurve);
   bool _closingPopover = false;
   ModalRoute<dynamic>? _sheetRoute;
   NavigatorState? _sheetNavigator;
@@ -144,8 +140,8 @@ class _AppShellSelectState<T> extends State<AppShellSelect<T>>
     WidgetsBinding.instance.removeObserver(this);
     _dismissSheet();
     if (_portal.isShowing) _portal.hide();
-    _popoverScaleCurve.dispose();
-    _popoverOpacityCurve.dispose();
+    _popoverMorphCurve.dispose();
+    _popoverContentOpacity.dispose();
     _popoverController.dispose();
     _triggerFocus.dispose();
     _menuFocus.dispose();
@@ -357,13 +353,20 @@ class _AppShellSelectState<T> extends State<AppShellSelect<T>>
                       ? origin.dx + info.childSize.width - menuWidth
                       : origin.dx)
                   .clamp(12.0, overlaySize.width - 12 - menuWidth);
-          final below =
-              overlaySize.height -
-              screen.padding.bottom -
-              origin.dy -
-              info.childSize.height -
-              20;
-          final above = origin.dy - screen.padding.top - 20;
+          final triggerHeight = info.childSize.height > 0
+              ? info.childSize.height
+              : AppMobileUi.target;
+          final touchPopover = _useTouchPopover;
+          final below = touchPopover
+              ? overlaySize.height - screen.padding.bottom - origin.dy - 12
+              : overlaySize.height -
+                    screen.padding.bottom -
+                    origin.dy -
+                    info.childSize.height -
+                    20;
+          final above = touchPopover
+              ? origin.dy + triggerHeight - screen.padding.top - 12
+              : origin.dy - screen.padding.top - 20;
           final openAbove = below < 150 && above > below;
           final maxHeight = (openAbove ? above : below).clamp(48.0, 320.0);
           final selectedIndex = widget.items.indexOf(widget.value);
@@ -376,10 +379,19 @@ class _AppShellSelectState<T> extends State<AppShellSelect<T>>
               (initialIndex * (rowHeight + 4) -
                       (maxHeight - AppMenuStyle.inset * 2 - rowHeight) / 2)
                   .clamp(0.0, double.infinity);
-          final touchPopover = _useTouchPopover;
           final alignment = Alignment(
             widget.alignMenuEnd ? 1.0 : -1.0,
             openAbove ? 1.0 : -1.0,
+          );
+          final estimatedMenuHeight =
+              (widget.items.length * (rowHeight + 4) -
+                      4 +
+                      AppMenuStyle.inset * 2)
+                  .clamp(triggerHeight, maxHeight);
+          final minWidthFactor = (triggerWidth / menuWidth).clamp(0.15, 1.0);
+          final minHeightFactor = (triggerHeight / estimatedMenuHeight).clamp(
+            0.15,
+            1.0,
           );
           final menuBody = Container(
             width: menuWidth,
@@ -489,25 +501,49 @@ class _AppShellSelectState<T> extends State<AppShellSelect<T>>
             ),
           );
           final animatedMenu = touchPopover
-              ? FadeTransition(
-                  opacity: _popoverOpacityCurve,
-                  child: ScaleTransition(
-                    alignment: alignment,
-                    scale: _popoverScale,
-                    child: AppGlassSurface(
-                      blur: 20,
-                      opacity: 0.94,
-                      elevated: true,
-                      borderRadius: BorderRadius.circular(14),
-                      child: Material(
-                        color: Colors.transparent,
-                        elevation: 0,
-                        shadowColor: Colors.transparent,
-                        clipBehavior: Clip.antiAlias,
-                        child: menuBody,
-                      ),
-                    ),
+              ? AnimatedBuilder(
+                  animation: _popoverMorphCurve,
+                  child: Material(
+                    color: Colors.transparent,
+                    elevation: 0,
+                    shadowColor: Colors.transparent,
+                    clipBehavior: Clip.antiAlias,
+                    child: menuBody,
                   ),
+                  builder: (context, child) {
+                    final t = _popoverMorphCurve.value.clamp(0.0, 1.0);
+                    final radius = BorderRadius.circular(22.0 + (16.0 - 22.0) * t);
+                    final widthFactor =
+                        minWidthFactor + (1.0 - minWidthFactor) * t;
+                    final heightFactor =
+                        minHeightFactor + (1.0 - minHeightFactor) * t;
+                    final contentOpacity = _popoverContentOpacity.value.clamp(
+                      0.0,
+                      1.0,
+                    );
+                    final surfaceOpacity = (t * 4.0).clamp(0.0, 1.0);
+                    return Opacity(
+                      opacity: surfaceOpacity,
+                      child: AppGlassSurface(
+                        blur: 20,
+                        opacity: 0.94,
+                        elevated: true,
+                        borderRadius: radius,
+                        child: ClipRRect(
+                          borderRadius: radius,
+                          child: Align(
+                            alignment: alignment,
+                            widthFactor: widthFactor,
+                            heightFactor: heightFactor,
+                            child: Opacity(
+                              opacity: contentOpacity,
+                              child: child,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 )
               : TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: 1),
@@ -538,6 +574,31 @@ class _AppShellSelectState<T> extends State<AppShellSelect<T>>
                     ),
                   ),
                 );
+          final maxRight = (overlaySize.width - 12.0 - menuWidth).clamp(
+            12.0,
+            overlaySize.width,
+          );
+          final morphRight =
+              (overlaySize.width - (origin.dx + info.childSize.width)).clamp(
+                12.0,
+                maxRight,
+              );
+          final minTop = screen.padding.top;
+          final maxTop =
+              (overlaySize.height - screen.padding.bottom - triggerHeight)
+                  .clamp(minTop, overlaySize.height);
+          final morphTop = origin.dy.clamp(minTop, maxTop);
+          final minBottom = screen.padding.bottom;
+          final maxBottom =
+              (overlaySize.height - screen.padding.top - triggerHeight).clamp(
+                minBottom,
+                overlaySize.height,
+              );
+          final morphBottom =
+              (overlaySize.height - (origin.dy + triggerHeight)).clamp(
+                minBottom,
+                maxBottom,
+              );
           return TapRegion(
             groupId: _tapGroup,
             onTapOutside: (event) {
@@ -547,16 +608,25 @@ class _AppShellSelectState<T> extends State<AppShellSelect<T>>
             },
             child: Stack(
               children: [
-                Positioned(
-                  left: left,
-                  top: openAbove
-                      ? null
-                      : origin.dy + info.childSize.height + AppSpace.xs,
-                  bottom: openAbove
-                      ? overlaySize.height - origin.dy + AppSpace.xs
-                      : null,
-                  child: animatedMenu,
-                ),
+                if (touchPopover)
+                  Positioned(
+                    left: widget.alignMenuEnd ? null : left,
+                    right: widget.alignMenuEnd ? morphRight : null,
+                    top: openAbove ? null : morphTop,
+                    bottom: openAbove ? morphBottom : null,
+                    child: animatedMenu,
+                  )
+                else
+                  Positioned(
+                    left: left,
+                    top: openAbove
+                        ? null
+                        : origin.dy + info.childSize.height + AppSpace.xs,
+                    bottom: openAbove
+                        ? overlaySize.height - origin.dy + AppSpace.xs
+                        : null,
+                    child: animatedMenu,
+                  ),
               ],
             ),
           );
@@ -578,7 +648,12 @@ class _AppShellSelectState<T> extends State<AppShellSelect<T>>
             },
             child: Listener(
               onPointerDown: (_) => _pointerActivation = true,
-              child: SizedBox(
+              child: AnimatedOpacity(
+                opacity: _useTouchPopover && open ? 0.0 : 1.0,
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 100),
+                child: SizedBox(
                 width: widget.width,
                 child: Semantics(
                   label: widget.semanticLabel,
@@ -620,6 +695,7 @@ class _AppShellSelectState<T> extends State<AppShellSelect<T>>
           ),
         ),
       ),
+    ),
     );
   }
 }

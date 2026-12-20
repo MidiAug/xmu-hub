@@ -131,7 +131,7 @@ class _TaMobileAssignmentPageState extends ConsumerState<TaMobileAssignmentPage>
         if (didPop) _repository.dispose();
       },
       child: SubpageScaffold(
-        title: widget.assignment.title,
+        title: '作业详情',
         actions: [
           AppIconButton(
             tooltip: '搜索学生',
@@ -182,13 +182,55 @@ class _TaMobileAssignmentPageState extends ConsumerState<TaMobileAssignmentPage>
                 itemCount: students.length + 2,
                 itemBuilder: (context, index) {
                   if (index == 0) {
+                    final pending = (_summary.submitted - _summary.graded)
+                        .clamp(0, _summary.submitted);
+                    final (badgeLabel, badgeTone) = _summary.submitted == 0
+                        ? ('暂无提交', AppStatusTone.neutral)
+                        : pending == 0
+                        ? ('已批完', AppStatusTone.success)
+                        : ('待批 $pending', AppStatusTone.accent);
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: TaAssignmentSummaryBar(assignment: _summary),
+                        AppGlassSurface(
+                          hero: true,
+                          blur: 0,
+                          opacity: 1,
+                          padding: const EdgeInsets.all(16),
+                          borderRadius: BorderRadius.circular(AppRadii.card),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _summary.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                        color: p.ink,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  AppStatusBadge(badgeLabel, tone: badgeTone),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              TaAssignmentSummaryBar(
+                                assignment: _summary,
+                                structured: true,
+                              ),
+                            ],
+                          ),
                         ),
+                        const SizedBox(height: 16),
                         AppFilterBar<int>(
                           key: const ValueKey('ta-mobile-status'),
                           value: _submission,

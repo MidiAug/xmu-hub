@@ -208,6 +208,26 @@ class TaAssignmentCountChips extends StatelessWidget {
   }
 }
 
+TextStyle _taTimeTextStyle(BuildContext context, {required Color color}) {
+  final baseStyle = Theme.of(context).textTheme.bodySmall ?? const TextStyle();
+  final isAndroid = Theme.of(context).platform == TargetPlatform.android;
+  return baseStyle.copyWith(
+    color: color,
+    // Android OEM fonts (e.g. MiSans) may ignore OpenType tnum and render
+    // proportional digits; monospace keeps ASCII digits strictly aligned while
+    // falling back to the system CJK font for the 开放/截止 labels.
+    fontFamily: isAndroid ? 'monospace' : baseStyle.fontFamily,
+    fontFamilyFallback: isAndroid
+        ? const ['Noto Sans CJK SC', 'sans-serif']
+        : baseStyle.fontFamilyFallback,
+    fontSize: 12,
+    height: 1.35,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+}
+
 class TaAssignmentTimeColumn extends StatelessWidget {
   const TaAssignmentTimeColumn({super.key, required this.assignment});
   final TaAssignment assignment;
@@ -215,7 +235,6 @@ class TaAssignmentTimeColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final baseStyle = Theme.of(context).textTheme.bodySmall ?? const TextStyle();
     final times = assignment.timeMetrics;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -227,12 +246,9 @@ class TaAssignmentTimeColumn extends StatelessWidget {
             '${times[i].$1} ${times[i].$2}',
             maxLines: 1,
             softWrap: false,
-            style: baseStyle.copyWith(
+            style: _taTimeTextStyle(
+              context,
               color: times[i].$1 == '开放' ? p.subtle : p.muted,
-              fontSize: 12,
-              height: 1.3,
-              fontWeight: times[i].$1 == '开放' ? null : FontWeight.w500,
-              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -248,25 +264,21 @@ class TaAssignmentTimeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final baseStyle = Theme.of(context).textTheme.bodySmall ?? const TextStyle();
     final times = assignment.timeMetrics;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < times.length; i++) ...[
-          if (i > 0) const SizedBox(height: 2),
+          if (i > 0) const SizedBox(height: 3),
           Text(
             '${times[i].$1} ${times[i].$2}',
             maxLines: 1,
             softWrap: false,
             overflow: TextOverflow.ellipsis,
-            style: baseStyle.copyWith(
+            style: _taTimeTextStyle(
+              context,
               color: times[i].$1 == '开放' ? p.subtle : p.muted,
-              fontSize: 12,
-              height: 1.3,
-              fontWeight: times[i].$1 == '开放' ? null : FontWeight.w500,
-              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -280,19 +292,91 @@ class TaAssignmentSummaryBar extends StatelessWidget {
     super.key,
     required this.assignment,
     this.showGraded = true,
+    this.structured = false,
   });
   final TaAssignment assignment;
   final bool showGraded;
+  final bool structured;
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    if (structured) {
+      final hasTimes = assignment.timeMetrics.isNotEmpty;
+      final allGraded =
+          assignment.submitted > 0 && assignment.graded >= assignment.submitted;
+      final progress = assignment.expected > 0
+          ? (assignment.submitted / assignment.expected).clamp(0.0, 1.0)
+          : (assignment.submitted > 0 ? 1.0 : 0.0);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Text(
+                '完成情况',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: p.muted,
+                  height: 1.35,
+                ),
+              ),
+              const Spacer(),
+              if (assignment.expected > 0)
+                Text(
+                  '应交 ${assignment.expected} 人',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: p.subtle,
+                    height: 1.35,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TaAssignmentCountChips(
+            assignment: assignment,
+            showGraded: showGraded,
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              minHeight: 5,
+              value: progress,
+              backgroundColor: p.primary.withValues(alpha: 0.10),
+              color: allGraded ? p.success : p.primary,
+            ),
+          ),
+          if (hasTimes) ...[
+            const SizedBox(height: 12),
+            Container(height: 1, color: p.divider),
+            const SizedBox(height: 12),
+            Text(
+              '时间情况',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: p.muted,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TaAssignmentTimeRow(assignment: assignment),
+          ],
+        ],
+      );
+    }
     if (assignment.timeMetrics.isEmpty) {
       return TaAssignmentCountChips(
         assignment: assignment,
         showGraded: showGraded,
       );
     }
-    final p = AppPalette.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return LayoutBuilder(
       builder: (context, bounds) {

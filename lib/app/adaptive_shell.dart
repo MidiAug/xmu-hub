@@ -201,10 +201,29 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     );
   }
 
+  static const _appLifecycleChannel = MethodChannel(
+    'io.github.midiaug.xmu_hub/app_lifecycle',
+  );
+
+  Future<void> _moveAndroidTaskToBack() async {
+    try {
+      await _appLifecycleChannel.invokeMethod<void>('moveTaskToBack');
+    } on MissingPluginException {
+      // Widget tests run without the Android lifecycle channel registered.
+    }
+  }
+
   void _onSystemBack() {
+    if (AppShellSelect.dismissOpenMenu()) {
+      return;
+    }
     final nav = _navKeys[_current]?.currentState;
     if (nav != null && nav.canPop()) {
       unawaited(nav.maybePop());
+      return;
+    }
+    if (Theme.of(context).platform == TargetPlatform.android) {
+      unawaited(_moveAndroidTaskToBack());
       return;
     }
     if (!PlatformHooks.isDesktop) {

@@ -3,12 +3,12 @@ import 'package:xmu_hub/features/rollcall/mobile_rollcall_home.dart';
 import 'package:xmu_hub/features/monitor/detection_window_setting.dart';
 import 'package:xmu_hub/features/history/history_summary.dart';
 import 'package:xmu_hub/features/homework/homework_detail_page.dart';
+import 'package:xmu_hub/features/homework/homework_hub_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 import 'package:xmu_hub/features/monitor/monitor_quick_control.dart';
 import 'package:xmu_hub/app/desktop/desktop_workspace.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
 import 'package:xmu_hub/features/campus/campus_summary.dart';
-import 'package:xmu_hub/app/shell_navigation.dart';
 import 'package:xmu_hub/features/campus/campus_context_panel.dart';
 import 'package:xmu_hub/features/settings/courses_page.dart';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';
@@ -471,18 +471,12 @@ class _RollcallHubPageState extends ConsumerState<RollcallHubPage>
                 loading: contextLoading,
                 scheduleSyncing: scheduleSyncing,
                 now: now,
-                onTimetable: () {
-                  if (scope == null) {
-                    ShellNavigation.instance.open(AppDestination.timetable);
-                  } else {
-                    AppPageRoutes.push(
-                      context,
-                      CoursesPage(assistUserId: scope),
-                    );
-                  }
-                },
+                onTimetable: () => AppPageRoutes.push(
+                  context,
+                  CoursesPage(assistUserId: scope),
+                ),
                 onHomework: () =>
-                    ShellNavigation.instance.open(AppDestination.homework),
+                    AppPageRoutes.push(context, const HomeworkHubPage()),
                 onOpenHomework: (item) =>
                     AppPageRoutes.push(context, HomeworkDetailPage(seed: item)),
               )
@@ -572,7 +566,7 @@ class _RollcallHubPageState extends ConsumerState<RollcallHubPage>
           onTimetable: () =>
               AppPageRoutes.push(context, CoursesPage(assistUserId: scope)),
           onHomework: () =>
-              ShellNavigation.instance.open(AppDestination.homework),
+              AppPageRoutes.push(context, const HomeworkHubPage()),
           onOpenHomework: (item) =>
               AppPageRoutes.push(context, HomeworkDetailPage(seed: item)),
         ),

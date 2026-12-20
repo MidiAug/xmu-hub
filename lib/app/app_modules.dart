@@ -1,13 +1,11 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
-import 'package:xmu_hub/features/campus/today_home_page.dart';
-import 'package:xmu_hub/features/homework/homework_hub_page.dart';
-import 'package:xmu_hub/features/settings/settings_page.dart';
-import 'package:xmu_hub/features/settings/courses_page.dart';
 import 'package:xmu_hub/features/campus/campus_tools_page.dart';
-import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/campus/life_hub_page.dart';
+import 'package:xmu_hub/features/campus/study_hub_page.dart';
+import 'package:xmu_hub/features/campus/today_home_page.dart';
+import 'package:xmu_hub/features/settings/settings_page.dart';
 
 class AppModule {
   const AppModule({required this.destination, required this.page});
@@ -26,24 +24,19 @@ final appModules = <AppModule>[
     ),
   ),
   AppModule(
-    destination: AppDestination.homework,
-    page: (_) => const HomeworkHubPage(),
+    destination: AppDestination.study,
+    page: (_) => const StudyHubPage(),
+  ),
+  AppModule(
+    destination: AppDestination.life,
+    page: (_) => const LifeHubPage(),
+  ),
+  AppModule(
+    destination: AppDestination.campus,
+    page: (_) => const CampusToolsPage(),
   ),
   AppModule(
     destination: AppDestination.settings,
     page: (_) => const SettingsPage(),
-  ),
-  AppModule(
-    destination: AppDestination.timetable,
-    page: (_) => Consumer(
-      builder: (context, ref, _) {
-        final scope = ref.watch(selectedRollcallAccountProvider);
-        return CoursesPage(key: ValueKey(scope), assistUserId: scope);
-      },
-    ),
-  ),
-  AppModule(
-    destination: AppDestination.campusTools,
-    page: (_) => const CampusToolsPage(),
   ),
 ];

@@ -1,6 +1,7 @@
 import 'package:xmu_hub/app/shell_navigation.dart';
 import 'package:xmu_hub/features/campus/today_home_page.dart';
 import 'package:xmu_hub/features/campus/campus_tools_page.dart';
+import 'package:xmu_hub/features/campus/study_hub_page.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
 import 'package:xmu_hub/features/location/place_providers.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +9,6 @@ import 'package:xmu_hub/app/desktop_back_navigation.dart';
 import '../fixtures/desktop_back_input.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:xmu_hub/core/theme/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -79,7 +79,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final sidebar = tester.widget<AppSidebar>(find.byType(AppSidebar));
-      sidebar.onSelect(AppDestination.campusTools);
+      sidebar.onSelect(AppDestination.campus);
       sidebar.onSelect(AppDestination.settings);
       await tester.pump();
       expect(
@@ -113,15 +113,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: find.byType(AppMobileNav), matching: find.text('我的')),
-    );
+    await tester.tap(find.byKey(const ValueKey('mobile-header-settings')));
     await tester.pumpAndSettle();
+    expect(find.byType(AppMobileNav), findsNothing);
+    expect(find.byKey(const ValueKey('global-search-button')), findsNothing);
     await tester.ensureVisible(find.text('数据与诊断'));
     await tester.tap(find.text('数据与诊断'));
     await tester.pumpAndSettle();
     expect(find.byType(AppMobileNav), findsNothing);
-    expect(find.byKey(const ValueKey('global-search-button')), findsNothing);
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppMobileNav), findsNothing);
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
     expect(find.byType(AppMobileNav), findsOneWidget);
@@ -229,12 +231,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       final nav = find.byType(width < 600 ? AppMobileNav : AppSidebar);
-      final myTab = find.descendant(
-        of: nav,
-        matching: find.text(width < 600 ? '我的' : '设置'),
-      );
+      final myTab = width < 600
+          ? find.byKey(const ValueKey('mobile-header-settings'))
+          : find.descendant(of: nav, matching: find.text('设置'));
       final badges = width < 600
-          ? find.descendant(of: nav, matching: find.byType(Badge))
+          ? find.byKey(const ValueKey('mobile-header-settings-dot'))
           : find.byKey(const ValueKey('desktop-notice-settings'));
       final initialNavSize = tester.getSize(nav);
       final initialTabRect = tester.getRect(myTab);
@@ -265,35 +266,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(badges, findsOneWidget);
       if (width < 600) {
-        expect(
-          find.descendant(
-            of: badges,
-            matching: find.byIcon(AppIcons.personSelected),
-          ),
-          findsOneWidget,
-        );
+        expect(find.byTooltip('设置（有新版本可更新）'), findsOneWidget);
       } else {
         expect(
           tester.getRect(badges).left,
           greaterThan(tester.getRect(myTab).right),
         );
+        expect(find.byTooltip('有新版本可更新'), findsOneWidget);
       }
-      expect(find.byTooltip('有新版本可更新'), findsOneWidget);
       expect(tester.getSize(nav), initialNavSize);
       expect(tester.getRect(myTab), initialTabRect);
 
       await tester.tap(myTab);
       await tester.pumpAndSettle();
-      expect(badges, findsOneWidget); // Selecting My does not dismiss it.
-      expect(
-        width < 600
-            ? tester.widget<AppMobileNav>(nav).current
-            : tester.widget<AppSidebar>(nav).current,
-        AppDestination.settings,
-      );
-      await tester.tap(find.descendant(of: nav, matching: find.text('今日')));
-      await tester.pumpAndSettle();
-      expect(badges, findsOneWidget);
+      if (width < 600) {
+        expect(find.byTooltip('返回'), findsOneWidget);
+        await tester.tap(find.byTooltip('返回'));
+        await tester.pumpAndSettle();
+        expect(badges, findsOneWidget);
+      } else {
+        expect(badges, findsOneWidget); // Selecting Settings does not dismiss it.
+        expect(
+          tester.widget<AppSidebar>(nav).current,
+          AppDestination.settings,
+        );
+        await tester.tap(find.descendant(of: nav, matching: find.text('今日')));
+        await tester.pumpAndSettle();
+        expect(badges, findsOneWidget);
+      }
       expect(service.checks, 2); // Switching tabs does not check again.
 
       service.checkError = const UpdateException('offline');
@@ -306,7 +306,10 @@ void main() {
       await controller.check(force: true);
       await tester.pumpAndSettle();
       expect(badges, findsNothing);
-      expect(find.byTooltip('有新版本可更新'), findsNothing);
+      expect(
+        find.byTooltip(width < 600 ? '设置（有新版本可更新）' : '有新版本可更新'),
+        findsNothing,
+      );
       expect(tester.getRect(myTab), initialTabRect);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(AdaptiveShell)),
@@ -346,10 +349,9 @@ void main() {
     expect(find.byType(TodayHomePage), findsOneWidget);
     expect(mobileDestinations.map((d) => d.label), [
       '今日',
-      '课表',
-      '待办',
+      '学习',
+      '生活',
       '校园',
-      '我的',
     ]);
     for (final d in mobileDestinations) {
       expect(
@@ -361,10 +363,10 @@ void main() {
     await tester.tap(find.descendant(of: nav, matching: find.text('校园')));
     await tester.pumpAndSettle();
     expect(find.byType(CampusToolsPage), findsOneWidget);
-    expect(find.text('学业档案'), findsOneWidget);
+    expect(find.text('财务缴费'), findsOneWidget);
     expect(
       tester.widget<AppMobileNav>(nav).current,
-      AppDestination.campusTools,
+      AppDestination.campus,
     );
     expect(find.text('校园工具'), findsNothing);
     await tester.tap(find.descendant(of: nav, matching: find.text('今日')));
@@ -393,7 +395,10 @@ void main() {
     final nav = find.byType(AppSidebar);
     expect(tester.widget<AppSidebar>(nav).current, AppDestination.today);
     expect(find.byType(TodayHomePage), findsOneWidget);
-    expect(desktopDestinations, mobileDestinations);
+    expect(desktopDestinations, [
+      ...mobileDestinations,
+      AppDestination.settings,
+    ]);
     for (final d in desktopDestinations) {
       expect(
         find.descendant(of: nav, matching: find.text(d.desktopLabel)),
@@ -402,8 +407,8 @@ void main() {
     }
     ShellNavigation.instance.open(AppDestination.rollcall);
     await tester.pumpAndSettle();
-    expect(tester.widget<AppSidebar>(nav).current, AppDestination.campusTools);
-    expect(find.byType(CampusToolsPage), findsOneWidget);
+    expect(tester.widget<AppSidebar>(nav).current, AppDestination.study);
+    expect(find.byType(StudyHubPage), findsOneWidget);
     expect(find.text('XMU TronClass'), findsNothing);
   });
 

@@ -1,0 +1,388 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
+import 'package:xmu_hub/app/app_service_tile.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/app/shell_tab_scope.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/academic/academic_progress_page.dart';
+import 'package:xmu_hub/features/agenda/agenda_nudge_bar.dart';
+import 'package:xmu_hub/features/campus/campus_tools_page.dart';
+import 'package:xmu_hub/features/campus/hubs/campus_schedule_hub_page.dart';
+import 'package:xmu_hub/features/courseware/courseware_models.dart';
+import 'package:xmu_hub/features/courseware/courseware_page.dart';
+import 'package:xmu_hub/features/exams/exam_page.dart';
+import 'package:xmu_hub/features/grades/gpa_page.dart';
+import 'package:xmu_hub/features/homework/homework_badge.dart';
+import 'package:xmu_hub/features/homework/homework_hub_page.dart';
+import 'package:xmu_hub/features/homework/homework_providers.dart';
+import 'package:xmu_hub/features/lectures/lecture_page.dart';
+import 'package:xmu_hub/features/location/place_providers.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/settings/courses_page.dart';
+import 'package:xmu_hub/features/settings/settings_page.dart';
+import 'package:xmu_hub/features/study_resources/study_resources_page.dart';
+import 'package:xmu_hub/features/ta_management/ta_center_page.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
+
+class _StudyEntry {
+  const _StudyEntry({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.glyph,
+    required this.tone,
+    required this.page,
+    this.trailing,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final IconData icon;
+  final AppSettingsGlyphKind glyph;
+  final AppServiceTone tone;
+  final WidgetBuilder page;
+  final Widget? trailing;
+}
+
+/// 「学习」Tab 首页：整合课表、作业待办、日程、学业成绩与课程资料。
+class StudyHubPage extends ConsumerStatefulWidget {
+  const StudyHubPage({super.key});
+
+  @override
+  ConsumerState<StudyHubPage> createState() => _StudyHubPageState();
+}
+
+class _StudyHubPageState extends ConsumerState<StudyHubPage>
+    with ShellTabAware<StudyHubPage> {
+  final _scroll = ScrollController();
+
+  @override
+  AppDestination get shellTab => AppDestination.study;
+
+  @override
+  ScrollController get shellScrollController => _scroll;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final touch = AppMobileUi.useTouchChrome(context);
+    final topPadding = touch ? AppSpace.sm : 20.0;
+    final scope = ref.watch(selectedRollcallAccountProvider);
+    final hasUpdate = ref.watch(
+      appUpdateControllerProvider.select((c) => c.update != null),
+    );
+    final missingPlaces = ref.watch(unmatchedRoomsProvider).length;
+    final homeworkCount =
+        ref
+            .watch(homeworkBadgeCountProvider)
+            .whenOrNull(skipLoadingOnReload: true, data: (count) => count) ??
+        0;
+    final hasTaCourses =
+        ref.watch(currentTeachingCoursesProvider).valueOrNull?.isNotEmpty ??
+        false;
+
+    final dailyEntries = <_StudyEntry>[
+      _StudyEntry(
+        id: 'study-timetable',
+        title: '完整课表',
+        description: '本周与整学期课程时间及教室地点',
+        icon: AppIcons.serviceCalendar,
+        glyph: AppSettingsGlyphKind.calendar,
+        tone: AppServiceTone.primary,
+        page: (_) => CoursesPage(assistUserId: scope),
+        trailing: missingPlaces > 0
+            ? AppStatusBadge(
+                '$missingPlaces 处待定位',
+                tone: AppStatusTone.warning,
+                pill: true,
+              )
+            : null,
+      ),
+      _StudyEntry(
+        id: 'study-homework',
+        title: '作业待办',
+        description: '进行中作业、截止提醒与提交状态',
+        icon: AppIcons.homeworkSelected,
+        glyph: AppSettingsGlyphKind.fileText,
+        tone: AppServiceTone.amber,
+        page: (_) => const HomeworkHubPage(),
+        trailing: homeworkCount > 0
+            ? AppStatusBadge(
+                '$homeworkCount 项待办',
+                tone: AppStatusTone.accent,
+                pill: true,
+              )
+            : null,
+      ),
+      _StudyEntry(
+        id: 'study-schedule',
+        title: '日程与时间',
+        description: '课表、作业、考试时间轴与 ICS 导出',
+        icon: AppIcons.serviceAgenda,
+        glyph: AppSettingsGlyphKind.clock,
+        tone: AppServiceTone.primary,
+        page: (_) => const CampusScheduleHubPage(),
+      ),
+      _StudyEntry(
+        id: 'study-rollcall',
+        title: '课堂签到',
+        description: '本人课堂数字、二维码与雷达签到',
+        icon: AppIcons.rollcallSelected,
+        glyph: AppSettingsGlyphKind.shieldCheck,
+        tone: AppServiceTone.primary,
+        page: classroomRollcallPage,
+      ),
+    ];
+
+    final academicEntries = <_StudyEntry>[
+      _StudyEntry(
+        id: 'study-gpa',
+        title: '成绩与 GPA',
+        description: '本研成绩查询、绩点统计与模拟试算',
+        icon: AppIcons.serviceGpa,
+        glyph: AppSettingsGlyphKind.chartBar,
+        tone: AppServiceTone.indigo,
+        page: (_) => const GpaPage(),
+      ),
+      _StudyEntry(
+        id: 'study-exams',
+        title: '考试安排',
+        description: '本学期考试时间、考场与座位信息',
+        icon: AppIcons.serviceExams,
+        glyph: AppSettingsGlyphKind.calendar,
+        tone: AppServiceTone.primary,
+        page: (_) => const ExamPage(),
+      ),
+      _StudyEntry(
+        id: 'study-progress',
+        title: '培养进度',
+        description: '要求学分、已完成与尚缺学分明细',
+        icon: AppIcons.serviceProgress,
+        glyph: AppSettingsGlyphKind.chartBar,
+        tone: AppServiceTone.indigo,
+        page: (_) => const AcademicProgressPage(),
+        trailing: const AcademicProgressCreditsTrailing(),
+      ),
+      _StudyEntry(
+        id: 'study-lectures',
+        title: '学术讲座',
+        description: '已参加讲座记录与培养要求核对',
+        icon: AppIcons.serviceLectures,
+        glyph: AppSettingsGlyphKind.bell,
+        tone: AppServiceTone.teal,
+        page: (_) => const LecturesPage(),
+      ),
+    ];
+
+    final materialEntries = <_StudyEntry>[
+      _StudyEntry(
+        id: 'study-courseware',
+        title: '畅课课件',
+        description: '按课程浏览章节讲义、附件与资料',
+        icon: AppIcons.serviceCourseware,
+        glyph: AppSettingsGlyphKind.folder,
+        tone: AppServiceTone.teal,
+        page: (_) => const CoursewarePage(initialTab: CoursewareTab.materials),
+      ),
+      _StudyEntry(
+        id: 'study-resources',
+        title: '学习资料',
+        description: '开源课程笔记、往年真题与论文模板',
+        icon: AppIcons.serviceStudyResources,
+        glyph: AppSettingsGlyphKind.globe,
+        tone: AppServiceTone.teal,
+        page: (_) => const StudyResourcesPage(),
+      ),
+    ];
+
+    final teachingEntries = <_StudyEntry>[
+      _StudyEntry(
+        id: 'study-ta-center',
+        title: '助教中心',
+        description: '作业批改、助教申请、考核与教学班检索',
+        icon: AppIcons.serviceGrading,
+        glyph: AppSettingsGlyphKind.fileText,
+        tone: AppServiceTone.amber,
+        page: (_) => const TaCenterPage(),
+      ),
+    ];
+
+    return PageScaffold(
+      title: '学习',
+      subtitle: '课表、作业与学业档案',
+      showHeader: touch,
+      compactHeader: touch,
+      trailing: touch
+          ? AppSettingsActionButton(
+              hasUpdate: hasUpdate,
+              onPressed: () => AppPageRoutes.push(context, const SettingsPage()),
+            )
+          : null,
+      child: ColoredBox(
+        color: p.pageBackground(context),
+        child: AppPageViewport(
+          maxWidth: AppLayout.workspaceMaxWidth,
+          builder: (context, contentInsets) => SingleChildScrollView(
+            controller: _scroll,
+            padding:
+                contentInsets +
+                EdgeInsets.fromLTRB(
+                  AppSpace.pageXOf(context),
+                  topPadding,
+                  AppSpace.pageXOf(context),
+                  32,
+                ),
+            child: LayoutBuilder(
+              builder: (context, bounds) {
+                if (touch) {
+                  SettingsRow buildMobileRow(_StudyEntry entry) {
+                    final trailingWidget = entry.trailing == null
+                        ? const Icon(AppIcons.right, size: 15)
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              entry.trailing!,
+                              const SizedBox(width: 6),
+                              const Icon(AppIcons.right, size: 15),
+                            ],
+                          );
+                    return SettingsRow(
+                      key: ValueKey(entry.id),
+                      leading: AppSettingsGlyph(entry.glyph),
+                      title: entry.title,
+                      trailing: trailingWidget,
+                      onTap: () =>
+                          AppPageRoutes.push(context, entry.page(context)),
+                    );
+                  }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const AgendaNudgeBar(
+                        padding: EdgeInsets.only(bottom: AppSpace.sm),
+                      ),
+                      SettingsSection(
+                        padTop: false,
+                        header: '日常学习',
+                        hasLeading: true,
+                        children: [
+                          for (final entry in dailyEntries)
+                            buildMobileRow(entry),
+                        ],
+                      ),
+                      SettingsSection(
+                        header: '成绩与培养',
+                        hasLeading: true,
+                        children: [
+                          for (final entry in academicEntries)
+                            buildMobileRow(entry),
+                        ],
+                      ),
+                      SettingsSection(
+                        header: '课件与资料',
+                        hasLeading: true,
+                        children: [
+                          for (final entry in materialEntries)
+                            buildMobileRow(entry),
+                        ],
+                      ),
+                      if (hasTaCourses)
+                        SettingsSection(
+                          header: '助教',
+                          hasLeading: true,
+                          children: [
+                            for (final entry in teachingEntries)
+                              buildMobileRow(entry),
+                          ],
+                        ),
+                    ],
+                  );
+                }
+
+                final columns = bounds.maxWidth >= 760
+                    ? 3
+                    : bounds.maxWidth >= 520
+                    ? 2
+                    : 1;
+                const gap = AppSpace.sm;
+                final tileWidth =
+                    (bounds.maxWidth - gap * (columns - 1)) / columns;
+
+                Widget group(String title, List<_StudyEntry> entries) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                      child: Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: p.muted,
+                        ),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: gap,
+                      runSpacing: gap,
+                      children: [
+                        for (final entry in entries)
+                          SizedBox(
+                            width: tileWidth,
+                            child: AppServiceTile(
+                              key: ValueKey(entry.id),
+                              title: entry.title,
+                              description: entry.description,
+                              icon: entry.icon,
+                              tone: entry.tone,
+                              trailing: entry.trailing,
+                              compact: false,
+                              showDescription: entry.description.isNotEmpty,
+                              onPressed: () => AppPageRoutes.push(
+                                context,
+                                entry.page(context),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const AgendaNudgeBar(
+                      padding: EdgeInsets.only(bottom: AppSpace.md),
+                    ),
+                    group('日常学习', dailyEntries),
+                    const SizedBox(height: AppSpace.md),
+                    group('成绩与培养', academicEntries),
+                    const SizedBox(height: AppSpace.md),
+                    group('课件与资料', materialEntries),
+                    if (hasTaCourses) ...[
+                      const SizedBox(height: AppSpace.md),
+                      group('助教', teachingEntries),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

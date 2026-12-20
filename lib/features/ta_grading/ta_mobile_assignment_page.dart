@@ -30,7 +30,7 @@ class TaMobileAssignmentPage extends ConsumerStatefulWidget {
 class _TaMobileAssignmentPageState extends ConsumerState<TaMobileAssignmentPage>
     with ShellTabAware<TaMobileAssignmentPage> {
   @override
-  AppDestination get shellTab => AppDestination.campusTools;
+  AppDestination get shellTab => AppDestination.study;
   @override
   void onShellTabHidden() {
     super.onShellTabHidden();

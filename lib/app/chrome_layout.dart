@@ -102,6 +102,7 @@ class PageScaffold extends StatelessWidget {
     this.onBack,
     required this.child,
     this.showHeader = true,
+    this.compactHeader = false,
   });
 
   final String title;
@@ -112,6 +113,7 @@ class PageScaffold extends StatelessWidget {
   final VoidCallback? onBack;
   final Widget child;
   final bool showHeader;
+  final bool compactHeader;
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +143,59 @@ class PageScaffold extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (showHeader)
+              if (showHeader && compactHeader)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpace.pageXOf(context),
+                    8,
+                    AppSpace.pageXOf(context),
+                    4,
+                  ),
+                  child: SizedBox(
+                    height: 36,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: subtitleWidget != null
+                              ? DefaultTextStyle.merge(
+                                  style: (theme.bodySmall ?? const TextStyle())
+                                      .copyWith(
+                                        color: p.muted,
+                                        height: 1.3,
+                                        leadingDistribution:
+                                            TextLeadingDistribution.even,
+                                      ),
+                                  child: subtitleWidget!,
+                                )
+                              : subtitle != null && subtitle!.isNotEmpty
+                              ? Text(
+                                  subtitle!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: (theme.bodySmall ?? const TextStyle())
+                                      .copyWith(
+                                        color: p.muted,
+                                        fontWeight: FontWeight.w500,
+                                        height: 1.3,
+                                        leadingDistribution:
+                                            TextLeadingDistribution.even,
+                                      ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                        if (trailing != null) ...[
+                          const SizedBox(width: AppSpace.xs),
+                          IconTheme(
+                            data: IconThemeData(color: p.muted, size: 20),
+                            child: trailing!,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                )
+              else if (showHeader)
                 ConstrainedBox(
                   constraints: const BoxConstraints(
                     minHeight: AppLayout.pageHeaderHeight,
@@ -241,6 +295,38 @@ class PageScaffold extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Lightweight top-right settings icon button for mobile root tabs.
+class AppSettingsActionButton extends StatelessWidget {
+  const AppSettingsActionButton({
+    super.key,
+    required this.onPressed,
+    this.hasUpdate = false,
+  });
+
+  final VoidCallback onPressed;
+  final bool hasUpdate;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final icon = Icon(AppIcons.settings, size: 20, color: p.muted);
+    return AppIconButton(
+      key: const ValueKey('mobile-header-settings'),
+      tooltip: hasUpdate ? '设置（有新版本可更新）' : '设置',
+      onPressed: onPressed,
+      icon: hasUpdate
+          ? Badge(
+              key: const ValueKey('mobile-header-settings-dot'),
+              backgroundColor: p.danger,
+              smallSize: 7,
+              offset: const Offset(2, -2),
+              child: icon,
+            )
+          : icon,
     );
   }
 }

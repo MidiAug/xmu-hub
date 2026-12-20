@@ -17,12 +17,16 @@ import 'package:xmu_hub/features/classrooms/classroom_page.dart';
 import 'package:xmu_hub/features/homework/homework_badge.dart';
 import 'package:xmu_hub/features/homework/homework_cache.dart';
 import 'package:xmu_hub/features/homework/homework_detail_page.dart';
+import 'package:xmu_hub/features/homework/homework_hub_page.dart';
 import 'package:xmu_hub/features/homework/homework_models.dart';
 import 'package:xmu_hub/features/location/account_campus_atlas_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'package:xmu_hub/features/settings/courses_page.dart';
+import 'package:xmu_hub/features/settings/settings_page.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
 
 /// Primary daily dashboard answering:
 /// 1. Current / next class & room
@@ -66,6 +70,9 @@ class TodayHomePage extends ConsumerWidget {
         ref.watch(academicSyncingUidsProvider.select((s) => s.contains(uid)));
     final cached = ref.watch(campusCachedDataProvider);
     final now = ref.watch(campusTimeProvider);
+    final hasUpdate = ref.watch(
+      appUpdateControllerProvider.select((c) => c.update != null),
+    );
     final agendaAsync = ref.watch(agendaItemsProvider);
     final upcomingExams = (agendaAsync.valueOrNull ?? const <AgendaItem>[])
         .where(
@@ -85,15 +92,19 @@ class TodayHomePage extends ConsumerWidget {
       loading: auth.isSignedIn && cached.isLoading,
       scheduleSyncing: scheduleSyncing,
       accountName: auth.profile?.name,
+      hasUpdate: hasUpdate,
+      onSettings: () => AppPageRoutes.push(context, const SettingsPage()),
       onSignIn:
           onSignIn ??
-          () => ShellNavigation.instance.open(AppDestination.settings),
+          () => AppMobileUi.useTouchChrome(context)
+              ? AppPageRoutes.push(context, const SettingsPage())
+              : ShellNavigation.instance.open(AppDestination.settings),
       onTimetable:
           onTimetable ??
-          () => ShellNavigation.instance.open(AppDestination.timetable),
+          () => AppPageRoutes.push(context, CoursesPage(assistUserId: scope)),
       onHomework:
           onHomework ??
-          () => ShellNavigation.instance.open(AppDestination.homework),
+          () => AppPageRoutes.push(context, const HomeworkHubPage()),
       onOpenHomework:
           onOpenHomework ??
           (item) => AppPageRoutes.push(context, HomeworkDetailPage(seed: item)),
@@ -135,6 +146,8 @@ class TodayHomeView extends StatelessWidget {
     this.onClassrooms,
     this.onCampusMap,
     this.onSearch,
+    this.onSettings,
+    this.hasUpdate = false,
   });
 
   final CampusCachedData data;
@@ -153,6 +166,8 @@ class TodayHomeView extends StatelessWidget {
   final VoidCallback? onClassrooms;
   final VoidCallback? onCampusMap;
   final VoidCallback? onSearch;
+  final VoidCallback? onSettings;
+  final bool hasUpdate;
 
   static const double _wideBreakpoint = 840.0;
   static const int _maxHomeworkPreview = 3;
@@ -162,19 +177,28 @@ class TodayHomeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final padX = AppSpace.pageXOf(context);
     final stackGap = AppSpace.stackOf(context);
+    final touch = AppMobileUi.useTouchChrome(context);
     final subtitle = _formatDateSubtitle(now, signedIn ? accountName : null);
 
     return PageScaffold(
       title: '今日',
       subtitle: subtitle,
-      trailing: onSearch == null
-          ? null
-          : AppIconButton(
-              key: const ValueKey('today-header-search'),
-              tooltip: '全局搜索',
-              icon: const Icon(AppIcons.search, size: 18),
-              onPressed: onSearch,
-            ),
+      compactHeader: touch,
+      trailing: touch
+          ? (onSettings == null
+                ? null
+                : AppSettingsActionButton(
+                    hasUpdate: hasUpdate,
+                    onPressed: onSettings!,
+                  ))
+          : (onSearch == null
+                ? null
+                : AppIconButton(
+                    key: const ValueKey('today-header-search'),
+                    tooltip: '全局搜索',
+                    icon: const Icon(AppIcons.search, size: 18),
+                    onPressed: onSearch,
+                  )),
       child: AppPageViewport(
         maxWidth: AppLayout.workspaceMaxWidth,
         builder: (context, contentInsets) => LayoutBuilder(

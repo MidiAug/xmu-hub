@@ -90,7 +90,7 @@ void main() {
             expect(find.byType(AppGlassSurface), findsNWidgets(2));
             await tester.tap(find.text('校园'));
             await tester.pumpAndSettle();
-            expect(current, AppDestination.campusTools);
+            expect(current, AppDestination.campus);
             await tester.tap(
               find.byKey(const ValueKey('global-search-button')),
             );

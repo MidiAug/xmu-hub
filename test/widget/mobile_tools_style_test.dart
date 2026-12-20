@@ -7,8 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
-import 'package:xmu_hub/features/campus/campus_tools_page.dart';
-import 'package:xmu_hub/features/campus/hubs/campus_academic_hub_page.dart';
+import 'package:xmu_hub/features/campus/study_hub_page.dart';
 import 'package:xmu_hub/features/grades/gpa_page.dart';
 import 'package:xmu_hub/features/grades/grade_models.dart';
 import 'package:xmu_hub/features/grades/grade_providers.dart';
@@ -53,9 +52,9 @@ void main() {
               home: RepaintBoundary(
                 key: capture,
                 child: Scaffold(
-                  body: const CampusToolsPage(),
+                  body: const StudyHubPage(),
                   bottomNavigationBar: AppMobileNav(
-                    current: AppDestination.campusTools,
+                    current: AppDestination.study,
                     onSelect: (_) {},
                   ),
                 ),
@@ -64,10 +63,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(
-          tester.getSize(find.byKey(const ValueKey('tool-logistics'))).width,
-          (width - 44) / 2,
-        );
+        expect(find.byKey(const ValueKey('study-gpa')), findsOneWidget);
         if (Platform.environment['CAPTURE_MOBILE_STYLE'] == '1') {
           await tester.runAsync(() async {
             final image =
@@ -86,15 +82,14 @@ void main() {
             image.dispose();
           });
         }
-        await tester.tap(find.text('学业档案'));
+        await tester.tap(find.text('成绩与 GPA'));
         await tester.pumpAndSettle();
-        expect(find.byType(CampusAcademicHubPage), findsOneWidget);
         expect(find.byType(GpaPage), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.tap(find.byTooltip('返回'));
         await tester.pumpAndSettle();
-        expect(find.byType(CampusToolsPage), findsOneWidget);
-        expect(find.byType(CampusAcademicHubPage), findsNothing);
+        expect(find.byType(StudyHubPage), findsOneWidget);
+        expect(find.byType(GpaPage), findsNothing);
       });
     }
   }

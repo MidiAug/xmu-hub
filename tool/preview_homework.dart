@@ -23,7 +23,7 @@ Future<void> main() async {
         home: Scaffold(
           body: const HomeworkHubPage(),
           bottomNavigationBar: AppMobileNav(
-            current: AppDestination.homework,
+            current: AppDestination.study,
             onSelect: (_) {},
             onSearch: () {},
           ),

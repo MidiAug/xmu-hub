@@ -44,7 +44,7 @@ class AppSidebar extends StatelessWidget {
                 _DesktopNavItem(
                   destination: d,
                   hasPendingPlace:
-                      hasPendingPlace && d == AppDestination.timetable,
+                      hasPendingPlace && d == AppDestination.study,
                   selected: d == current,
                   onTap: () => onSelect(d),
                 ),
@@ -406,13 +406,11 @@ class AppMobileNav extends StatelessWidget {
                                     destination: d,
                                     selected: d == current,
                                     onTap: () => onSelect(d),
-                                    hasUpdate:
-                                        hasUpdate &&
-                                        d == AppDestination.settings,
+                                    hasUpdate: false,
                                     hasPendingPlace:
                                         hasPendingPlace &&
-                                        d == AppDestination.timetable,
-                                    count: d == AppDestination.homework
+                                        d == AppDestination.study,
+                                    count: d == AppDestination.study
                                         ? homeworkCount
                                         : 0,
                                     floating: true,

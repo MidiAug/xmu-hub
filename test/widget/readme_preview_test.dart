@@ -50,7 +50,7 @@ void main() {
                   bottomNavigationBar: desktop
                       ? null
                       : AppMobileNav(
-                          current: AppDestination.homework,
+                          current: AppDestination.study,
                           onSelect: (_) {},
                           onSearch: () {},
                         ),

@@ -60,14 +60,14 @@ void main() {
       await tester.pumpAndSettle();
       final highlight = find.byKey(const ValueKey('mobile-nav-highlight'));
       final initial = tester.getCenter(highlight);
-      await tester.tap(find.text('我的'));
+      await tester.tap(find.text('校园'));
       await tester.pump();
       if (!reduced) {
         expect(tester.getCenter(highlight), initial);
         await tester.pump(const Duration(milliseconds: 90));
         final during = tester.getCenter(highlight);
         expect(during.dx, greaterThan(initial.dx));
-        expect(during.dx, lessThan(tester.getCenter(find.text('我的')).dx));
+        expect(during.dx, lessThan(tester.getCenter(find.text('校园')).dx));
         if (preview) {
           await tester.runAsync(() async {
             final boundary =
@@ -85,23 +85,23 @@ void main() {
           });
         }
         // A second tap redirects the same moving highlight from its current position.
-        await tester.tap(find.text('待办'));
+        await tester.tap(find.text('学习'));
         await tester.pump();
         expect(tester.getCenter(highlight).dx, closeTo(during.dx, .01));
       }
       await tester.pumpAndSettle();
-      final selected = reduced ? '我的' : '待办';
+      final selected = reduced ? '校园' : '学习';
       expect(
         tester.getCenter(highlight).dx,
         closeTo(tester.getCenter(find.text(selected)).dx, .01),
       );
-      final slot = tester.getCenter(find.text('课表')).dx - initial.dx;
+      final slot = tester.getCenter(find.text('学习')).dx - initial.dx;
       expect(slot, greaterThanOrEqualTo(44));
       expect(tester.getSize(highlight).width, inInclusiveRange(32, slot));
       expect(find.text('12'), findsOneWidget);
       expect(
         tester.getCenter(find.byKey(const ValueKey('mobile-nav-count'))).dx,
-        closeTo(tester.getCenter(find.text('待办')).dx, .01),
+        closeTo(tester.getCenter(find.text('学习')).dx, .01),
       );
       expect(tester.takeException(), isNull);
     });

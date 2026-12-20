@@ -112,7 +112,7 @@ void main() {
         DesktopShell.discoveryNotificationId,
       );
       expect(calls, containsAllInOrder(['show', 'focus']));
-      expect(destinations, [AppDestination.campusTools]);
+      expect(destinations, [AppDestination.study]);
     },
   );
 

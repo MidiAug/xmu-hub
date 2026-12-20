@@ -102,11 +102,20 @@ void main() {
                               ),
                             ],
                           )
-                        : const Center(child: Text('课表待完善')),
+                        : PageScaffold(
+                            title: '今日',
+                            subtitle: '课表待完善',
+                            compactHeader: true,
+                            trailing: AppSettingsActionButton(
+                              hasUpdate: value.update,
+                              onPressed: () {},
+                            ),
+                            child: const Center(child: Text('课表待完善')),
+                          ),
                     bottomNavigationBar: desktop
                         ? null
                         : AppMobileNav(
-                            current: AppDestination.settings,
+                            current: AppDestination.today,
                             onSelect: (_) {},
                             hasUpdate: value.update,
                             hasPendingPlace: value.pending,
@@ -119,17 +128,13 @@ void main() {
           await tester.pumpAndSettle();
           final nav = find.byType(desktop ? AppSidebar : AppMobileNav);
           final initial = tester.getSize(nav);
-          final myTab = find.descendant(
-            of: nav,
-            matching: find.text(desktop ? '设置' : '我的'),
-          );
+          final myTab = desktop
+              ? find.descendant(of: nav, matching: find.text('设置'))
+              : find.byKey(const ValueKey('mobile-header-settings'));
           final position = tester.getRect(myTab);
           final badge = desktop
               ? find.byKey(const ValueKey('desktop-notice-settings'))
-              : find.descendant(
-                  of: find.byTooltip('有新版本可更新'),
-                  matching: find.byType(Badge),
-                );
+              : find.byKey(const ValueKey('mobile-header-settings-dot'));
           hints.value = (pending: false, update: true);
           await tester.pumpAndSettle();
           expect(badge, findsOneWidget);
@@ -140,14 +145,15 @@ void main() {
               tester.getTopLeft(badge).dx,
               greaterThan(tester.getTopRight(myTab).dx),
             );
+            expect(find.byTooltip('有新版本可更新'), findsOneWidget);
           } else {
-            expect(tester.widget<Badge>(badge).smallSize, 5);
+            expect(tester.widget<Badge>(badge).smallSize, 7);
             expect(
               tester.widget<Badge>(badge).backgroundColor,
-              AppPalette.of(tester.element(nav)).primary,
+              AppPalette.of(tester.element(nav)).danger,
             );
+            expect(find.byTooltip('设置（有新版本可更新）'), findsOneWidget);
           }
-          expect(find.byTooltip('有新版本可更新'), findsOneWidget);
           expect(tester.getSize(nav), initial);
           expect(tester.getRect(myTab), position);
           if (Platform.environment['CAPTURE_NAV_UI'] == '1') {
@@ -196,24 +202,30 @@ void main() {
               await tester.pumpAndSettle();
             }
             expect(
-              tester.getRect(tip).contains(tester.getCenter(find.text('课表'))),
+              tester.getRect(tip).contains(tester.getCenter(find.text('学习'))),
               isTrue,
             );
           } else {
             expect(
               find.descendant(
                 of: find.byTooltip('有上课地点未定位，请在地图上标记'),
-                matching: find.byIcon(AppIcons.calendarSelected),
+                matching: find.byIcon(AppDestination.study.selectedIcon),
               ),
               findsOneWidget,
             );
           }
           expect(badge, findsOneWidget);
-          expect(find.byTooltip('有新版本可更新'), findsOneWidget);
+          expect(
+            find.byTooltip(desktop ? '有新版本可更新' : '设置（有新版本可更新）'),
+            findsOneWidget,
+          );
           hints.value = (pending: false, update: true);
           await tester.pumpAndSettle();
           expect(badge, findsOneWidget);
-          expect(find.byTooltip('有新版本可更新'), findsOneWidget);
+          expect(
+            find.byTooltip(desktop ? '有新版本可更新' : '设置（有新版本可更新）'),
+            findsOneWidget,
+          );
           hints.value = (pending: false, update: false);
           await tester.pumpAndSettle();
           expect(badge, findsNothing);

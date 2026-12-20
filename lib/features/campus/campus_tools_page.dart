@@ -10,18 +10,19 @@ import 'package:xmu_hub/app/shell_tab_scope.dart';
 import 'package:xmu_hub/app/shell_destination_scope.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/academic/academic_progress_page.dart';
-import 'package:xmu_hub/features/agenda/agenda_nudge_bar.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
 import 'package:xmu_hub/features/classrooms/classroom_page.dart';
 import 'package:xmu_hub/features/finance/finance_page.dart';
-import 'package:xmu_hub/features/homework/homework_providers.dart';
 import 'package:xmu_hub/features/lifestyle/life_services_page.dart';
 import 'package:xmu_hub/features/location/account_campus_atlas_page.dart';
 import 'package:xmu_hub/features/logistics/logistics_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
+import 'package:xmu_hub/features/settings/settings_page.dart';
 import 'package:xmu_hub/features/shuttle/shuttle_page.dart';
 import 'package:xmu_hub/features/student_affairs/student_affairs_page.dart';
 import 'package:xmu_hub/features/ta_management/ta_center_page.dart';
+import 'package:xmu_hub/features/update/app_update_controller.dart';
+import 'campus_calendar_page.dart';
 import 'campus_guides_page.dart';
 import 'hubs/campus_academic_hub_page.dart';
 import 'hubs/campus_notices_hub_page.dart';
@@ -210,7 +211,7 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
     with ShellTabAware<CampusToolsPage> {
   final _scroll = ScrollController();
   @override
-  AppDestination get shellTab => AppDestination.campusTools;
+  AppDestination get shellTab => AppDestination.campus;
   @override
   ScrollController get shellScrollController => _scroll;
   @override
@@ -219,19 +220,65 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
     super.dispose();
   }
 
+  static const _officialWebsites = <(String, String)>[
+    ('信息门户', 'https://i.xmu.edu.cn/'),
+    ('教务', 'https://jw.xmu.edu.cn/'),
+    ('学工', 'https://xmuxg.xmu.edu.cn/login'),
+    ('图书馆', 'https://library.xmu.edu.cn/'),
+    ('邮箱', 'https://mail.stu.xmu.edu.cn/'),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final tools = campusTools;
     final touch = AppMobileUi.useTouchChrome(context);
-    final topPadding = touch ? AppSpace.md : 20.0;
-    final hasTaCourses =
-        ref.watch(currentTeachingCoursesProvider).valueOrNull?.isNotEmpty ??
-        false;
+    final topPadding = touch ? AppSpace.sm : 20.0;
+    final hasUpdate = ref.watch(
+      appUpdateControllerProvider.select((c) => c.update != null),
+    );
+
+    CampusTool? byId(String id) =>
+        tools.where((t) => t.id == id).firstOrNull;
+
+    final affairsEntries = <CampusTool>[
+      if (byId('finance') != null) byId('finance')!,
+      if (byId('student-affairs') != null) byId('student-affairs')!,
+    ];
+
+    final infoEntries = <CampusTool>[
+      if (byId('notices-hub') != null) byId('notices-hub')!,
+      CampusTool(
+        id: 'campus-calendar',
+        title: '学年校历',
+        description: '学期安排、教学周与放假日程',
+        icon: AppIcons.serviceCalendar,
+        group: CampusToolGroup.campus,
+        tone: AppServiceTone.primary,
+        page: (_) => const CampusCalendarPage(),
+      ),
+      CampusTool(
+        id: 'campus-guides',
+        title: '厦大指南',
+        description: '平台知识、办事流程与官方入口',
+        icon: AppIcons.serviceGuides,
+        group: CampusToolGroup.campus,
+        tone: AppServiceTone.teal,
+        page: (_) => const CampusGuidesPage(),
+      ),
+    ];
 
     return PageScaffold(
-      title: '工具',
-      showHeader: false,
+      title: '校园',
+      subtitle: '校务办事、通知与指南',
+      showHeader: touch,
+      compactHeader: touch,
+      trailing: touch
+          ? AppSettingsActionButton(
+              hasUpdate: hasUpdate,
+              onPressed: () => AppPageRoutes.push(context, const SettingsPage()),
+            )
+          : null,
       child: ColoredBox(
         color: p.pageBackground(context),
         child: AppPageViewport(
@@ -283,14 +330,7 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                           : SizedBox(width: width, child: tile);
                     }
 
-                    Widget group(
-                      String title,
-                      Iterable<CampusTool> entries, {
-                      CampusTool? featuredFullWidth,
-                    }) {
-                      final remaining = featuredFullWidth == null
-                          ? entries
-                          : entries.where((t) => t.id != featuredFullWidth.id);
+                    Widget group(String title, Iterable<CampusTool> entries) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -305,15 +345,11 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                                   ),
                             ),
                           ),
-                          if (featuredFullWidth != null) ...[
-                            buildTile(featuredFullWidth),
-                            const SizedBox(height: gap),
-                          ],
                           Wrap(
                             spacing: gap,
                             runSpacing: gap,
                             children: [
-                              for (final tool in remaining)
+                              for (final tool in entries)
                                 buildTile(tool, width: tileWidth),
                             ],
                           ),
@@ -323,19 +359,11 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
 
                     AppSettingsGlyphKind mobileGlyphFor(String id) =>
                         switch (id) {
-                          'schedule-hub' => AppSettingsGlyphKind.calendar,
-                          'academic-hub' => AppSettingsGlyphKind.chartBar,
-                          'study-hub' => AppSettingsGlyphKind.folder,
-                          'notices-hub' => AppSettingsGlyphKind.bell,
-                          'classroom-rollcall' =>
-                            AppSettingsGlyphKind.shieldCheck,
-                          'classrooms' => AppSettingsGlyphKind.building,
-                          'shuttle' => AppSettingsGlyphKind.bus,
-                          'campus-atlas' => AppSettingsGlyphKind.mapPin,
                           'finance' => AppSettingsGlyphKind.wallet,
-                          'logistics' => AppSettingsGlyphKind.wrench,
                           'student-affairs' => AppSettingsGlyphKind.fileText,
-                          'ta-grading' => AppSettingsGlyphKind.fileText,
+                          'notices-hub' => AppSettingsGlyphKind.bell,
+                          'campus-calendar' => AppSettingsGlyphKind.calendar,
+                          'campus-guides' => AppSettingsGlyphKind.globe,
                           _ => AppSettingsGlyphKind.globe,
                         };
 
@@ -360,90 +388,49 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                       );
                     }
 
-                    final lifeServicesTool = tools
-                        .where((t) => t.id == 'life-services')
-                        .firstOrNull;
-
                     if (touch) {
-                      CampusTool? byId(String id) =>
-                          tools.where((t) => t.id == id).firstOrNull;
-                      final academicEntries = tools.where(
-                        (t) => t.group == CampusToolGroup.academic,
-                      );
-                      final mobilityEntries = [
-                        for (final id in const [
-                          'classrooms',
-                          'shuttle',
-                          'campus-atlas',
-                        ])
-                          if (byId(id) != null) byId(id)!,
-                      ];
-                      final supportEntries = [
-                        for (final id in const [
-                          'finance',
-                          'logistics',
-                          'student-affairs',
-                        ])
-                          if (byId(id) != null) byId(id)!,
-                      ];
-                      final teachingEntries = tools.where(
-                        (t) => t.group == CampusToolGroup.teaching,
-                      );
-
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const AgendaNudgeBar(
-                            padding: EdgeInsets.only(bottom: AppSpace.sm),
-                          ),
-                          if (lifeServicesTool != null)
-                            buildTile(lifeServicesTool),
                           SettingsSection(
-                            padTop: lifeServicesTool != null,
-                            header: CampusToolGroup.academic.label,
+                            padTop: false,
+                            header: '校务与政务',
                             hasLeading: true,
                             children: [
-                              for (final tool in academicEntries)
+                              for (final tool in affairsEntries)
                                 buildMobileRow(tool),
                             ],
                           ),
                           SettingsSection(
-                            header: '校园与出行',
+                            header: '资讯与指南',
                             hasLeading: true,
                             children: [
-                              for (final tool in mobilityEntries)
+                              for (final tool in infoEntries)
                                 buildMobileRow(tool),
                             ],
                           ),
                           SettingsSection(
-                            header: '办事与指南',
+                            header: '常用网站',
                             hasLeading: true,
                             children: [
-                              for (final tool in supportEntries)
-                                buildMobileRow(tool),
-                              SettingsRow(
-                                key: const ValueKey('tool-campus-guides'),
-                                leading: const AppSettingsGlyph(
-                                  AppSettingsGlyphKind.globe,
+                              for (final link in _officialWebsites)
+                                SettingsRow(
+                                  leading: const AppSettingsGlyph(
+                                    AppSettingsGlyphKind.link,
+                                  ),
+                                  title: link.$1,
+                                  trailing: const Icon(
+                                    AppIcons.externalLink,
+                                    size: 15,
+                                  ),
+                                  onTap: () => openCampusWebsite(
+                                    context,
+                                    title: link.$1,
+                                    url: Uri.parse(link.$2),
+                                  ),
                                 ),
-                                title: '厦大指南',
-                                trailing: const Icon(AppIcons.right, size: 15),
-                                onTap: () => AppPageRoutes.push(
-                                  context,
-                                  const CampusGuidesPage(),
-                                ),
-                              ),
                             ],
                           ),
-                          if (hasTaCourses)
-                            SettingsSection(
-                              header: CampusToolGroup.teaching.label,
-                              hasLeading: true,
-                              children: [
-                                for (final tool in teachingEntries)
-                                  buildMobileRow(tool),
-                              ],
-                            ),
                         ],
                       );
                     }
@@ -455,84 +442,34 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const AgendaNudgeBar(
-                              padding: EdgeInsets.only(bottom: AppSpace.md),
-                            ),
-                            group(
-                              CampusToolGroup.academic.label,
-                              tools.where(
-                                (t) => t.group == CampusToolGroup.academic,
-                              ),
-                            ),
+                            group('校务与政务', affairsEntries),
                             const SizedBox(height: AppSpace.md),
-                            group(
-                              CampusToolGroup.campus.label,
-                              tools.where(
-                                (t) => t.group == CampusToolGroup.campus,
-                              ),
-                              featuredFullWidth: touch
-                                  ? lifeServicesTool
-                                  : null,
-                            ),
-                            if (hasTaCourses) ...[
-                              const SizedBox(height: AppSpace.md),
-                              group(
-                                CampusToolGroup.teaching.label,
-                                tools.where(
-                                  (t) => t.group == CampusToolGroup.teaching,
-                                ),
-                              ),
-                            ],
-                            if (touch) ...[
-                              const SizedBox(height: AppSpace.md),
-                              SettingsSection(
-                                padTop: false,
-                                hasLeading: true,
-                                children: [
-                                  SettingsRow(
-                                    key: const ValueKey('tool-campus-guides'),
-                                    leading: const AppSettingsGlyph(
-                                      AppSettingsGlyphKind.globe,
-                                    ),
-                                    title: '厦大指南',
-                                    subtitle: '平台知识、办事与官方入口',
-                                    trailing: const Icon(
-                                      AppIcons.right,
-                                      size: 14,
-                                    ),
-                                    onTap: () => AppPageRoutes.push(
-                                      context,
-                                      const CampusGuidesPage(),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                            group('资讯与指南', infoEntries),
                           ],
                         ),
-                        if (!touch)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Divider(color: p.border, height: 1),
-                                const SizedBox(height: 12),
-                                SingleChildScrollView(
-                                  key: const ValueKey('campus-websites-row'),
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
-                                    children: [
-                                      Text(
-                                        '常用网站',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(color: p.muted),
-                                      ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Divider(color: p.border, height: 1),
+                              const SizedBox(height: 12),
+                              SingleChildScrollView(
+                                key: const ValueKey('campus-websites-row'),
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      '常用网站',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(color: p.muted),
+                                    ),
+                                    for (final link in _officialWebsites) ...[
                                       const SizedBox(width: 24),
                                       AppTextLink(
-                                        '厦大指南',
+                                        link.$1,
                                         icon: null,
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 6,
@@ -541,45 +478,19 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                                             .textTheme
                                             .bodySmall
                                             ?.copyWith(fontSize: 13),
-                                        onPressed: () => AppPageRoutes.push(
+                                        onPressed: () => openCampusWebsite(
                                           context,
-                                          const CampusGuidesPage(),
+                                          title: link.$1,
+                                          url: Uri.parse(link.$2),
                                         ),
                                       ),
-                                      for (final link in const [
-                                        ('信息门户', 'https://i.xmu.edu.cn/'),
-                                        ('教务', 'https://jw.xmu.edu.cn/'),
-                                        (
-                                          '学工',
-                                          'https://xmuxg.xmu.edu.cn/login',
-                                        ),
-                                        ('图书馆', 'https://library.xmu.edu.cn/'),
-                                        ('邮箱', 'https://mail.stu.xmu.edu.cn/'),
-                                      ]) ...[
-                                        const SizedBox(width: 24),
-                                        AppTextLink(
-                                          link.$1,
-                                          icon: null,
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 6,
-                                          ),
-                                          textStyle: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(fontSize: 13),
-                                          onPressed: () => openCampusWebsite(
-                                            context,
-                                            title: link.$1,
-                                            url: Uri.parse(link.$2),
-                                          ),
-                                        ),
-                                      ],
                                     ],
-                                  ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
+                        ),
                       ],
                     );
                   },

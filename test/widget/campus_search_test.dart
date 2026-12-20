@@ -102,7 +102,7 @@ void main() {
             builder: (context) => Scaffold(
               body: const Text('首页'),
               bottomNavigationBar: AppMobileNav(
-                current: AppDestination.rollcall,
+                current: AppDestination.today,
                 onSelect: (_) {},
                 homeworkCount: 12,
                 onSearch: () => Navigator.of(context).push(
@@ -118,7 +118,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('12'), findsOneWidget);
-    for (final label in ['签到', '作业', '工具', '我的']) {
+    for (final label in ['今日', '学习', '生活', '校园']) {
       expect(find.text(label), findsOneWidget);
     }
     await tester.tap(find.byKey(const ValueKey('global-search-button')));

@@ -54,7 +54,7 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       _Overview.checks = 0;
-      final tab = ValueNotifier(AppDestination.homework);
+      final tab = ValueNotifier(AppDestination.study);
       addTearDown(tab.dispose);
       await tester.pumpWidget(
         ProviderScope(
@@ -105,7 +105,7 @@ void main() {
       for (var i = 0; i < 5; i++) {
         tab.value = AppDestination.rollcall;
         await tester.pumpAndSettle();
-        tab.value = AppDestination.homework;
+        tab.value = AppDestination.study;
         await tester.pump();
         expect(find.text('缓存作业'), findsOneWidget);
         await tester.pumpAndSettle();

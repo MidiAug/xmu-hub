@@ -9,6 +9,7 @@ import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/app/refresh_feedback.dart';
 import 'package:xmu_hub/core/network/request_failure.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/app/shell_destination_scope.dart';
 import 'package:xmu_hub/app/shell_tab_scope.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
@@ -40,8 +41,8 @@ Future<void> _refreshHomework(
   if (!ref.context.mounted) return;
   final lifecycle = WidgetsBinding.instance.lifecycleState;
   if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
-  if (!(ShellTabScope.maybeOf(ref.context)?.isActive(AppDestination.homework) ??
-      true)) {
+  final host = ShellTabDestination.maybeOf(ref.context) ?? AppDestination.study;
+  if (!(ShellTabScope.maybeOf(ref.context)?.isActive(host) ?? true)) {
     return;
   }
   if (!force && refreshStatuses) ref.invalidate(homeworkSubmissionProvider);
@@ -135,7 +136,7 @@ class _HomeworkHubPageState extends ConsumerState<HomeworkHubPage>
   }
 
   @override
-  AppDestination get shellTab => AppDestination.homework;
+  AppDestination get shellTab => AppDestination.study;
 
   @override
   ScrollController? get shellScrollController => _scroll;
@@ -171,34 +172,38 @@ class _HomeworkHubPageState extends ConsumerState<HomeworkHubPage>
   @override
   Widget build(BuildContext context) {
     final signedIn = ref.watch(authControllerProvider).isSignedIn;
-    final active =
-        ShellTabScope.maybeOf(context)?.isActive(AppDestination.homework) ??
-        true;
+    final host = ShellTabDestination.maybeOf(context) ?? AppDestination.study;
+    final active = ShellTabScope.maybeOf(context)?.isActive(host) ?? true;
+    final canPop = Navigator.maybeOf(context)?.canPop() ?? false;
 
     final hostActions = PlatformHooks.isDesktop && !AppDensity.isTouch(context);
+    final viewport = AppPageViewport(
+      maxWidth: AppLayout.workspaceMaxWidth,
+      builder: (context, contentInsets) => PrimaryScrollController(
+        controller: _scroll,
+        child: !signedIn
+            ? _SignedOutHint(onLogin: () => showLoginDialog(context))
+            : active
+            ? _TodosBody(
+                contentInsets: contentInsets,
+                onOpen: _openDetail,
+                showToolbar:
+                    hostActions ||
+                    (Theme.of(context).platform != TargetPlatform.android &&
+                        Theme.of(context).platform != TargetPlatform.iOS),
+                filter: _filter,
+                onFilterChanged: _changeFilter,
+              )
+            : const SizedBox.shrink(),
+      ),
+    );
+    if (canPop) {
+      return SubpageScaffold(title: '作业待办', body: viewport);
+    }
     return PageScaffold(
       title: '作业',
       showHeader: false,
-      child: AppPageViewport(
-        maxWidth: AppLayout.workspaceMaxWidth,
-        builder: (context, contentInsets) => PrimaryScrollController(
-          controller: _scroll,
-          child: !signedIn
-              ? _SignedOutHint(onLogin: () => showLoginDialog(context))
-              : active
-              ? _TodosBody(
-                  contentInsets: contentInsets,
-                  onOpen: _openDetail,
-                  showToolbar:
-                      hostActions ||
-                      (Theme.of(context).platform != TargetPlatform.android &&
-                          Theme.of(context).platform != TargetPlatform.iOS),
-                  filter: _filter,
-                  onFilterChanged: _changeFilter,
-                )
-              : const SizedBox.shrink(),
-        ),
-      ),
+      child: viewport,
     );
   }
 }

@@ -460,7 +460,7 @@ void main() {
     expect(find.text('旧账号签到详情'), findsNothing);
     expect(service.sessions, contains(2));
     await tester.tap(
-      find.descendant(of: find.byType(AppSidebar), matching: find.text('待办')),
+      find.descendant(of: find.byType(AppSidebar), matching: find.text('学习')),
     );
     await tester.pumpAndSettle();
     expect(find.text('未签同学'), findsOneWidget);
@@ -503,7 +503,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(refresh, findsNothing);
     await tester.tap(
-      find.descendant(of: find.byType(AppSidebar), matching: find.text('待办')),
+      find.descendant(of: find.byType(AppSidebar), matching: find.text('学习')),
     );
     await tester.pumpAndSettle();
     final container = ProviderScope.containerOf(
@@ -597,7 +597,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         // A mobile choice is modal; programmatic tab navigation must dismiss it.
-        ShellNavigation.instance.open(AppDestination.homework);
+        ShellNavigation.instance.open(AppDestination.study);
         await tester.pumpAndSettle();
         expect(find.byType(AppMenuOption), findsNothing);
         if (width >= 600) {
@@ -808,9 +808,9 @@ void main() {
         await tester.pumpAndSettle();
         if (width < 600) {
           expect(nav, findsNothing);
-          ShellNavigation.instance.open(AppDestination.homework);
+          ShellNavigation.instance.open(AppDestination.study);
         } else {
-          await tester.tap(find.descendant(of: nav, matching: find.text('待办')));
+          await tester.tap(find.descendant(of: nav, matching: find.text('学习')));
         }
         await tester.pumpAndSettle();
         expect(find.text('正在保存'), findsOneWidget);
@@ -818,9 +818,9 @@ void main() {
         busy = false;
         AppToast.dismiss();
         if (width < 600) {
-          ShellNavigation.instance.open(AppDestination.homework);
+          ShellNavigation.instance.open(AppDestination.study);
         } else {
-          await tester.tap(find.descendant(of: nav, matching: find.text('待办')));
+          await tester.tap(find.descendant(of: nav, matching: find.text('学习')));
         }
         await tester.pumpAndSettle();
         expect(find.text('正在保存'), findsNothing);

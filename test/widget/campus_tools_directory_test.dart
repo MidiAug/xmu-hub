@@ -14,6 +14,8 @@ import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/campus/campus_tools_page.dart';
 import 'package:xmu_hub/features/campus/campus_calendar_page.dart';
+import 'package:xmu_hub/features/campus/life_hub_page.dart';
+import 'package:xmu_hub/features/campus/study_hub_page.dart';
 import 'package:xmu_hub/features/homework/homework_providers.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
 import '../fixtures/desktop_ui_capture.dart';
@@ -186,47 +188,30 @@ void main() {
                 w.scrollDirection == Axis.vertical,
           );
           expect(tester.getRect(pageScroll).right, closeTo(width, .1));
-          expect(find.text('学业与日程'), findsOneWidget);
+          expect(find.text('校务与政务'), findsOneWidget);
+          expect(find.text('资讯与指南'), findsOneWidget);
           final rollcall = campusTools.singleWhere(
             (tool) => tool.id == 'classroom-rollcall',
           );
           expect(rollcall.group, CampusToolGroup.academic);
-          expect(find.text('课堂签到'), findsOneWidget);
           expect(
-            rollcall.page(tester.element(find.text('课堂签到'))),
+            rollcall.page(tester.element(find.text('校务与政务'))),
             isA<RollcallHubPage>(),
           );
-          expect(find.text('助教'), findsOneWidget);
           if (width == 320) {
-            expect(find.byType(AppServiceTile), findsOneWidget);
-            expect(find.text('校园与出行'), findsOneWidget);
-            expect(find.text('办事与指南'), findsOneWidget);
-            expect(
-              find.byKey(const ValueKey('campus-websites-row')),
-              findsNothing,
-            );
-            expect(find.text('常用网站'), findsNothing);
+            expect(find.byKey(const ValueKey('mobile-header-settings')), findsOneWidget);
+            expect(find.text('常用网站'), findsOneWidget);
             expect(find.text('厦大指南'), findsOneWidget);
-            final scheduleRect = tester.getRect(
-              find.byKey(const ValueKey('tool-schedule-hub')),
+            final financeRect = tester.getRect(
+              find.byKey(const ValueKey('tool-finance')),
             );
-            final academicRect = tester.getRect(
-              find.byKey(const ValueKey('tool-academic-hub')),
+            final affairsRect = tester.getRect(
+              find.byKey(const ValueKey('tool-student-affairs')),
             );
-            expect(academicRect.top, greaterThanOrEqualTo(scheduleRect.bottom));
-            expect(
-              tester
-                  .getSize(find.byKey(const ValueKey('tool-ta-grading')))
-                  .width,
-              closeTo(scheduleRect.width, 0.1),
-            );
+            expect(affairsRect.top, greaterThanOrEqualTo(financeRect.bottom));
           } else {
-            expect(
-              find.byType(AppServiceTile),
-              findsNWidgets(campusTools.length),
-            );
-            expect(find.text('生活与校园'), findsOneWidget);
-            for (final name in ['厦大指南', '信息门户', '教务', '学工', '图书馆', '邮箱']) {
+            expect(find.byType(AppServiceTile), findsNWidgets(5));
+            for (final name in ['信息门户', '教务', '学工', '图书馆', '邮箱']) {
               expect(find.text(name), findsOneWidget);
               final linkFinder = find.ancestor(
                 of: find.text(name),
@@ -259,33 +244,29 @@ void main() {
 
             expect(
               tester.getTopLeft(find.text('常用网站')).dy,
-              greaterThan(tester.getTopLeft(find.text('助教')).dy),
+              greaterThan(tester.getTopLeft(find.text('资讯与指南')).dy),
             );
           }
           expect(find.text('校园地图、考试安排、成绩计算与助教工具'), findsNothing);
           if (width != 320) {
-            final space = tester.getSize(
-              find.byKey(const ValueKey('tool-classrooms')),
+            final financeSize = tester.getSize(
+              find.byKey(const ValueKey('tool-finance')),
             );
-            final schedule = tester.getSize(
-              find.byKey(const ValueKey('tool-schedule-hub')),
+            final noticesSize = tester.getSize(
+              find.byKey(const ValueKey('tool-notices-hub')),
             );
-            expect(space, schedule);
+            expect(financeSize, noticesSize);
             if (width >= 760) {
               for (final id in [
-                'academic-hub',
-                'study-hub',
-                'notices-hub',
-                'classroom-rollcall',
-                'life-services',
-                'finance',
-                'shuttle',
-                'campus-atlas',
-                'logistics',
                 'student-affairs',
-                'ta-grading',
+                'notices-hub',
+                'campus-calendar',
+                'campus-guides',
               ]) {
-                expect(tester.getSize(find.byKey(ValueKey('tool-$id'))), space);
+                expect(
+                  tester.getSize(find.byKey(ValueKey('tool-$id'))),
+                  financeSize,
+                );
               }
             }
           }
@@ -295,9 +276,7 @@ void main() {
             await tester.pumpAndSettle();
             await captureDesktopUi(tester, 'tools-websites-$width-$dark');
           }
-          await tester.ensureVisible(find.text('日程与时间'));
-          await tester.tap(find.text('日程与时间'));
-          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('学年校历'));
           await tester.tap(find.text('学年校历'));
           await tester.pumpAndSettle();
           expect(find.byType(CampusCalendarPage), findsOneWidget);
@@ -309,14 +288,13 @@ void main() {
           await captureDesktopUi(tester, 'calendar-$width-$dark');
           await tester.tap(find.byTooltip('返回'));
           await tester.pumpAndSettle();
-          await tester.ensureVisible(find.text('助教'));
           expect(tester.takeException(), isNull);
         },
       );
     }
   }
   for (final width in [320.0, 1104.0]) {
-    testWidgets('non-TA user sees 4 equal tools without TA section at $width', (
+    testWidgets('non-TA user sees study entries without TA section at $width', (
       tester,
     ) async {
       tester.view.physicalSize = Size(width, 840);
@@ -336,26 +314,53 @@ void main() {
                   ? TargetPlatform.android
                   : TargetPlatform.windows,
             ),
-            home: const Scaffold(body: CampusToolsPage()),
+            home: const Scaffold(body: StudyHubPage()),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      if (width == 320) {
-        expect(find.byType(AppServiceTile), findsOneWidget);
-        expect(find.byKey(const ValueKey('tool-schedule-hub')), findsOneWidget);
-      } else {
-        expect(
-          find.byType(AppServiceTile),
-          findsNWidgets(campusTools.length - 1),
-        );
-      }
-      expect(find.byKey(const ValueKey('tool-ta-grading')), findsNothing);
+      expect(find.byKey(const ValueKey('study-timetable')), findsOneWidget);
+      expect(find.byKey(const ValueKey('study-homework')), findsOneWidget);
+      expect(find.byKey(const ValueKey('study-ta-center')), findsNothing);
       expect(find.text('助教'), findsNothing);
       expect(find.text('研究生'), findsNothing);
+      if (width == 320) {
+        expect(find.byKey(const ValueKey('mobile-header-settings')), findsOneWidget);
+      } else {
+        expect(find.byType(AppServiceTile), findsNWidgets(10));
+      }
       expect(tester.takeException(), isNull);
     });
   }
+  testWidgets('life hub renders direct dorm power and life services on mobile', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.light().copyWith(platform: TargetPlatform.android),
+          home: const Scaffold(body: LifeHubPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mobile-header-settings')), findsOneWidget);
+    for (final label in [
+      '校园卡与账单',
+      '宿舍电费',
+      '智慧后勤',
+      '厦大教室',
+      '跨校区班车',
+      '校园地图',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
   for (final dark in [false, true]) {
     testWidgets('full directory shell composition dark=$dark', (tester) async {
       tester.view.physicalSize = const Size(1104, 771);
@@ -392,7 +397,7 @@ void main() {
                       child: Row(
                         children: [
                           AppSidebar(
-                            current: AppDestination.campusTools,
+                            current: AppDestination.campus,
                             onSelect: (_) {},
                             userLabel: '示例账号',
                           ),
@@ -410,16 +415,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('service-symbol')),
-        findsNWidgets(campusTools.length),
+        findsNWidgets(5),
       );
       expect(find.byType(BackdropFilter), findsNothing);
-      final space = tester.getRect(find.byKey(const ValueKey('tool-classrooms')));
-      final grading = tester.getRect(
-        find.byKey(const ValueKey('tool-ta-grading')),
+      final finance = tester.getRect(find.byKey(const ValueKey('tool-finance')));
+      final guides = tester.getRect(
+        find.byKey(const ValueKey('tool-campus-guides')),
       );
-      expect(grading.size.width, closeTo(space.size.width, 0.1));
-      expect(grading.size.height, closeTo(space.size.height, 0.1));
-      expect(grading.bottom, lessThan(1100));
+      expect(guides.size.width, closeTo(finance.size.width, 0.1));
+      expect(guides.size.height, closeTo(finance.size.height, 0.1));
+      expect(guides.bottom, lessThan(1100));
       await captureDesktopUi(tester, 'gray-directory-shell-$dark');
       expect(tester.takeException(), isNull);
     });

@@ -36,7 +36,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage>
   bool _semester = false;
   int _viewEpoch = 0;
   @override
-  AppDestination get shellTab => AppDestination.timetable;
+  AppDestination get shellTab => AppDestination.study;
   @override
   void onShellTabRetap() {
     super.onShellTabRetap();

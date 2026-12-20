@@ -23,7 +23,7 @@ class ShellNavigation {
   void open(AppDestination destination, {bool popToRoot = true}) {
     _select?.call(
       destination == AppDestination.rollcall
-          ? AppDestination.campusTools
+          ? AppDestination.study
           : destination,
       popToRoot: popToRoot,
     );

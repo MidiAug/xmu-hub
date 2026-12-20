@@ -390,20 +390,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       onChanged: (value) =>
           ref.read(themePreferenceProvider.notifier).set(value),
     );
-    return PageScaffold(
-      title: '我的',
-      showHeader: false,
-      child: AppContentColumn(
-        child: ColoredBox(
-          color: p.mobileCanvas,
-          child: ListView(
-            controller: _scroll,
-            padding: const EdgeInsets.only(bottom: 24),
-            children: [
+    final canPop = Navigator.maybeOf(context)?.canPop() ?? false;
+    final body = AppContentColumn(
+      child: ColoredBox(
+        color: p.mobileCanvas,
+        child: ListView(
+          controller: _scroll,
+          padding: EdgeInsets.only(top: canPop ? 12 : 0, bottom: 24),
+          children: [
+            if (!canPop)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
                 child: Text(
-                  '我的',
+                  '设置',
                   style: AppTypography.pageTitle.copyWith(
                     fontSize: 24,
                     fontWeight: FontWeight.w500,
@@ -503,8 +502,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             ],
           ),
         ),
-      ),
-    );
+      );
+    if (canPop) {
+      return SubpageScaffold(title: '设置', body: body);
+    }
+    return PageScaffold(title: '设置', showHeader: false, child: body);
   }
 
   void _showAccount(BuildContext context) {

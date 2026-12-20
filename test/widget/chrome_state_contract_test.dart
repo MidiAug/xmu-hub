@@ -160,7 +160,7 @@ void main() {
               child: Row(
                 children: [
                   AppSidebar(
-                    current: AppDestination.campusTools,
+                    current: AppDestination.campus,
                     onSelect: (_) {},
                   ),
                   Expanded(
@@ -226,7 +226,7 @@ void main() {
       await mouse.up();
       await tester.pumpAndSettle();
       expect(await pixel(tester, capture, sample), idle);
-      final other = find.widgetWithText(TextButton, '待办');
+      final other = find.widgetWithText(TextButton, '学习');
       final otherRect = tester.getRect(other);
       final otherSample = Offset(otherRect.right - 20, otherRect.center.dy);
       await mouse.moveTo(const Offset(600, 500));

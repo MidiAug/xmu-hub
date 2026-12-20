@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_hierarchy_choice_page.dart';
@@ -227,29 +228,17 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
     final p = AppPalette.of(context);
     final reading = electricity?[kind];
     final currentRoom = resolved!;
+    final displayAddress = ElectricityClient.formatDormDisplayAddress(
+      currentRoom,
+    );
+    final otherKind = kind == CardElectricRoomKind.personal
+        ? CardElectricRoomKind.shared
+        : CardElectricRoomKind.personal;
+    final hasOtherSaved = saved.containsKey(otherKind);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (saved.length > 1) ...[
-          AppSegmentedControl<CardElectricRoomKind>(
-            segments: [
-              for (final value in CardElectricRoomKind.values)
-                AppSegment(value: value, label: value.label),
-            ],
-            value: kind,
-            expanded: true,
-            enabled: !busy,
-            onChanged: (target) {
-              if (saved.containsKey(target)) {
-                setState(() => selectSaved(target));
-              } else {
-                unawaited(beginEditing(targetKind: target));
-              }
-            },
-          ),
-          const SizedBox(height: AppSpace.md),
-        ],
         Panel(
           outlined: true,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -265,7 +254,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      currentRoom.address,
+                      displayAddress,
                       style: AppTypography.body.copyWith(
                         fontWeight: FontWeight.w600,
                         color: p.ink,
@@ -275,12 +264,31 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
                 ),
               ),
               const SizedBox(width: AppSpace.sm),
-              AppButton(
-                label: '修改宿舍',
-                compact: true,
-                kind: AppButtonKind.secondary,
-                onPressed: busy ? null : () => beginEditing(targetKind: kind),
-              ),
+              if (hasOtherSaved) ...[
+                AppButton(
+                  label: otherKind == CardElectricRoomKind.shared
+                      ? '切换客厅'
+                      : '切换个人',
+                  compact: true,
+                  kind: AppButtonKind.secondary,
+                  onPressed: busy
+                      ? null
+                      : () => setState(() => selectSaved(otherKind)),
+                ),
+                const SizedBox(width: 4),
+                AppIconButton(
+                  tooltip: '修改宿舍',
+                  extent: 34,
+                  onPressed: busy ? null : () => beginEditing(targetKind: kind),
+                  icon: Icon(CupertinoIcons.pencil, size: 15, color: p.muted),
+                ),
+              ] else
+                AppButton(
+                  label: '修改宿舍',
+                  compact: true,
+                  kind: AppButtonKind.secondary,
+                  onPressed: busy ? null : () => beginEditing(targetKind: kind),
+                ),
             ],
           ),
         ),
@@ -299,7 +307,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
             onViewAll: () => AppPageRoutes.push<void>(
               context,
               ElectricityRechargesPage(
-                roomAddress: currentRoom.address,
+                roomAddress: displayAddress,
                 recharges: reading.recharges,
               ),
             ),

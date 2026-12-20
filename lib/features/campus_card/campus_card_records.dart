@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/cache/feature_session_cache.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'campus_card_providers.dart';
@@ -99,25 +100,27 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
     for (final row in rows) {
       groups.putIfAbsent(row.day, () => []).add(row);
     }
+    final useTouch = AppMobileUi.useTouchChrome(context);
     return SubpageScaffold(
       title: title,
-      actions: [AppRefreshButton(busy: busy, onRefresh: load)],
+      actions: [if (!useTouch) AppRefreshButton(busy: busy, onRefresh: load)],
       body: AppPageViewport(
         maxWidth: AppLayout.readingMaxWidth,
-        builder: (context, insets) => ListView(
-          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-          children: [
-            if (error != null && !_loadingMore)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.md),
-                child: AppErrorState(
-                  message: error!,
-                  onRetry: load,
-                  busy: busy,
+        builder: (context, insets) {
+          final list = ListView(
+            padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+            children: [
+              if (error != null && !_loadingMore)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.md),
+                  child: AppErrorState(
+                    message: error!,
+                    onRetry: load,
+                    busy: busy,
+                  ),
                 ),
-              ),
-            if (!loaded && busy) const AppSkeletonList(),
-            if (loaded && rows.isEmpty && error == null)
+              if (!loaded && busy) const AppSkeletonList(),
+              if (loaded && rows.isEmpty && error == null)
               const EmptyHint(icon: AppIcons.history, title: '暂无记录'),
             for (final group in groups.entries)
               SettingsSection(
@@ -155,7 +158,14 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
                 ),
               ),
           ],
-        ),
+          );
+          if (!useTouch) return list;
+          return AppPullToRefresh(
+            color: AppPalette.of(context).primary,
+            onRefresh: load,
+            child: list,
+          );
+        },
       ),
     );
   }

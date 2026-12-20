@@ -218,4 +218,42 @@ void main() {
       expect(reading.recharges.single.amountYuan, 10.66);
     },
   );
+  test('formatDormDisplayAddress humanizes campus and Pinyin building codes', () {
+    expect(
+      ElectricityClient.formatDormDisplayAddress(
+        const CardElectricRoom(
+          application: ElectricityClient.directory,
+          area: CardChoice('40', '翔安笃行区'),
+          building: CardChoice('DX10', 'DX10'),
+          id: '3021',
+          name: '3021',
+        ),
+      ),
+      '翔安校区 笃行10 3021',
+    );
+    expect(
+      ElectricityClient.formatDormDisplayAddress(
+        const CardElectricRoom(
+          application: ElectricityClient.directory,
+          area: CardChoice('01', '思明校区芙蓉区'),
+          building: CardChoice('芙蓉六', '芙蓉六'),
+          id: '0301',
+          name: '0301',
+        ),
+      ),
+      '思明校区 芙蓉六 0301',
+    );
+    expect(
+      ElectricityClient.formatDormDisplayAddress(
+        const CardElectricRoom(
+          application: ElectricityClient.directory,
+          area: CardChoice('11', '翔安三期H区'),
+          building: CardChoice('H1', 'H1'),
+          id: '0401',
+          name: '0401',
+        ),
+      ),
+      '翔安校区 三期H1 0401',
+    );
+  });
 }

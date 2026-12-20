@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'package:xmu_hub/features/campus_card/campus_card_detail_page.dart';
@@ -356,23 +357,35 @@ class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
             ),
           );
 
-    if (widget.embedded) return body;
+    Future<void> refreshAll() async {
+      if (notifier == null) return;
+      await Future.wait([
+        notifier.refresh(),
+        ref.read(electricityProvider.notifier).refresh(),
+      ]);
+    }
+
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final refreshableBody = useTouch && notifier != null
+        ? AppPullToRefresh(
+            color: palette.primary,
+            onRefresh: refreshAll,
+            child: body,
+          )
+        : body;
+
+    if (widget.embedded) return refreshableBody;
 
     return SubpageScaffold(
       title: '生活服务',
       actions: [
-        if (notifier != null)
+        if (notifier != null && !useTouch)
           AppRefreshButton(
             busy: notifier.updating,
-            onRefresh: () async {
-              await Future.wait([
-                notifier.refresh(),
-                ref.read(electricityProvider.notifier).refresh(),
-              ]);
-            },
+            onRefresh: refreshAll,
           ),
       ],
-      body: body,
+      body: refreshableBody,
     );
   }
 }

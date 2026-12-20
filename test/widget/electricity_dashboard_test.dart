@@ -75,8 +75,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('17.78'), findsOneWidget);
-      expect(find.text('余额 ¥10.68'), findsOneWidget);
+      expect(find.text('剩余电费'), findsOneWidget);
+      expect(find.text('10.68'), findsOneWidget);
+      expect(find.text('剩余 17.78 度'), findsOneWidget);
       expect(find.text('充值'), findsOneWidget);
       expect(find.text('2 天'), findsOneWidget);
       expect(find.text('近期已用'), findsOneWidget);

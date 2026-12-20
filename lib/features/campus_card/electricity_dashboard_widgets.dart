@@ -91,7 +91,7 @@ class ElectricityBentoMetrics extends StatelessWidget {
                   Row(
                     children: [
                       Text(
-                        '剩余电量',
+                        '剩余电费',
                         style: AppTypography.caption.copyWith(
                           color: p.muted,
                           fontWeight: FontWeight.w500,
@@ -123,7 +123,17 @@ class ElectricityBentoMetrics extends StatelessWidget {
                       textBaseline: TextBaseline.alphabetic,
                       children: [
                         Text(
-                          reading.kwh.toStringAsFixed(2),
+                          '¥',
+                          style: TextStyle(
+                            fontSize: 20,
+                            height: 1.1,
+                            fontWeight: FontWeight.w600,
+                            color: isCritical ? p.danger : p.ink,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          reading.balance.toStringAsFixed(2),
                           style: TextStyle(
                             fontSize: 34,
                             height: 1.08,
@@ -131,14 +141,6 @@ class ElectricityBentoMetrics extends StatelessWidget {
                             letterSpacing: -0.8,
                             color: isCritical ? p.danger : p.ink,
                             fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '度',
-                          style: AppTypography.body.copyWith(
-                            color: p.muted,
-                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
@@ -150,7 +152,7 @@ class ElectricityBentoMetrics extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '余额 ¥${reading.balance.toStringAsFixed(2)}',
+                          '剩余 ${reading.kwh.toStringAsFixed(2)} 度',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.caption.copyWith(

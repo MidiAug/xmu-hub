@@ -263,7 +263,7 @@ void main() {
     await fill(tester, '房间号', '301');
     await press(tester, find.text('查询并保存'));
     expect(client.fetchCount, 0);
-    expect(find.text('100.00'), findsOneWidget);
+    expect(find.textContaining('100.00 度'), findsOneWidget);
     expect(
       (await SharedPreferences.getInstance()).getString(
         'campus_card_rooms_v1_1_1',
@@ -381,19 +381,18 @@ void main() {
       },
     );
     await press(tester, find.text('电费缴费'));
-    expect(find.text('剩余电量'), findsOneWidget);
+    expect(find.text('剩余电费'), findsOneWidget);
     expect(client.electricDirectoryReads, 0);
     expect(find.text('园区'), findsNothing);
     expect(find.textContaining('42.50'), findsOneWidget);
     await captureDesktopUi(tester, 'native-electricity-two-rooms');
-    await press(tester, find.text('个人房间').first);
     await press(tester, find.text('充值'));
     expect(find.byType(CampusCardPaymentPage), findsOneWidget);
     expect(find.textContaining('0301'), findsOneWidget);
     expect(client.writes, isEmpty);
     await press(tester, find.text('修改宿舍'));
     expect(find.byType(CampusCardPaymentPage), findsNothing);
-    await press(tester, find.text('公共客厅').first);
+    await press(tester, find.text('切换客厅'));
     expect(find.textContaining('58.25'), findsOneWidget);
     await press(tester, find.text('充值'));
     expect(find.byType(CampusCardPaymentPage), findsOneWidget);

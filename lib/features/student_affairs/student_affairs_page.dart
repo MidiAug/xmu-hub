@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
 import 'student_affairs_providers.dart';
@@ -95,6 +96,7 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
         messageMenu?.resolveUri(StudentAffairsClient.origin) ??
         StudentAffairsClient.messageBoxUrl;
 
+    final useTouch = AppMobileUi.useTouchChrome(context);
     final actionControls = [
       AppButton(
         label: '消息盒子',
@@ -110,10 +112,11 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
         compact: true,
         onPressed: () => _openPortal('学工平台', StudentAffairsClient.origin),
       ),
-      AppRefreshButton(
-        busy: notifier.updating,
-        onRefresh: () => notifier.refresh(),
-      ),
+      if (!useTouch)
+        AppRefreshButton(
+          busy: notifier.updating,
+          onRefresh: () => notifier.refresh(),
+        ),
     ];
 
     final searchHint = switch (_tab) {
@@ -286,12 +289,20 @@ class _StudentAffairsPageState extends ConsumerState<StudentAffairsPage>
       ),
     );
 
-    if (widget.embedded) return body;
+    final refreshableBody = useTouch && !isUnauthenticated
+        ? AppPullToRefresh(
+            color: AppPalette.of(context).primary,
+            onRefresh: () => notifier.refresh(),
+            child: body,
+          )
+        : body;
+
+    if (widget.embedded) return refreshableBody;
 
     return SubpageScaffold(
       title: '学工办事',
       actions: actionControls,
-      body: body,
+      body: refreshableBody,
     );
   }
 

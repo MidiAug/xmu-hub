@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'package:xmu_hub/features/browser/campus_web_page.dart';
@@ -138,20 +139,23 @@ class _LecturesPageState extends ConsumerState<LecturesPage>
     final plan = requirement.valueOrNull;
     final state = ref.watch(lectureProvider),
         notifier = ref.read(lectureProvider.notifier);
+    Future<void> refreshAll() async {
+      await Future.wait([
+        notifier.refresh(),
+        ref.read(lectureRequirementProvider.notifier).refresh(),
+      ]);
+      if (mounted) {
+        setState(() {
+          _extra.clear();
+          _hasLoadedMore = false;
+        });
+      }
+    }
+
+    final useTouch = AppMobileUi.useTouchChrome(context);
     final refreshAction = AppRefreshButton(
       busy: notifier.updating,
-      onRefresh: () async {
-        await Future.wait([
-          notifier.refresh(),
-          ref.read(lectureRequirementProvider.notifier).refresh(),
-        ]);
-        if (mounted) {
-          setState(() {
-            _extra.clear();
-            _hasLoadedMore = false;
-          });
-        }
-      },
+      onRefresh: refreshAll,
     );
     final isUnauthenticated =
         nativeEnabled && !state.hasValue && state.hasError && isLoginRequiredError(state.error);
@@ -410,13 +414,20 @@ class _LecturesPageState extends ConsumerState<LecturesPage>
           );
       },
     );
+    final refreshableBody = useTouch && nativeEnabled && !isUnauthenticated
+        ? AppPullToRefresh(
+            color: AppPalette.of(context).primary,
+            onRefresh: refreshAll,
+            child: body,
+          )
+        : body;
     if (widget.embedded) {
-      return body;
+      return refreshableBody;
     }
     return SubpageScaffold(
       title: '学术讲座',
-      actions: [if (nativeEnabled) refreshAction],
-      body: body,
+      actions: [if (nativeEnabled && !useTouch) refreshAction],
+      body: refreshableBody,
     );
   }
 }

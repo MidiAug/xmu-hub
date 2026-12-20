@@ -558,7 +558,7 @@ class _CampusLifeQuickRow extends ConsumerWidget {
             title: '宿舍电费',
             value: personal == null
                 ? '—'
-                : '${personal.kwh.toStringAsFixed(1)} 度',
+                : '¥${personal.balance.toStringAsFixed(2)}',
             badge: personal?.estimatedDays == null
                 ? null
                 : (personal!.kwh > 0 && personal.estimatedDays! < 1.0)

@@ -547,6 +547,54 @@ class ElectricityClient {
     return area;
   }
 
+  /// Formats a [CardElectricRoom] into a human-friendly campus address,
+  /// e.g. `(翔安笃行区, DX10, 3021)` -> `翔安校区 笃行10 3021`.
+  static String formatDormDisplayAddress(CardElectricRoom room) {
+    final areaName = room.area.name.trim();
+    final buildingName = room.building.name.trim();
+    final roomName = room.name.trim();
+
+    final campus = switch (_inferCampus(room.area.path.join())) {
+      _CampusZone.siming => '思明校区',
+      _CampusZone.xiangan => '翔安校区',
+      _CampusZone.zhangzhou => '漳州校区',
+      _CampusZone.unknown => '',
+    };
+    final areaStem = _normalizeAreaStem(areaName);
+
+    String displayBuilding = buildingName;
+    if (areaStem.isNotEmpty) {
+      // Short Pinyin prefix + digits/suffix used by elec.xmu.edu.cn (e.g. DX10 -> 笃行10).
+      final codeMatch = RegExp(r'^([A-Za-z]{1,4})(\d+.*)$').firstMatch(
+        buildingName,
+      );
+      if (codeMatch != null) {
+        final code = codeMatch[1]!.toUpperCase();
+        final rest = codeMatch[2]!;
+        // If areaStem already ends with this letter zone (e.g. 三期H + H1 -> 三期H1),
+        // don't duplicate the letter.
+        if (areaStem.toUpperCase().endsWith(code)) {
+          displayBuilding = '$areaStem$rest';
+        } else {
+          displayBuilding = '$areaStem$rest';
+        }
+      } else if (!buildingName.contains(areaStem)) {
+        // Pure number / suffix like `1#` or `01` -> prepend area stem.
+        if (RegExp(r'^[0-9#号楼栋幢一二三四五六七八九十]+$').hasMatch(buildingName)) {
+          displayBuilding = '$areaStem$buildingName';
+        } else {
+          displayBuilding = '$areaStem $buildingName';
+        }
+      }
+    }
+
+    return [
+      if (campus.isNotEmpty) campus,
+      if (displayBuilding.isNotEmpty) displayBuilding,
+      if (roomName.isNotEmpty) roomName,
+    ].join(' ');
+  }
+
   /// Minimal cross-namespace historical alias table for completely unrelated names.
   static const Map<String, List<String>> _historicalAreaAliases = {
     '竞丰': ['三期'],

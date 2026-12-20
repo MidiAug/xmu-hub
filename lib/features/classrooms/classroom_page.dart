@@ -5,6 +5,7 @@ import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/app_service_tile.dart';
 import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'classroom_providers.dart';
 import 'classroom_catalog_page.dart';
@@ -331,14 +332,24 @@ class _ClassroomsPageState extends ConsumerState<ClassroomsPage>
       ),
     );
 
-    if (widget.embedded) return body;
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final refreshableBody = useTouch
+        ? AppPullToRefresh(
+            color: AppPalette.of(context).primary,
+            onRefresh: notifier.refresh,
+            child: body,
+          )
+        : body;
+
+    if (widget.embedded) return refreshableBody;
 
     return SubpageScaffold(
       title: '厦大教室',
       actions: [
-        AppRefreshButton(busy: notifier.updating, onRefresh: notifier.refresh),
+        if (!useTouch)
+          AppRefreshButton(busy: notifier.updating, onRefresh: notifier.refresh),
       ],
-      body: body,
+      body: refreshableBody,
     );
   }
 }

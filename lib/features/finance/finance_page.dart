@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
 
@@ -105,17 +106,27 @@ class _FinancePageState extends ConsumerState<FinancePage>
             ),
           );
 
-    if (widget.embedded) return body;
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final refreshableBody = useTouch
+        ? AppPullToRefresh(
+            color: AppPalette.of(context).primary,
+            onRefresh: () => notifier.refresh(),
+            child: body,
+          )
+        : body;
+
+    if (widget.embedded) return refreshableBody;
 
     return SubpageScaffold(
       title: '财务缴费',
       actions: [
-        AppRefreshButton(
-          busy: notifier.updating,
-          onRefresh: () => notifier.refresh(),
-        ),
+        if (!useTouch)
+          AppRefreshButton(
+            busy: notifier.updating,
+            onRefresh: () => notifier.refresh(),
+          ),
       ],
-      body: body,
+      body: refreshableBody,
     );
   }
 

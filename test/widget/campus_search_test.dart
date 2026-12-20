@@ -118,7 +118,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('12'), findsOneWidget);
-    for (final label in ['今日', '学习', '生活', '校园']) {
+    for (final label in ['今日', '学习', '校园', '我的']) {
       expect(find.text(label), findsOneWidget);
     }
     await tester.tap(find.byKey(const ValueKey('global-search-button')));

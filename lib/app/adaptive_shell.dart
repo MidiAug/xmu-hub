@@ -25,7 +25,6 @@ import 'package:xmu_hub/app/retained_tab_viewport.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/login_page.dart';
-import 'package:xmu_hub/features/settings/settings_page.dart';
 import 'package:xmu_hub/features/update/app_update_controller.dart';
 import 'package:xmu_hub/platform/platform_hooks.dart';
 
@@ -116,21 +115,6 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
           : permission;
       if (!allowed || !mounted) return;
       final wide = MediaQuery.sizeOf(context).width >= AppLayout.shellBreakpoint;
-      // On mobile, settings is no longer a bottom tab; push it as a subpage.
-      if (!wide && d == AppDestination.settings) {
-        final nav = _navKeys[_current]?.currentState;
-        if (nav != null) {
-          unawaited(
-            nav.push(
-              AppPageRoutes.build<void>(
-                const SettingsPage(),
-                reduceMotion: MediaQuery.disableAnimationsOf(context),
-              ),
-            ),
-          );
-        }
-        return;
-      }
       // On desktop, preserve nested subpage stacks across tab switches; only
       // pop to root when re-tapping the active tab.
       if (!wide || d == _current) {
@@ -323,7 +307,6 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                                       for (final d in [
                                         AppDestination.today,
                                         AppDestination.study,
-                                        AppDestination.life,
                                         AppDestination.campus,
                                       ]) {
                                         _navKeys[d]?.currentState?.popUntil(

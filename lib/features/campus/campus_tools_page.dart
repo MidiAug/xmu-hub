@@ -11,17 +11,18 @@ import 'package:xmu_hub/app/shell_destination_scope.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/academic/academic_progress_page.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_power_page.dart';
+import 'package:xmu_hub/features/campus_card/campus_card_providers.dart';
+import 'package:xmu_hub/features/campus_card/electricity_provider.dart';
 import 'package:xmu_hub/features/classrooms/classroom_page.dart';
 import 'package:xmu_hub/features/finance/finance_page.dart';
 import 'package:xmu_hub/features/lifestyle/life_services_page.dart';
 import 'package:xmu_hub/features/location/account_campus_atlas_page.dart';
 import 'package:xmu_hub/features/logistics/logistics_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
-import 'package:xmu_hub/features/settings/settings_page.dart';
 import 'package:xmu_hub/features/shuttle/shuttle_page.dart';
 import 'package:xmu_hub/features/student_affairs/student_affairs_page.dart';
 import 'package:xmu_hub/features/ta_management/ta_center_page.dart';
-import 'package:xmu_hub/features/update/app_update_controller.dart';
 import 'campus_calendar_page.dart';
 import 'campus_guides_page.dart';
 import 'hubs/campus_academic_hub_page.dart';
@@ -233,20 +234,40 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
     final p = AppPalette.of(context);
     final tools = campusTools;
     final touch = AppMobileUi.useTouchChrome(context);
-    final topPadding = touch ? AppSpace.sm : 20.0;
-    final hasUpdate = ref.watch(
-      appUpdateControllerProvider.select((c) => c.update != null),
-    );
+    final topPadding = touch ? AppSpace.md : 20.0;
 
     CampusTool? byId(String id) =>
         tools.where((t) => t.id == id).firstOrNull;
 
-    final affairsEntries = <CampusTool>[
-      if (byId('finance') != null) byId('finance')!,
-      if (byId('student-affairs') != null) byId('student-affairs')!,
+    final lifeEntries = <CampusTool>[
+      CampusTool(
+        id: 'life-services',
+        title: '校园卡与账单',
+        description: '校园卡余额、充值与消费流水',
+        icon: AppIcons.serviceCard,
+        group: CampusToolGroup.campus,
+        tone: AppServiceTone.emerald,
+        page: (_) => const LifeServicesPage(),
+        trailing: const LifeServiceBalancesTrailing(),
+      ),
+      CampusTool(
+        id: 'dorm-power',
+        title: '宿舍电费',
+        description: '个人与公共房间电费查询及购电管理',
+        icon: AppIcons.battery,
+        group: CampusToolGroup.campus,
+        tone: AppServiceTone.amber,
+        page: (_) => const CampusCardPowerPage(),
+      ),
+      if (byId('classrooms') != null) byId('classrooms')!,
+      if (byId('shuttle') != null) byId('shuttle')!,
+      if (byId('logistics') != null) byId('logistics')!,
+      if (byId('campus-atlas') != null) byId('campus-atlas')!,
     ];
 
-    final infoEntries = <CampusTool>[
+    final affairsAndInfoEntries = <CampusTool>[
+      if (byId('finance') != null) byId('finance')!,
+      if (byId('student-affairs') != null) byId('student-affairs')!,
       if (byId('notices-hub') != null) byId('notices-hub')!,
       CampusTool(
         id: 'campus-calendar',
@@ -270,15 +291,7 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
 
     return PageScaffold(
       title: '校园',
-      subtitle: '校务办事、通知与指南',
-      showHeader: touch,
-      compactHeader: touch,
-      trailing: touch
-          ? AppSettingsActionButton(
-              hasUpdate: hasUpdate,
-              onPressed: () => AppPageRoutes.push(context, const SettingsPage()),
-            )
-          : null,
+      showHeader: false,
       child: ColoredBox(
         color: p.pageBackground(context),
         child: AppPageViewport(
@@ -359,6 +372,12 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
 
                     AppSettingsGlyphKind mobileGlyphFor(String id) =>
                         switch (id) {
+                          'life-services' => AppSettingsGlyphKind.wallet,
+                          'dorm-power' => AppSettingsGlyphKind.power,
+                          'classrooms' => AppSettingsGlyphKind.building,
+                          'shuttle' => AppSettingsGlyphKind.bus,
+                          'logistics' => AppSettingsGlyphKind.wrench,
+                          'campus-atlas' => AppSettingsGlyphKind.mapPin,
                           'finance' => AppSettingsGlyphKind.wallet,
                           'student-affairs' => AppSettingsGlyphKind.fileText,
                           'notices-hub' => AppSettingsGlyphKind.bell,
@@ -392,20 +411,20 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          const _CampusLifeQuickRow(),
                           SettingsSection(
-                            padTop: false,
-                            header: '校务与政务',
+                            header: '校园生活',
                             hasLeading: true,
                             children: [
-                              for (final tool in affairsEntries)
+                              for (final tool in lifeEntries)
                                 buildMobileRow(tool),
                             ],
                           ),
                           SettingsSection(
-                            header: '资讯与指南',
+                            header: '校务与资讯',
                             hasLeading: true,
                             children: [
-                              for (final tool in infoEntries)
+                              for (final tool in affairsAndInfoEntries)
                                 buildMobileRow(tool),
                             ],
                           ),
@@ -442,9 +461,9 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            group('校务与政务', affairsEntries),
+                            group('校园生活', lifeEntries),
                             const SizedBox(height: AppSpace.md),
-                            group('资讯与指南', infoEntries),
+                            group('校务与资讯', affairsAndInfoEntries),
                           ],
                         ),
                         Padding(
@@ -497,6 +516,132 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Top 2-column read-only cached summary cards for Campus Card and Dorm Power.
+class _CampusLifeQuickRow extends ConsumerWidget {
+  const _CampusLifeQuickRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final card = ref.watch(campusCardCachedInfoProvider).valueOrNull;
+    final electricity = ref.watch(cachedElectricityProvider).valueOrNull;
+    final personal = electricity?[CardElectricRoomKind.personal];
+
+    return Row(
+      children: [
+        Expanded(
+          child: _CampusBalanceCard(
+            key: const ValueKey('campus-quick-card'),
+            icon: AppIcons.serviceCard,
+            tone: AppServiceTone.emerald,
+            title: '校园卡余额',
+            value: card == null
+                ? '—'
+                : '¥${card.balanceYuan.toStringAsFixed(2)}',
+            hasValue: card != null,
+            onPressed: () =>
+                AppPageRoutes.push(context, const LifeServicesPage()),
+          ),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: _CampusBalanceCard(
+            key: const ValueKey('campus-quick-power'),
+            icon: AppIcons.battery,
+            tone: AppServiceTone.amber,
+            title: '宿舍电费',
+            value: personal == null
+                ? '—'
+                : '¥${personal.balance.toStringAsFixed(2)}',
+            hasValue: personal != null,
+            onPressed: () =>
+                AppPageRoutes.push(context, const CampusCardPowerPage()),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CampusBalanceCard extends StatelessWidget {
+  const _CampusBalanceCard({
+    super.key,
+    required this.icon,
+    required this.tone,
+    required this.title,
+    required this.value,
+    required this.hasValue,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final AppServiceTone tone;
+  final String title;
+  final String value;
+  final bool hasValue;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final radius = BorderRadius.circular(AppMobileUi.panelRadius);
+    return Semantics(
+      button: true,
+      child: Panel(
+        padding: EdgeInsets.zero,
+        child: AppHoverSurface(
+          outlined: false,
+          backgroundColor: Colors.transparent,
+          borderRadius: radius,
+          padding: const EdgeInsets.all(14),
+          onTap: onPressed,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  AppServiceSymbol(icon: icon, size: 34, tone: tone),
+                  const Spacer(),
+                  ExcludeSemantics(
+                    child: Icon(AppIcons.right, size: 14, color: p.subtle),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 20,
+                    height: 1.15,
+                    fontWeight: hasValue ? FontWeight.w600 : FontWeight.w400,
+                    color: hasValue ? p.ink : p.subtle,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: p.muted,
+                ),
+              ),
+            ],
           ),
         ),
       ),

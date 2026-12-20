@@ -102,16 +102,7 @@ void main() {
                               ),
                             ],
                           )
-                        : PageScaffold(
-                            title: '今日',
-                            subtitle: '课表待完善',
-                            compactHeader: true,
-                            trailing: AppSettingsActionButton(
-                              hasUpdate: value.update,
-                              onPressed: () {},
-                            ),
-                            child: const Center(child: Text('课表待完善')),
-                          ),
+                        : const Center(child: Text('课表待完善')),
                     bottomNavigationBar: desktop
                         ? null
                         : AppMobileNav(
@@ -128,13 +119,14 @@ void main() {
           await tester.pumpAndSettle();
           final nav = find.byType(desktop ? AppSidebar : AppMobileNav);
           final initial = tester.getSize(nav);
-          final myTab = desktop
-              ? find.descendant(of: nav, matching: find.text('设置'))
-              : find.byKey(const ValueKey('mobile-header-settings'));
+          final myTab = find.descendant(
+            of: nav,
+            matching: find.text(desktop ? '设置' : '我的'),
+          );
           final position = tester.getRect(myTab);
           final badge = desktop
               ? find.byKey(const ValueKey('desktop-notice-settings'))
-              : find.byKey(const ValueKey('mobile-header-settings-dot'));
+              : find.descendant(of: nav, matching: find.byType(Badge));
           hints.value = (pending: false, update: true);
           await tester.pumpAndSettle();
           expect(badge, findsOneWidget);
@@ -145,15 +137,14 @@ void main() {
               tester.getTopLeft(badge).dx,
               greaterThan(tester.getTopRight(myTab).dx),
             );
-            expect(find.byTooltip('有新版本可更新'), findsOneWidget);
           } else {
-            expect(tester.widget<Badge>(badge).smallSize, 7);
+            expect(tester.widget<Badge>(badge).smallSize, 5);
             expect(
               tester.widget<Badge>(badge).backgroundColor,
-              AppPalette.of(tester.element(nav)).danger,
+              AppPalette.of(tester.element(nav)).primary,
             );
-            expect(find.byTooltip('设置（有新版本可更新）'), findsOneWidget);
           }
+          expect(find.byTooltip('有新版本可更新'), findsOneWidget);
           expect(tester.getSize(nav), initial);
           expect(tester.getRect(myTab), position);
           if (Platform.environment['CAPTURE_NAV_UI'] == '1') {
@@ -214,18 +205,12 @@ void main() {
               findsOneWidget,
             );
           }
-          expect(badge, findsOneWidget);
-          expect(
-            find.byTooltip(desktop ? '有新版本可更新' : '设置（有新版本可更新）'),
-            findsOneWidget,
-          );
+          expect(badge, desktop ? findsOneWidget : findsNWidgets(2));
+          expect(find.byTooltip('有新版本可更新'), findsOneWidget);
           hints.value = (pending: false, update: true);
           await tester.pumpAndSettle();
           expect(badge, findsOneWidget);
-          expect(
-            find.byTooltip(desktop ? '有新版本可更新' : '设置（有新版本可更新）'),
-            findsOneWidget,
-          );
+          expect(find.byTooltip('有新版本可更新'), findsOneWidget);
           hints.value = (pending: false, update: false);
           await tester.pumpAndSettle();
           expect(badge, findsNothing);

@@ -396,47 +396,38 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
         color: p.mobileCanvas,
         child: ListView(
           controller: _scroll,
-          padding: EdgeInsets.only(top: canPop ? 12 : 0, bottom: 24),
+          padding: EdgeInsets.only(
+            top: 12,
+            bottom: 24 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
-            if (!canPop)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
-                child: Text(
-                  '设置',
-                  style: AppTypography.pageTitle.copyWith(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w500,
-                    color: p.inkBody,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: SettingsSection(
-                  padTop: false,
-                  children: [
-                    SettingsRow(
-                      key: const ValueKey('android-profile-summary'),
-                      leadingSize: 44,
-                      leading: AppIdentityAvatar(
-                        name: auth.isSignedIn ? auth.profile?.name : null,
-                        size: 44,
-                      ),
-                      title: auth.isSignedIn ? auth.profile!.name : '未登录',
-                      subtitle: auth.isSignedIn
-                          ? ['主账号', auth.profile?.studentNo]
-                                .whereType<String>()
-                                .where((v) => v.isNotEmpty)
-                                .join('  ')
-                          : subtitle,
-                      trailing: Icon(AppIcons.right, size: 18, color: p.muted),
-                      onTap: () => auth.isSignedIn
-                          ? _showAccount(context)
-                          : showLoginDialog(context),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: SettingsSection(
+                padTop: false,
+                children: [
+                  SettingsRow(
+                    key: const ValueKey('android-profile-summary'),
+                    leadingSize: 44,
+                    leading: AppIdentityAvatar(
+                      name: auth.isSignedIn ? auth.profile?.name : null,
+                      size: 44,
                     ),
-                  ],
-                ),
+                    title: auth.isSignedIn ? auth.profile!.name : '未登录',
+                    subtitle: auth.isSignedIn
+                        ? ['主账号', auth.profile?.studentNo]
+                              .whereType<String>()
+                              .where((v) => v.isNotEmpty)
+                              .join('  ')
+                        : subtitle,
+                    trailing: Icon(AppIcons.right, size: 18, color: p.muted),
+                    onTap: () => auth.isSignedIn
+                        ? _showAccount(context)
+                        : showLoginDialog(context),
+                  ),
+                ],
               ),
+            ),
               group([
                 row(
                   AppSettingsGlyphKind.calendar,
@@ -506,7 +497,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     if (canPop) {
       return SubpageScaffold(title: '设置', body: body);
     }
-    return PageScaffold(title: '设置', showHeader: false, child: body);
+    return PageScaffold(title: '我的', showHeader: false, child: body);
   }
 
   void _showAccount(BuildContext context) {

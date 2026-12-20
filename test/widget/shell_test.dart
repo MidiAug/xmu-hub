@@ -113,17 +113,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('mobile-header-settings')));
+    await tester.tap(
+      find.descendant(of: find.byType(AppMobileNav), matching: find.text('我的')),
+    );
     await tester.pumpAndSettle();
-    expect(find.byType(AppMobileNav), findsNothing);
-    expect(find.byKey(const ValueKey('global-search-button')), findsNothing);
+    expect(find.byType(AppMobileNav), findsOneWidget);
+    expect(find.byTooltip('返回'), findsNothing);
     await tester.ensureVisible(find.text('数据与诊断'));
     await tester.tap(find.text('数据与诊断'));
     await tester.pumpAndSettle();
     expect(find.byType(AppMobileNav), findsNothing);
-    await tester.tap(find.byTooltip('返回'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AppMobileNav), findsNothing);
+    expect(find.byKey(const ValueKey('global-search-button')), findsNothing);
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
     expect(find.byType(AppMobileNav), findsOneWidget);
@@ -231,11 +231,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       final nav = find.byType(width < 600 ? AppMobileNav : AppSidebar);
-      final myTab = width < 600
-          ? find.byKey(const ValueKey('mobile-header-settings'))
-          : find.descendant(of: nav, matching: find.text('设置'));
+      final myTab = find.descendant(
+        of: nav,
+        matching: find.text(width < 600 ? '我的' : '设置'),
+      );
       final badges = width < 600
-          ? find.byKey(const ValueKey('mobile-header-settings-dot'))
+          ? find.descendant(of: nav, matching: find.byType(Badge))
           : find.byKey(const ValueKey('desktop-notice-settings'));
       final initialNavSize = tester.getSize(nav);
       final initialTabRect = tester.getRect(myTab);
@@ -265,35 +266,34 @@ void main() {
       service.pendingCheck = null;
       await tester.pumpAndSettle();
       expect(badges, findsOneWidget);
-      if (width < 600) {
-        expect(find.byTooltip('设置（有新版本可更新）'), findsOneWidget);
-      } else {
+      if (width >= 600) {
         expect(
           tester.getRect(badges).left,
           greaterThan(tester.getRect(myTab).right),
         );
-        expect(find.byTooltip('有新版本可更新'), findsOneWidget);
       }
+      expect(find.byTooltip('有新版本可更新'), findsOneWidget);
       expect(tester.getSize(nav), initialNavSize);
       expect(tester.getRect(myTab), initialTabRect);
 
       await tester.tap(myTab);
       await tester.pumpAndSettle();
+      expect(badges, findsOneWidget); // Selecting Settings does not dismiss it.
       if (width < 600) {
-        expect(find.byTooltip('返回'), findsOneWidget);
-        await tester.tap(find.byTooltip('返回'));
-        await tester.pumpAndSettle();
-        expect(badges, findsOneWidget);
+        expect(find.byTooltip('返回'), findsNothing);
+        expect(
+          tester.widget<AppMobileNav>(nav).current,
+          AppDestination.settings,
+        );
       } else {
-        expect(badges, findsOneWidget); // Selecting Settings does not dismiss it.
         expect(
           tester.widget<AppSidebar>(nav).current,
           AppDestination.settings,
         );
-        await tester.tap(find.descendant(of: nav, matching: find.text('今日')));
-        await tester.pumpAndSettle();
-        expect(badges, findsOneWidget);
       }
+      await tester.tap(find.descendant(of: nav, matching: find.text('今日')));
+      await tester.pumpAndSettle();
+      expect(badges, findsOneWidget);
       expect(service.checks, 2); // Switching tabs does not check again.
 
       service.checkError = const UpdateException('offline');
@@ -306,10 +306,7 @@ void main() {
       await controller.check(force: true);
       await tester.pumpAndSettle();
       expect(badges, findsNothing);
-      expect(
-        find.byTooltip(width < 600 ? '设置（有新版本可更新）' : '有新版本可更新'),
-        findsNothing,
-      );
+      expect(find.byTooltip('有新版本可更新'), findsNothing);
       expect(tester.getRect(myTab), initialTabRect);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(AdaptiveShell)),
@@ -350,8 +347,8 @@ void main() {
     expect(mobileDestinations.map((d) => d.label), [
       '今日',
       '学习',
-      '生活',
       '校园',
+      '我的',
     ]);
     for (final d in mobileDestinations) {
       expect(
@@ -395,10 +392,7 @@ void main() {
     final nav = find.byType(AppSidebar);
     expect(tester.widget<AppSidebar>(nav).current, AppDestination.today);
     expect(find.byType(TodayHomePage), findsOneWidget);
-    expect(desktopDestinations, [
-      ...mobileDestinations,
-      AppDestination.settings,
-    ]);
+    expect(desktopDestinations, mobileDestinations);
     for (final d in desktopDestinations) {
       expect(
         find.descendant(of: nav, matching: find.text(d.desktopLabel)),

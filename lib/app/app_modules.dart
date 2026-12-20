@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/features/campus/campus_tools_page.dart';
-import 'package:xmu_hub/features/campus/life_hub_page.dart';
 import 'package:xmu_hub/features/campus/study_hub_page.dart';
 import 'package:xmu_hub/features/campus/today_home_page.dart';
 import 'package:xmu_hub/features/settings/settings_page.dart';
@@ -26,10 +25,6 @@ final appModules = <AppModule>[
   AppModule(
     destination: AppDestination.study,
     page: (_) => const StudyHubPage(),
-  ),
-  AppModule(
-    destination: AppDestination.life,
-    page: (_) => const LifeHubPage(),
   ),
   AppModule(
     destination: AppDestination.campus,

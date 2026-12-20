@@ -23,10 +23,8 @@ import 'package:xmu_hub/features/lectures/lecture_page.dart';
 import 'package:xmu_hub/features/location/place_providers.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import 'package:xmu_hub/features/settings/courses_page.dart';
-import 'package:xmu_hub/features/settings/settings_page.dart';
 import 'package:xmu_hub/features/study_resources/study_resources_page.dart';
 import 'package:xmu_hub/features/ta_management/ta_center_page.dart';
-import 'package:xmu_hub/features/update/app_update_controller.dart';
 
 class _StudyEntry {
   const _StudyEntry({
@@ -78,11 +76,8 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final touch = AppMobileUi.useTouchChrome(context);
-    final topPadding = touch ? AppSpace.sm : 20.0;
+    final topPadding = touch ? AppSpace.md : 20.0;
     final scope = ref.watch(selectedRollcallAccountProvider);
-    final hasUpdate = ref.watch(
-      appUpdateControllerProvider.select((c) => c.update != null),
-    );
     final missingPlaces = ref.watch(unmatchedRoomsProvider).length;
     final homeworkCount =
         ref
@@ -93,39 +88,43 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
         ref.watch(currentTeachingCoursesProvider).valueOrNull?.isNotEmpty ??
         false;
 
+    final timetableEntry = _StudyEntry(
+      id: 'study-timetable',
+      title: '完整课表',
+      description: '本周与整学期课程时间及教室地点',
+      icon: AppIcons.serviceCalendar,
+      glyph: AppSettingsGlyphKind.calendar,
+      tone: AppServiceTone.primary,
+      page: (_) => CoursesPage(assistUserId: scope),
+      trailing: missingPlaces > 0
+          ? AppStatusBadge(
+              '$missingPlaces 处待定位',
+              tone: AppStatusTone.warning,
+              pill: true,
+            )
+          : null,
+    );
+
+    final homeworkEntry = _StudyEntry(
+      id: 'study-homework',
+      title: '待办作业',
+      description: '进行中作业、截止提醒与提交状态',
+      icon: AppIcons.homeworkSelected,
+      glyph: AppSettingsGlyphKind.fileText,
+      tone: AppServiceTone.amber,
+      page: (_) => const HomeworkHubPage(),
+      trailing: homeworkCount > 0
+          ? AppStatusBadge(
+              '$homeworkCount 项待办',
+              tone: AppStatusTone.accent,
+              pill: true,
+            )
+          : null,
+    );
+
     final dailyEntries = <_StudyEntry>[
-      _StudyEntry(
-        id: 'study-timetable',
-        title: '完整课表',
-        description: '本周与整学期课程时间及教室地点',
-        icon: AppIcons.serviceCalendar,
-        glyph: AppSettingsGlyphKind.calendar,
-        tone: AppServiceTone.primary,
-        page: (_) => CoursesPage(assistUserId: scope),
-        trailing: missingPlaces > 0
-            ? AppStatusBadge(
-                '$missingPlaces 处待定位',
-                tone: AppStatusTone.warning,
-                pill: true,
-              )
-            : null,
-      ),
-      _StudyEntry(
-        id: 'study-homework',
-        title: '作业待办',
-        description: '进行中作业、截止提醒与提交状态',
-        icon: AppIcons.homeworkSelected,
-        glyph: AppSettingsGlyphKind.fileText,
-        tone: AppServiceTone.amber,
-        page: (_) => const HomeworkHubPage(),
-        trailing: homeworkCount > 0
-            ? AppStatusBadge(
-                '$homeworkCount 项待办',
-                tone: AppStatusTone.accent,
-                pill: true,
-              )
-            : null,
-      ),
+      timetableEntry,
+      homeworkEntry,
       _StudyEntry(
         id: 'study-schedule',
         title: '日程与时间',
@@ -219,17 +218,15 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
       ),
     ];
 
+    final resourceEntries = <_StudyEntry>[
+      dailyEntries[2],
+      dailyEntries[3],
+      ...materialEntries,
+    ];
+
     return PageScaffold(
       title: '学习',
-      subtitle: '课表、作业与学业档案',
-      showHeader: touch,
-      compactHeader: touch,
-      trailing: touch
-          ? AppSettingsActionButton(
-              hasUpdate: hasUpdate,
-              onPressed: () => AppPageRoutes.push(context, const SettingsPage()),
-            )
-          : null,
+      showHeader: false,
       child: ColoredBox(
         color: p.pageBackground(context),
         child: AppPageViewport(
@@ -268,23 +265,37 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                     );
                   }
 
+                  Widget buildQuickCard(_StudyEntry entry, String shortDesc) =>
+                      Expanded(
+                        child: AppServiceTile(
+                          key: ValueKey(entry.id),
+                          title: entry.title,
+                          description: shortDesc,
+                          icon: entry.icon,
+                          tone: entry.tone,
+                          trailing: entry.trailing,
+                          compact: false,
+                          showDescription: true,
+                          onPressed: () =>
+                              AppPageRoutes.push(context, entry.page(context)),
+                        ),
+                      );
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const AgendaNudgeBar(
                         padding: EdgeInsets.only(bottom: AppSpace.sm),
                       ),
-                      SettingsSection(
-                        padTop: false,
-                        header: '日常学习',
-                        hasLeading: true,
+                      Row(
                         children: [
-                          for (final entry in dailyEntries)
-                            buildMobileRow(entry),
+                          buildQuickCard(timetableEntry, '本周与整学期课程'),
+                          const SizedBox(width: AppSpace.sm),
+                          buildQuickCard(homeworkEntry, '截止提醒与提交状态'),
                         ],
                       ),
                       SettingsSection(
-                        header: '成绩与培养',
+                        header: '学业档案',
                         hasLeading: true,
                         children: [
                           for (final entry in academicEntries)
@@ -292,10 +303,10 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                         ],
                       ),
                       SettingsSection(
-                        header: '课件与资料',
+                        header: '课程资源',
                         hasLeading: true,
                         children: [
-                          for (final entry in materialEntries)
+                          for (final entry in resourceEntries)
                             buildMobileRow(entry),
                         ],
                       ),
@@ -369,9 +380,9 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                     ),
                     group('日常学习', dailyEntries),
                     const SizedBox(height: AppSpace.md),
-                    group('成绩与培养', academicEntries),
+                    group('学业档案', academicEntries),
                     const SizedBox(height: AppSpace.md),
-                    group('课件与资料', materialEntries),
+                    group('课程资源', materialEntries),
                     if (hasTaCourses) ...[
                       const SizedBox(height: AppSpace.md),
                       group('助教', teachingEntries),

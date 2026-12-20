@@ -14,7 +14,6 @@ import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/campus/campus_tools_page.dart';
 import 'package:xmu_hub/features/campus/campus_calendar_page.dart';
-import 'package:xmu_hub/features/campus/life_hub_page.dart';
 import 'package:xmu_hub/features/campus/study_hub_page.dart';
 import 'package:xmu_hub/features/homework/homework_providers.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
@@ -188,18 +187,29 @@ void main() {
                 w.scrollDirection == Axis.vertical,
           );
           expect(tester.getRect(pageScroll).right, closeTo(width, .1));
-          expect(find.text('校务与政务'), findsOneWidget);
-          expect(find.text('资讯与指南'), findsOneWidget);
+          expect(find.text('校园生活'), findsOneWidget);
+          expect(find.text('校务与资讯'), findsOneWidget);
           final rollcall = campusTools.singleWhere(
             (tool) => tool.id == 'classroom-rollcall',
           );
           expect(rollcall.group, CampusToolGroup.academic);
           expect(
-            rollcall.page(tester.element(find.text('校务与政务'))),
+            rollcall.page(tester.element(find.text('校务与资讯'))),
             isA<RollcallHubPage>(),
           );
           if (width == 320) {
-            expect(find.byKey(const ValueKey('mobile-header-settings')), findsOneWidget);
+            expect(
+              find.byKey(const ValueKey('mobile-header-settings')),
+              findsNothing,
+            );
+            expect(
+              find.byKey(const ValueKey('campus-quick-card')),
+              findsOneWidget,
+            );
+            expect(
+              find.byKey(const ValueKey('campus-quick-power')),
+              findsOneWidget,
+            );
             expect(find.text('常用网站'), findsOneWidget);
             expect(find.text('厦大指南'), findsOneWidget);
             final financeRect = tester.getRect(
@@ -210,7 +220,7 @@ void main() {
             );
             expect(affairsRect.top, greaterThanOrEqualTo(financeRect.bottom));
           } else {
-            expect(find.byType(AppServiceTile), findsNWidgets(5));
+            expect(find.byType(AppServiceTile), findsNWidgets(11));
             for (final name in ['信息门户', '教务', '学工', '图书馆', '邮箱']) {
               expect(find.text(name), findsOneWidget);
               final linkFinder = find.ancestor(
@@ -244,7 +254,7 @@ void main() {
 
             expect(
               tester.getTopLeft(find.text('常用网站')).dy,
-              greaterThan(tester.getTopLeft(find.text('资讯与指南')).dy),
+              greaterThan(tester.getTopLeft(find.text('校务与资讯')).dy),
             );
           }
           expect(find.text('校园地图、考试安排、成绩计算与助教工具'), findsNothing);
@@ -325,42 +335,56 @@ void main() {
       expect(find.text('助教'), findsNothing);
       expect(find.text('研究生'), findsNothing);
       if (width == 320) {
-        expect(find.byKey(const ValueKey('mobile-header-settings')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('mobile-header-settings')),
+          findsNothing,
+        );
       } else {
         expect(find.byType(AppServiceTile), findsNWidgets(10));
       }
       expect(tester.takeException(), isNull);
     });
   }
-  testWidgets('life hub renders direct dorm power and life services on mobile', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          theme: AppTheme.light().copyWith(platform: TargetPlatform.android),
-          home: const Scaffold(body: LifeHubPage()),
+  testWidgets(
+    'campus hub merges quick balance cards, life services, and affairs on mobile',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.light().copyWith(platform: TargetPlatform.android),
+            home: const Scaffold(body: CampusToolsPage()),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('mobile-header-settings')), findsOneWidget);
-    for (final label in [
-      '校园卡与账单',
-      '宿舍电费',
-      '智慧后勤',
-      '厦大教室',
-      '跨校区班车',
-      '校园地图',
-    ]) {
-      expect(find.text(label), findsOneWidget);
-    }
-    expect(tester.takeException(), isNull);
-  });
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('mobile-header-settings')),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('campus-quick-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('campus-quick-power')), findsOneWidget);
+      for (final label in [
+        '校园卡与账单',
+        '智慧后勤',
+        '厦大教室',
+        '跨校区班车',
+        '校园地图',
+        '财务缴费',
+        '学工办事',
+        '通知与公告',
+        '学年校历',
+        '厦大指南',
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.text('宿舍电费'), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    },
+  );
   for (final dark in [false, true]) {
     testWidgets('full directory shell composition dark=$dark', (tester) async {
       tester.view.physicalSize = const Size(1104, 771);
@@ -415,7 +439,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('service-symbol')),
-        findsNWidgets(5),
+        findsNWidgets(11),
       );
       expect(find.byType(BackdropFilter), findsNothing);
       final finance = tester.getRect(find.byKey(const ValueKey('tool-finance')));

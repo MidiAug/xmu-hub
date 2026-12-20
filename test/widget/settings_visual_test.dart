@@ -615,10 +615,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text('我的'),
-        findsNWidgets(2),
+        findsOneWidget,
         reason:
-            'The page title and bottom navigation both name this destination',
+            'Only the bottom navigation names this destination; no redundant mobile header',
       );
+      expect(find.text('设置'), findsNothing);
       expect(find.text('信息学院'), findsNothing);
       expect(find.byType(CircleAvatar), findsNothing);
       expect(tester.widget<Text>(find.text('测试同学')).style?.fontSize, 16);

@@ -406,7 +406,9 @@ class AppMobileNav extends StatelessWidget {
                                     destination: d,
                                     selected: d == current,
                                     onTap: () => onSelect(d),
-                                    hasUpdate: false,
+                                    hasUpdate:
+                                        hasUpdate &&
+                                        d == AppDestination.settings,
                                     hasPendingPlace:
                                         hasPendingPlace &&
                                         d == AppDestination.study,

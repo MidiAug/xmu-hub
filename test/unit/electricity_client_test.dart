@@ -172,4 +172,50 @@ void main() {
       );
     },
   );
+  test(
+    'parses real 7-column POST dxgvElec headers, skips summary rows, and computes exact days',
+    () {
+      const realPostHtml = '''
+        <label id="lableft">账户余额：5.54元    剩余电量：10.46度</label>
+        <tr id="dxgvElec_DXHeadersRow0">
+          <td><table><tr><td>日期</td></tr></table></td>
+          <td><table><tr><td>缴费用量(元)</td></tr></table></td>
+          <td><table><tr><td>补助用量(元)</td></tr></table></td>
+          <td><table><tr><td>总用量(元)</td></tr></table></td>
+          <td><table><tr><td>缴费余额(元)</td></tr></table></td>
+          <td><table><tr><td>补助余额(元)</td></tr></table></td>
+          <td><table><tr><td>总余额(元)</td></tr></table></td>
+        </tr>
+        <tr id="dxgvElec_DXDataRow0">
+          <td>2026/12/19 23:56:40</td><td></td><td>0.47</td><td>0.47</td><td>2.90</td><td>2.95</td><td>5.85</td>
+        </tr>
+        <tr id="dxgvElec_DXDataRow1">
+          <td>2026/12/18 23:55:10</td><td></td><td>0.43</td><td>0.43</td><td>2.90</td><td>3.42</td><td>6.32</td>
+        </tr>
+        <tr id="dxgvElec_DXDataRow2">
+          <td>小结</td><td>0.00</td><td>0.90</td><td>0.90</td><td></td><td></td><td></td>
+        </tr>
+        <tr id="dxgvSubInfo_DXDataRow0">
+          <td>40010301</td><td>2026/12/1 9:50:00</td><td>系统补助</td><td>DX1-301</td><td>10.66</td>
+        </tr>
+        <tr id="dxgvSubInfo_DXDataRow1">
+          <td>总计</td><td></td><td></td><td></td><td>10.66</td>
+        </tr>
+      ''';
+      final reading = parseElectricReading(realPostHtml, room('0301'));
+      expect(reading.dailyUsage, hasLength(2));
+      expect(reading.dailyUsage.last.date, '2026-12-19');
+      expect(reading.dailyUsage.last.costYuan, closeTo(0.47, 0.001));
+      expect(reading.dailyUsage.last.remainingYuan, closeTo(5.85, 0.001));
+      // 0.47 / (5.54 / 10.46) ≈ 0.89 kWh (NOT 2.90!)
+      expect(reading.dailyUsage.last.kwh, closeTo(0.89, 0.02));
+      expect(reading.currentMonthCostYuan, closeTo(0.90, 0.001));
+      expect(reading.currentMonthKwh, closeTo(1.70, 0.05));
+      // 5.54 / 0.45 = 12.31 days -> 12
+      expect(reading.estimatedDaysWhole, 12);
+      expect(reading.recharges, hasLength(1));
+      expect(reading.recharges.single.channel, '系统补助');
+      expect(reading.recharges.single.amountYuan, 10.66);
+    },
+  );
 }

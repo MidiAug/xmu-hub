@@ -24,9 +24,16 @@ String _compactDayLabel(String isoDate) {
 }
 
 class ElectricityBentoMetrics extends StatelessWidget {
-  const ElectricityBentoMetrics({super.key, required this.reading});
+  const ElectricityBentoMetrics({
+    super.key,
+    required this.reading,
+    this.onRecharge,
+    this.rechargeBusy = false,
+  });
 
   final ElectricReading reading;
+  final VoidCallback? onRecharge;
+  final bool rechargeBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -135,12 +142,57 @@ class ElectricityBentoMetrics extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    '账户余额 ¥${reading.balance.toStringAsFixed(2)}',
-                    style: AppTypography.caption.copyWith(
-                      color: p.muted,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '余额 ¥${reading.balance.toStringAsFixed(2)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption.copyWith(
+                            color: p.muted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      if (onRecharge != null) ...[
+                        const SizedBox(width: 6),
+                        Semantics(
+                          button: true,
+                          label: '充值',
+                          child: AppHoverSurface(
+                            outlined: true,
+                            backgroundColor: p.accentSoft,
+                            borderColor: p.accentRim,
+                            borderRadius: BorderRadius.circular(999),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            onTap: rechargeBusy ? null : onRecharge,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.plus_circle_fill,
+                                  size: 13,
+                                  color: p.primary,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  '充值',
+                                  style: AppTypography.caption.copyWith(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const Spacer(),
                   const SizedBox(height: 14),
@@ -567,14 +619,31 @@ class ElectricityRechargeCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      visible[i].time,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.caption.copyWith(
-                        color: p.inkBody,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          visible[i].time,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption.copyWith(
+                            color: p.inkBody,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        if (visible[i].channel.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            visible[i].channel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption.copyWith(
+                              fontSize: 11,
+                              color: p.subtle,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   const SizedBox(width: 12),

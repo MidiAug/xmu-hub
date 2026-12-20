@@ -46,6 +46,7 @@ void main() {
   testWidgets(
     'Electricity dashboard widgets render Bento metrics, interactive chart, and recharges',
     (tester) async {
+      var tappedRecharge = false;
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light(),
@@ -54,7 +55,10 @@ void main() {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  ElectricityBentoMetrics(reading: sampleReading),
+                  ElectricityBentoMetrics(
+                    reading: sampleReading,
+                    onRecharge: () => tappedRecharge = true,
+                  ),
                   const SizedBox(height: 12),
                   ElectricityTrendCard(reading: sampleReading),
                   const SizedBox(height: 12),
@@ -68,12 +72,17 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('17.78'), findsOneWidget);
-      expect(find.text('账户余额 ¥10.68'), findsOneWidget);
+      expect(find.text('余额 ¥10.68'), findsOneWidget);
+      expect(find.text('充值'), findsOneWidget);
       expect(find.text('2 天'), findsOneWidget);
       expect(find.text('22.00 度'), findsOneWidget);
       expect(find.text('数据截至 12-20'), findsOneWidget);
       expect(find.text('2026-12-20'), findsOneWidget);
       expect(find.text('+¥100.00'), findsOneWidget);
+
+      await tester.tap(find.text('充值'));
+      await tester.pumpAndSettle();
+      expect(tappedRecharge, isTrue);
 
       // Tap day "18" bar to inspect that day's detail.
       await tester.tap(find.text('18'));

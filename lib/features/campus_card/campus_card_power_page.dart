@@ -29,6 +29,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
   CardChoice? area, building;
   CardElectricRoom? resolved;
   bool editingRoom = true;
+  CardElectricRoomKind? editingTarget;
   CardElectricRoomKind kind = CardElectricRoomKind.personal;
   Map<CardElectricRoomKind, CardElectricRoom> saved = {};
 
@@ -60,7 +61,11 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
       selectSaved(saved.keys.first);
       final cached = ref.read(electricityProvider).valueOrNull;
       final active = cached?[kind];
-      if (active == null || active.dailyUsage.isEmpty) {
+      final needsSchemaRefresh =
+          active == null ||
+          active.dailyUsage.isEmpty ||
+          active.dailyUsage.every((e) => e.remainingYuan == null);
+      if (needsSchemaRefresh) {
         unawaited(notifier.refresh());
       } else {
         unawaited(notifier.ensureFresh());
@@ -75,6 +80,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
     kind = target;
     resolved = saved[target]!;
     editingRoom = false;
+    editingTarget = null;
     error = null;
   }
 
@@ -102,6 +108,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
   Future<void> beginEditing({CardElectricRoomKind? targetKind}) =>
       perform(() async {
         if (targetKind != null) kind = targetKind;
+        editingTarget = kind;
         await loadChoices();
       });
 
@@ -223,23 +230,25 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppSegmentedControl<CardElectricRoomKind>(
-          segments: [
-            for (final value in CardElectricRoomKind.values)
-              AppSegment(value: value, label: value.label),
-          ],
-          value: kind,
-          expanded: true,
-          enabled: !busy,
-          onChanged: (target) {
-            if (saved.containsKey(target)) {
-              setState(() => selectSaved(target));
-            } else {
-              unawaited(beginEditing(targetKind: target));
-            }
-          },
-        ),
-        const SizedBox(height: AppSpace.md),
+        if (saved.length > 1) ...[
+          AppSegmentedControl<CardElectricRoomKind>(
+            segments: [
+              for (final value in CardElectricRoomKind.values)
+                AppSegment(value: value, label: value.label),
+            ],
+            value: kind,
+            expanded: true,
+            enabled: !busy,
+            onChanged: (target) {
+              if (saved.containsKey(target)) {
+                setState(() => selectSaved(target));
+              } else {
+                unawaited(beginEditing(targetKind: target));
+              }
+            },
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
         Panel(
           outlined: true,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -276,30 +285,34 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
         ),
         const SizedBox(height: AppSpace.md),
         if (reading != null) ...[
-          ElectricityBentoMetrics(reading: reading),
+          ElectricityBentoMetrics(
+            reading: reading,
+            onRecharge: canPay ? pay : null,
+            rechargeBusy: busy,
+          ),
           const SizedBox(height: AppSpace.md),
           ElectricityTrendCard(reading: reading),
           const SizedBox(height: AppSpace.md),
           ElectricityRechargeCard(recharges: reading.recharges),
         ] else
           const AppSkeletonList(count: 2),
-        const SizedBox(height: AppSpace.lg),
-        Row(
-          children: [
-            AppButton(
-              label: '去缴费充值',
-              busy: busy,
-              onPressed: canPay && !busy ? pay : null,
-            ),
-            if (!canPay) ...[
+        if (!canPay) ...[
+          const SizedBox(height: AppSpace.lg),
+          Row(
+            children: [
+              AppButton(
+                label: '充值',
+                busy: busy,
+                onPressed: null,
+              ),
               const SizedBox(width: AppSpace.md),
               Text(
                 '请在手机端缴费',
                 style: AppTypography.caption.copyWith(color: p.muted),
               ),
             ],
-          ],
-        ),
+          ),
+        ],
       ],
     );
   }
@@ -348,7 +361,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
           expanded: true,
           enabled: !busy,
           onChanged: (value) {
-            if (saved.containsKey(value) && !editingRoom) {
+            if (saved.containsKey(value) && value != editingTarget) {
               setState(() => selectSaved(value));
               return;
             }

@@ -68,6 +68,7 @@ class ElectricDailyUsage {
     required this.costYuan,
     required this.kwh,
     this.remainingKwh,
+    this.remainingYuan,
   });
 
   /// Normalized ISO date string (`YYYY-MM-DD`).
@@ -75,12 +76,14 @@ class ElectricDailyUsage {
   final double costYuan;
   final double kwh;
   final double? remainingKwh;
+  final double? remainingYuan;
 
   Map<String, dynamic> toJson() => {
     'date': date,
     'costYuan': costYuan,
     'kwh': kwh,
     if (remainingKwh != null) 'remainingKwh': remainingKwh,
+    if (remainingYuan != null) 'remainingYuan': remainingYuan,
   };
 
   factory ElectricDailyUsage.fromJson(Map<String, dynamic> v) =>
@@ -91,21 +94,34 @@ class ElectricDailyUsage {
         remainingKwh: v['remainingKwh'] == null
             ? null
             : cardNumber(v['remainingKwh']).toDouble(),
+        remainingYuan: v['remainingYuan'] == null
+            ? null
+            : cardNumber(v['remainingYuan']).toDouble(),
       );
 }
 
 class ElectricRechargeRecord {
-  const ElectricRechargeRecord({required this.time, required this.amountYuan});
+  const ElectricRechargeRecord({
+    required this.time,
+    required this.amountYuan,
+    this.channel = '',
+  });
 
   final String time;
   final double amountYuan;
+  final String channel;
 
-  Map<String, dynamic> toJson() => {'time': time, 'amountYuan': amountYuan};
+  Map<String, dynamic> toJson() => {
+    'time': time,
+    'amountYuan': amountYuan,
+    if (channel.isNotEmpty) 'channel': channel,
+  };
 
   factory ElectricRechargeRecord.fromJson(Map<String, dynamic> v) =>
       ElectricRechargeRecord(
         time: cardText(v['time']),
         amountYuan: cardNumber(v['amountYuan']).toDouble(),
+        channel: cardText(v['channel']),
       );
 }
 
@@ -144,14 +160,34 @@ class ElectricReading {
     return total / slice.length;
   }
 
-  double? get recent7DayAverageKwh => averageDailyKwh(days: 7);
+  /// Average daily cost (CNY) over the most recent [days] reported days.
+  double? averageDailyCostYuan({int days = 7}) {
+    if (dailyUsage.isEmpty) return null;
+    final start = dailyUsage.length > days ? dailyUsage.length - days : 0;
+    final slice = dailyUsage
+        .sublist(start)
+        .where((e) => e.costYuan >= 0)
+        .toList();
+    if (slice.isEmpty) return null;
+    final total = slice.fold<double>(0, (sum, e) => sum + e.costYuan);
+    return total / slice.length;
+  }
 
-  /// Estimated remaining days based on [kwh] and [recent7DayAverageKwh].
+  double? get recent7DayAverageKwh => averageDailyKwh(days: 7);
+  double? get recent7DayAverageCostYuan => averageDailyCostYuan(days: 7);
+
+  /// Estimated remaining days, preferring exact balance/cost ratio when available.
   double? get estimatedDays {
-    if (kwh <= 0) return 0;
-    final avg = recent7DayAverageKwh;
-    if (avg == null || avg <= 0.01) return null;
-    return kwh / avg;
+    if (kwh <= 0 || balance <= 0) return 0;
+    final avgCost = recent7DayAverageCostYuan;
+    if (avgCost != null && avgCost > 0.01) {
+      return balance / avgCost;
+    }
+    final avgKwh = recent7DayAverageKwh;
+    if (avgKwh != null && avgKwh > 0.01) {
+      return kwh / avgKwh;
+    }
+    return null;
   }
 
   int? get estimatedDaysWhole {
@@ -171,6 +207,23 @@ class ElectricReading {
     for (final entry in dailyUsage) {
       if (entry.date.startsWith(monthPrefix) && entry.kwh >= 0) {
         sum += entry.kwh;
+        count++;
+      }
+    }
+    return count == 0 ? null : sum;
+  }
+
+  /// Total yuan consumed in the latest reported calendar month (`YYYY-MM`).
+  double? get currentMonthCostYuan {
+    if (dailyUsage.isEmpty) return null;
+    final lastDate = dailyUsage.last.date;
+    if (lastDate.length < 7) return null;
+    final monthPrefix = lastDate.substring(0, 7);
+    var sum = 0.0;
+    var count = 0;
+    for (final entry in dailyUsage) {
+      if (entry.date.startsWith(monthPrefix) && entry.costYuan >= 0) {
+        sum += entry.costYuan;
         count++;
       }
     }
@@ -229,6 +282,30 @@ List<String> _rowCells(String rowHtml) => [
     _text(cell[1]!),
 ];
 
+/// Extracts visible column header texts from a DevExpress grid header row
+/// (`<tr id="{gridId}_DXHeadersRow0">...</tr>`), handling nested header tables.
+List<String> _gridHeaders(String html, String gridId) {
+  final start = html.indexOf('id="${gridId}_DXHeadersRow0"');
+  if (start < 0) return const [];
+  final nextData = html.indexOf('id="${gridId}_DXDataRow0"', start);
+  final end = nextData > start
+      ? nextData
+      : (start + 4000 < html.length ? start + 4000 : html.length);
+  final snippet = html.substring(start, end);
+  return [
+    for (final m in RegExp(r'>([^<]+)<').allMatches(snippet))
+      if (_text(m[1]!).isNotEmpty) _text(m[1]!),
+  ];
+}
+
+int _findHeader(List<String> headers, List<String> keywords) {
+  for (final keyword in keywords) {
+    final idx = headers.indexWhere((h) => h.contains(keyword));
+    if (idx >= 0) return idx;
+  }
+  return -1;
+}
+
 ElectricReading parseElectricReading(String html, CardElectricRoom room) {
   final label = RegExp(
     r'<label[^>]*id="lableft"[^>]*>(.*?)</label>',
@@ -241,6 +318,22 @@ ElectricReading parseElectricReading(String html, CardElectricRoom room) {
     throw const FormatException('未查询到该宿舍电费，请核对宿舍');
   }
 
+  final balanceVal = double.parse(amount[1]!);
+  final kwhVal = double.parse(energy[1]!);
+  // Derive exact unit price (CNY/kWh) from the room's own balance & kWh when
+  // positive; fall back to standard XMU dorm tariff (~0.53 CNY/kWh).
+  final rawRate = (balanceVal > 0.01 && kwhVal > 0.01)
+      ? balanceVal / kwhVal
+      : 0.53;
+  final unitPrice = (rawRate >= 0.3 && rawRate <= 1.5) ? rawRate : 0.53;
+
+  final elecHeaders = _gridHeaders(html, 'dxgvElec');
+  final dateCol = _findHeader(elecHeaders, ['日期', '时间']);
+  final costCol = _findHeader(elecHeaders, ['总用量', '用量(元)', '用量（元）']);
+  final kwhCol = _findHeader(elecHeaders, ['用电量']);
+  final remKwhCol = _findHeader(elecHeaders, ['剩余电量']);
+  final remYuanCol = _findHeader(elecHeaders, ['总余额', '余额(元)', '余额（元）']);
+
   final fallbackDates = <String>[];
   final usageByDate = <String, ElectricDailyUsage>{};
   for (final row in RegExp(
@@ -249,23 +342,56 @@ ElectricReading parseElectricReading(String html, CardElectricRoom room) {
   ).allMatches(html)) {
     final rowHtml = row[1]!;
     final cells = _rowCells(rowHtml);
-    final rawDate = cells.length >= 2 ? cells[1] : _text(rowHtml);
+    final rawDate = (dateCol >= 0 && dateCol < cells.length)
+        ? cells[dateCol]
+        : (cells.isNotEmpty ? cells[0] : _text(rowHtml));
     final date = _normalizeDate(rawDate) ?? _normalizeDate(_text(rowHtml));
-    if (date != null) fallbackDates.add(date);
-    // Real dxgvElec columns:
-    // [0] 房间编号 | [1] 日期 | [2] 房间名称 | [3] 用量(元) | [4] 用电量(度) | [5] 剩余电量(度)
-    if (date != null && cells.length >= 5) {
-      final cost = _parseNumber(cells[3]);
-      final kwh = _parseNumber(cells[4]);
-      final remaining = cells.length >= 6 ? _parseNumber(cells[5]) : null;
-      if (cost != null && kwh != null) {
-        usageByDate[date] = ElectricDailyUsage(
-          date: date,
-          costYuan: cost,
-          kwh: kwh,
-          remainingKwh: remaining,
-        );
+    if (date == null) continue; // Skip summary rows such as '小结' / '总计'.
+    fallbackDates.add(date);
+
+    double? cost;
+    double? kwh;
+    double? remainingKwh;
+    double? remainingYuan;
+
+    if (elecHeaders.isNotEmpty) {
+      if (costCol >= 0 && costCol < cells.length) {
+        cost = _parseNumber(cells[costCol]);
       }
+      if (kwhCol >= 0 && kwhCol < cells.length) {
+        kwh = _parseNumber(cells[kwhCol]);
+      }
+      if (remKwhCol >= 0 && remKwhCol < cells.length) {
+        remainingKwh = _parseNumber(cells[remKwhCol]);
+      }
+      if (remYuanCol >= 0 && remYuanCol < cells.length) {
+        remainingYuan = _parseNumber(cells[remYuanCol]);
+      }
+    } else if (cells.length == 7 && _normalizeDate(cells[0]) != null) {
+      // Real POST table without header snippet:
+      // [0] 日期 | [1] 缴费用量 | [2] 补助用量 | [3] 总用量(元) | [4] 缴费余额 | [5] 补助余额 | [6] 总余额(元)
+      cost = _parseNumber(cells[3]);
+      remainingYuan = _parseNumber(cells[6]);
+    } else if (cells.length >= 5 && _normalizeDate(cells[1]) != null) {
+      // Alternate 6-col table:
+      // [0] 房间编号 | [1] 日期 | [2] 房间名称 | [3] 用量(元) | [4] 用电量(度) | [5] 剩余电量(度)
+      cost = _parseNumber(cells[3]);
+      kwh = _parseNumber(cells[4]);
+      remainingKwh = cells.length >= 6 ? _parseNumber(cells[5]) : null;
+    }
+
+    if (cost != null || kwh != null) {
+      final resolvedCost = cost ?? (kwh! * unitPrice);
+      final resolvedKwh = kwh ?? (cost! / unitPrice);
+      usageByDate[date] = ElectricDailyUsage(
+        date: date,
+        costYuan: resolvedCost,
+        kwh: resolvedKwh,
+        remainingKwh:
+            remainingKwh ??
+            (remainingYuan != null ? remainingYuan / unitPrice : null),
+        remainingYuan: remainingYuan,
+      );
     }
   }
 
@@ -277,7 +403,7 @@ ElectricReading parseElectricReading(String html, CardElectricRoom room) {
       : fallbackDates.firstOrNull;
 
   // Real dxgvSubInfo columns:
-  // [0] 房间编号 | [1] 时间 | [2] 账号 | [3] 房间名称 | [4] 金额（元）
+  // [0] 房间编号 | [1] 时间 | [2] 账号/来源 | [3] 房间名称 | [4] 金额（元）
   final recharges = <ElectricRechargeRecord>[];
   for (final row in RegExp(
     r'<tr[^>]*id="dxgvSubInfo_DXDataRow\d+"[^>]*>(.*?)</tr>',
@@ -286,9 +412,16 @@ ElectricReading parseElectricReading(String html, CardElectricRoom room) {
     final cells = _rowCells(row[1]!);
     if (cells.length >= 5) {
       final time = cells[1].trim();
+      final channel = cells[2].trim();
       final yuan = _parseNumber(cells[4]);
       if (time.isNotEmpty && yuan != null) {
-        recharges.add(ElectricRechargeRecord(time: time, amountYuan: yuan));
+        recharges.add(
+          ElectricRechargeRecord(
+            time: time,
+            amountYuan: yuan,
+            channel: channel,
+          ),
+        );
       }
     }
   }
@@ -296,8 +429,8 @@ ElectricReading parseElectricReading(String html, CardElectricRoom room) {
 
   return ElectricReading(
     room: room,
-    balance: double.parse(amount[1]!),
-    kwh: double.parse(energy[1]!),
+    balance: balanceVal,
+    kwh: kwhVal,
     checkedAt: DateTime.now(),
     reportedAt: reportedAt,
     dailyUsage: dailyUsage,

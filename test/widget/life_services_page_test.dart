@@ -273,7 +273,7 @@ void main() {
     await press(tester, find.text('修改宿舍'));
     expect(client.fetchCount, 0);
     await press(tester, find.text('返回看板'));
-    await press(tester, find.text('去缴费充值'));
+    await press(tester, find.text('充值'));
     expect(find.textContaining('缴费服务暂不可用'), findsOneWidget);
     expect(find.textContaining('42.50'), findsOneWidget);
     expect(client.writes, isEmpty);
@@ -349,7 +349,7 @@ void main() {
         if (width > 500) {
           expect(
             tester
-                .widget<AppButton>(find.widgetWithText(AppButton, '去缴费充值'))
+                .widget<AppButton>(find.widgetWithText(AppButton, '充值'))
                 .onPressed,
             isNull,
           );
@@ -357,7 +357,7 @@ void main() {
           expect(client.writes, isEmpty);
           return;
         }
-        await press(tester, find.text('去缴费充值'));
+        await press(tester, find.text('充值'));
         await fill(tester, '金额（元）', '20');
         await press(tester, find.widgetWithText(AppButton, '前往支付宝'));
         await press(tester, confirm('前往支付宝'));
@@ -387,7 +387,7 @@ void main() {
     expect(find.textContaining('42.50'), findsOneWidget);
     await captureDesktopUi(tester, 'native-electricity-two-rooms');
     await press(tester, find.text('个人房间').first);
-    await press(tester, find.text('去缴费充值'));
+    await press(tester, find.text('充值'));
     expect(find.byType(CampusCardPaymentPage), findsOneWidget);
     expect(find.textContaining('0301'), findsOneWidget);
     expect(client.writes, isEmpty);
@@ -395,7 +395,7 @@ void main() {
     expect(find.byType(CampusCardPaymentPage), findsNothing);
     await press(tester, find.text('公共客厅').first);
     expect(find.textContaining('58.25'), findsOneWidget);
-    await press(tester, find.text('去缴费充值'));
+    await press(tester, find.text('充值'));
     expect(find.byType(CampusCardPaymentPage), findsOneWidget);
     expect(find.textContaining('0300'), findsOneWidget);
     await fill(tester, '金额（元）', '20');

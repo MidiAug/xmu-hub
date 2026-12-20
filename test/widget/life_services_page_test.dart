@@ -392,7 +392,7 @@ void main() {
     expect(client.writes, isEmpty);
     await press(tester, find.text('修改宿舍'));
     expect(find.byType(CampusCardPaymentPage), findsNothing);
-    await press(tester, find.text('切换客厅'));
+    await press(tester, find.text('客厅'));
     expect(find.textContaining('58.25'), findsOneWidget);
     await press(tester, find.text('充值'));
     expect(find.byType(CampusCardPaymentPage), findsOneWidget);

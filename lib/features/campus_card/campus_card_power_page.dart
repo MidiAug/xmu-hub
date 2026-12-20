@@ -277,22 +277,22 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
                           ),
                         ),
                         if (hasOtherSaved) ...[
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 2),
                           Semantics(
                             button: true,
                             label: '修改宿舍',
                             child: AppHoverSurface(
                               outlined: false,
-                              backgroundColor: p.pillMuted,
-                              borderRadius: BorderRadius.circular(999),
-                              padding: const EdgeInsets.all(5),
+                              backgroundColor: Colors.transparent,
+                              borderRadius: BorderRadius.circular(6),
+                              padding: const EdgeInsets.all(3),
                               onTap: busy
                                   ? null
                                   : () => beginEditing(targetKind: kind),
                               child: Icon(
                                 Icons.edit_outlined,
-                                size: 13.5,
-                                color: p.muted,
+                                size: 14,
+                                color: p.subtle,
                               ),
                             ),
                           ),
@@ -305,9 +305,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
               const SizedBox(width: AppSpace.sm),
               if (hasOtherSaved)
                 AppButton(
-                  label: otherKind == CardElectricRoomKind.shared
-                      ? '切换客厅'
-                      : '切换个人',
+                  label: otherKind == CardElectricRoomKind.shared ? '客厅' : '个人',
                   icon: AppIcons.swap,
                   compact: true,
                   kind: AppButtonKind.secondary,
@@ -403,27 +401,32 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
           ),
           const SizedBox(height: AppSpace.md),
         ],
-        AppSegmentedControl<CardElectricRoomKind>(
-          segments: [
-            for (final value in CardElectricRoomKind.values)
-              AppSegment(value: value, label: value.label),
-          ],
-          value: kind,
-          expanded: true,
-          enabled: !busy,
-          onChanged: (value) {
-            if (saved.containsKey(value) && value != editingTarget) {
-              setState(() => selectSaved(value));
-              return;
-            }
-            setState(() {
+        if (saved.length < 2) ...[
+          AppSegmentedControl<CardElectricRoomKind>(
+            segments: [
+              for (final value in CardElectricRoomKind.values)
+                AppSegment(value: value, label: value.label),
+            ],
+            value: kind,
+            expanded: true,
+            enabled: !busy,
+            onChanged: (value) => setState(() {
               kind = value;
               resolved = null;
               roomNumber.clear();
-            });
-          },
-        ),
-        const SizedBox(height: AppSpace.lg),
+            }),
+          ),
+          const SizedBox(height: AppSpace.lg),
+        ] else ...[
+          Text(
+            '修改${kind.label}',
+            style: AppTypography.body.copyWith(
+              fontWeight: FontWeight.w600,
+              color: p.ink,
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
         SettingsSection(
           padTop: false,
           hasLeading: false,
@@ -473,7 +476,11 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
                 kind: AppButtonKind.secondary,
                 onPressed: busy
                     ? null
-                    : () => setState(() => selectSaved(saved.keys.first)),
+                    : () => setState(
+                        () => selectSaved(
+                          saved.containsKey(kind) ? kind : saved.keys.first,
+                        ),
+                      ),
               ),
             ],
           ],

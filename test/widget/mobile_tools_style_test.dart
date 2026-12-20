@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
@@ -25,6 +26,7 @@ class _Grades extends GradeNotifier {
 
 void main() {
   setUpAll(loadDesktopPreviewFonts);
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   for (final width in [320.0, 384.0]) {
     for (final dark in [false, true]) {
       testWidgets('mobile tools open GPA and return at $width dark=$dark', (

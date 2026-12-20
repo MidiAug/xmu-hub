@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/app_service_tile.dart';
-import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/app/shell_tab_scope.dart';
@@ -371,22 +370,6 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                       );
                     }
 
-                    AppSettingsGlyphKind mobileGlyphFor(String id) =>
-                        switch (id) {
-                          'life-services' => AppSettingsGlyphKind.wallet,
-                          'dorm-power' => AppSettingsGlyphKind.power,
-                          'classrooms' => AppSettingsGlyphKind.building,
-                          'shuttle' => AppSettingsGlyphKind.bus,
-                          'logistics' => AppSettingsGlyphKind.wrench,
-                          'campus-atlas' => AppSettingsGlyphKind.mapPin,
-                          'finance' => AppSettingsGlyphKind.wallet,
-                          'student-affairs' => AppSettingsGlyphKind.fileText,
-                          'notices-hub' => AppSettingsGlyphKind.bell,
-                          'campus-calendar' => AppSettingsGlyphKind.calendar,
-                          'campus-guides' => AppSettingsGlyphKind.globe,
-                          _ => AppSettingsGlyphKind.globe,
-                        };
-
                     SettingsRow buildMobileRow(CampusTool tool) {
                       final trailingWidget = tool.trailing == null
                           ? const Icon(AppIcons.right, size: 15)
@@ -400,7 +383,11 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                             );
                       return SettingsRow(
                         key: ValueKey('tool-${tool.id}'),
-                        leading: AppSettingsGlyph(mobileGlyphFor(tool.id)),
+                        leading: AppServiceSymbol(
+                          icon: tool.icon,
+                          size: 30,
+                          tone: tool.tone,
+                        ),
                         title: tool.title,
                         trailing: trailingWidget,
                         onTap: () =>
@@ -409,6 +396,9 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                     }
 
                     if (touch) {
+                      final mobileLifeEntries = lifeEntries.where(
+                        (t) => t.id != 'life-services' && t.id != 'dorm-power',
+                      );
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -417,7 +407,7 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                             header: '校园生活',
                             hasLeading: true,
                             children: [
-                              for (final tool in lifeEntries)
+                              for (final tool in mobileLifeEntries)
                                 buildMobileRow(tool),
                             ],
                           ),
@@ -435,8 +425,10 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                             children: [
                               for (final link in _officialWebsites)
                                 SettingsRow(
-                                  leading: const AppSettingsGlyph(
-                                    AppSettingsGlyphKind.link,
+                                  leading: const AppServiceSymbol(
+                                    icon: AppIcons.serviceGuides,
+                                    size: 30,
+                                    tone: AppServiceTone.primary,
                                   ),
                                   title: link.$1,
                                   trailing: const Icon(
@@ -543,51 +535,54 @@ class _CampusLifeQuickRow extends ConsumerWidget {
     final powerBadge = primaryPower?.estimatedDays != null
         ? (primaryPower!.kwh > 0 && primaryPower.estimatedDays! < 1.0)
               ? '不足 1 天'
-              : '约 ${primaryPower.estimatedDaysWhole} 天'
+              : '可用 ${primaryPower.estimatedDaysWhole} 天'
         : primaryLow
         ? '余额偏低'
         : null;
 
-    return Row(
-      children: [
-        Expanded(
-          child: _CampusBalanceCard(
-            key: const ValueKey('campus-quick-card'),
-            icon: AppIcons.serviceCard,
-            tone: AppServiceTone.emerald,
-            title: '校园卡余额',
-            value: card == null
-                ? '—'
-                : '¥${card.balanceYuan.toStringAsFixed(2)}',
-            badge: cardLow ? '余额偏低' : null,
-            badgeWarn: cardLow,
-            hasValue: card != null,
-            onPressed: () =>
-                AppPageRoutes.push(context, const LifeServicesPage()),
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _CampusBalanceCard(
+              key: const ValueKey('campus-quick-card'),
+              icon: AppIcons.serviceCard,
+              tone: AppServiceTone.emerald,
+              title: '校园卡余额',
+              value: card == null
+                  ? '—'
+                  : '¥${card.balanceYuan.toStringAsFixed(2)}',
+              badge: cardLow ? '余额偏低' : null,
+              badgeWarn: cardLow,
+              hasValue: card != null,
+              onPressed: () =>
+                  AppPageRoutes.push(context, const LifeServicesPage()),
+            ),
           ),
-        ),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(
-          child: _CampusBalanceCard(
-            key: const ValueKey('campus-quick-power'),
-            icon: AppIcons.battery,
-            tone: AppServiceTone.amber,
-            title: primaryIsShared ? '客厅电费' : '宿舍电费',
-            value: primaryPower == null
-                ? '—'
-                : '¥${primaryPower.balance.toStringAsFixed(2)}',
-            secondaryLabel: !primaryIsShared && shared != null
-                ? '客厅 ¥${shared.balance.toStringAsFixed(2)}'
-                : null,
-            secondaryWarn: sharedLow,
-            badge: powerBadge,
-            badgeWarn: primaryLow,
-            hasValue: primaryPower != null,
-            onPressed: () =>
-                AppPageRoutes.push(context, const CampusCardPowerPage()),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: _CampusBalanceCard(
+              key: const ValueKey('campus-quick-power'),
+              icon: AppIcons.battery,
+              tone: AppServiceTone.amber,
+              title: primaryIsShared ? '客厅电费' : '宿舍电费',
+              value: primaryPower == null
+                  ? '—'
+                  : '¥${primaryPower.balance.toStringAsFixed(2)}',
+              secondaryLabel: !primaryIsShared && shared != null
+                  ? '客厅 ¥${shared.balance.toStringAsFixed(2)}'
+                  : null,
+              secondaryWarn: sharedLow,
+              badge: powerBadge,
+              badgeWarn: primaryLow,
+              hasValue: primaryPower != null,
+              onPressed: () =>
+                  AppPageRoutes.push(context, const CampusCardPowerPage()),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -689,23 +684,32 @@ class _CampusBalanceCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: p.muted,
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: p.muted,
+                ),
+              ),
+              if (secondaryLabel != null) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    if (secondaryWarn) ...[
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: p.danger,
+                          shape: BoxShape.circle,
+                        ),
                       ),
-                    ),
-                  ),
-                  if (secondaryLabel != null) ...[
-                    const SizedBox(width: 6),
-                    Flexible(
+                      const SizedBox(width: 5),
+                    ],
+                    Expanded(
                       child: Text(
                         secondaryLabel!,
                         key: const ValueKey('campus-quick-power-shared'),
@@ -716,14 +720,14 @@ class _CampusBalanceCard extends StatelessWidget {
                           fontWeight: secondaryWarn
                               ? FontWeight.w600
                               : FontWeight.w500,
-                          color: secondaryWarn ? p.warning : p.muted,
+                          color: secondaryWarn ? p.danger : p.muted,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
                   ],
-                ],
-              ),
+                ),
+              ],
             ],
           ),
         ),

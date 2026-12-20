@@ -256,7 +256,11 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                           );
                     return SettingsRow(
                       key: ValueKey(entry.id),
-                      leading: AppSettingsGlyph(entry.glyph),
+                      leading: AppServiceSymbol(
+                        icon: entry.icon,
+                        size: 30,
+                        tone: entry.tone,
+                      ),
                       title: entry.title,
                       trailing: trailingWidget,
                       onTap: () =>

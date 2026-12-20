@@ -506,7 +506,7 @@ class _MobileItemState extends State<_MobileItem> {
       color: color,
       hasUpdate:
           widget.hasUpdate || widget.hasPendingPlace || widget.hasCampusAlert,
-      badgeColor: widget.hasCampusAlert ? p.warning : null,
+      badgeColor: p.danger,
       hint: widget.hasPendingPlace
           ? '有上课地点未定位，请在地图上标记'
           : widget.hasCampusAlert
@@ -600,9 +600,9 @@ class _NavigationIcon extends StatelessWidget {
     return Tooltip(
       message: hint,
       child: Badge(
-        backgroundColor: badgeColor ?? AppPalette.of(context).primary,
+        backgroundColor: badgeColor ?? AppPalette.of(context).danger,
         smallSize: dotSize,
-        offset: const Offset(5, -2),
+        offset: const Offset(6, -3),
         child: child,
       ),
     );

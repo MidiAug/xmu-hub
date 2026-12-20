@@ -368,7 +368,6 @@ void main() {
       expect(find.byKey(const ValueKey('campus-quick-card')), findsOneWidget);
       expect(find.byKey(const ValueKey('campus-quick-power')), findsOneWidget);
       for (final label in [
-        '校园卡与账单',
         '智慧后勤',
         '厦大教室',
         '跨校区班车',
@@ -381,7 +380,8 @@ void main() {
       ]) {
         expect(find.text(label), findsOneWidget);
       }
-      expect(find.text('宿舍电费'), findsNWidgets(2));
+      expect(find.text('校园卡与账单'), findsNothing);
+      expect(find.text('宿舍电费'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

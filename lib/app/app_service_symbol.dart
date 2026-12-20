@@ -22,41 +22,38 @@ class AppServiceSymbol extends StatelessWidget {
   final double? iconSize;
   final AppServiceTone tone;
 
-  ({List<Color> fill, Color rim, Color fg}) _resolveTone(AppPalette p) {
+  ({List<Color> fill, Color shadow}) _resolveTone(AppPalette p) {
     final dark = p.isDark;
     return switch (tone) {
       AppServiceTone.primary => (
-        fill: p.iconWellColors,
-        rim: p.iconWellRim,
-        fg: p.primary,
+        fill: dark
+            ? const [Color(0xFF4C96F7), Color(0xFF2563EB)]
+            : const [Color(0xFF54A3FF), Color(0xFF2563EB)],
+        shadow: const Color(0xFF2563EB),
       ),
       AppServiceTone.emerald => (
         fill: dark
-            ? const [Color(0xFF1D3A31), Color(0xFF183129)]
-            : const [Color(0xFFEEFBF4), Color(0xFFE0F5EA)],
-        rim: dark ? const Color(0xFF2F5E4E) : const Color(0xFFC4EAD5),
-        fg: p.success,
+            ? const [Color(0xFF2EC88F), Color(0xFF059669)]
+            : const [Color(0xFF34D399), Color(0xFF059669)],
+        shadow: const Color(0xFF059669),
       ),
       AppServiceTone.amber => (
         fill: dark
-            ? const [Color(0xFF3D311E), Color(0xFF332818)]
-            : const [Color(0xFFFFF8EB), Color(0xFFFEF0D6)],
-        rim: dark ? const Color(0xFF634E2E) : const Color(0xFFF5DFB3),
-        fg: p.warning,
+            ? const [Color(0xFFF5A623), Color(0xFFD97706)]
+            : const [Color(0xFFFFB43B), Color(0xFFEA7B0C)],
+        shadow: const Color(0xFFEA7B0C),
       ),
       AppServiceTone.indigo => (
         fill: dark
-            ? const [Color(0xFF2D2E4B), Color(0xFF252640)]
-            : const [Color(0xFFF3F4FF), Color(0xFFE8EAFF)],
-        rim: dark ? const Color(0xFF474975) : const Color(0xFFD5D9FA),
-        fg: dark ? const Color(0xFFA0A8FF) : const Color(0xFF4B55D6),
+            ? const [Color(0xFF7C83F7), Color(0xFF4F46E5)]
+            : const [Color(0xFF818CF8), Color(0xFF4F46E5)],
+        shadow: const Color(0xFF4F46E5),
       ),
       AppServiceTone.teal => (
         fill: dark
-            ? const [Color(0xFF1B3840), Color(0xFF162F36)]
-            : const [Color(0xFFEEF9FB), Color(0xFFDEF3F7)],
-        rim: dark ? const Color(0xFF2E5C69) : const Color(0xFFC1E7EF),
-        fg: dark ? const Color(0xFF6CD3E6) : const Color(0xFF0A7A91),
+            ? const [Color(0xFF27C2B4), Color(0xFF0891B2)]
+            : const [Color(0xFF2DD4BF), Color(0xFF0891B2)],
+        shadow: const Color(0xFF0891B2),
       ),
     };
   }
@@ -66,13 +63,9 @@ class AppServiceSymbol extends StatelessWidget {
     final p = AppPalette.of(context);
     final highContrast = MediaQuery.highContrastOf(context);
     final resolved = _resolveTone(p);
-    final fg = highContrast ? p.primary : resolved.fg;
-    final effectiveIconSize = iconSize ?? (size <= 32 ? 16.0 : size * .54);
-    final radius = size <= 32
-        ? 9.0
-        : size >= 38
-        ? AppRadii.subWell
-        : AppRadii.input;
+    final fg = highContrast ? p.primary : Colors.white;
+    final effectiveIconSize = iconSize ?? (size * 0.56).clamp(15.0, 24.0);
+    final radius = (size * 0.30).clamp(9.0, 14.0);
     return ExcludeSemantics(
       child: Container(
         width: size,
@@ -86,8 +79,25 @@ class AppServiceSymbol extends StatelessWidget {
                   end: Alignment.bottomRight,
                   colors: resolved.fill,
                 ),
-          border: Border.all(color: highContrast ? p.primary : resolved.rim),
+          border: highContrast
+              ? Border.all(color: p.primary)
+              : Border.all(
+                  color: Colors.white.withValues(alpha: p.isDark ? 0.14 : 0.28),
+                  width: 0.75,
+                ),
           borderRadius: BorderRadius.circular(radius),
+          boxShadow: highContrast
+              ? null
+              : [
+                  BoxShadow(
+                    color: resolved.shadow.withValues(
+                      alpha: p.isDark ? 0.28 : 0.20,
+                    ),
+                    blurRadius: size <= 32 ? 6 : 8,
+                    spreadRadius: -2,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
         ),
         child: child != null
             ? IconTheme.merge(

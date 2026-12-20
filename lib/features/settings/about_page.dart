@@ -3,10 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:xmu_hub/app/app_brand.dart';
 import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
-import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/update/app_update_section.dart';
 import 'package:xmu_hub/features/update/github_update_service.dart';
@@ -46,6 +46,7 @@ class _AboutPageState extends State<AboutPage> {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return SubpageScaffold(
       title: '关于',
       body: AppPageViewport(
@@ -55,40 +56,13 @@ class _AboutPageState extends State<AboutPage> {
               contentInsets +
               EdgeInsets.fromLTRB(
                 AppSpace.pageXOf(context),
-                AppDensity.isTouch(context) ? 32 : 24,
+                AppDensity.isTouch(context) ? 20 : 18,
                 AppSpace.pageXOf(context),
                 AppSpace.xl,
               ),
           children: [
-            const Center(
-              child: AppServiceSymbol(icon: AppIcons.rollcall, size: 60),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              '鹭汐',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w600,
-                color: p.ink,
-              ),
-            ),
-            const SizedBox(height: 6),
-            FutureBuilder<PackageInfo>(
-              future: _package,
-              builder: (context, info) => Center(
-                child: AppStatusBadge(
-                  info.hasData
-                      ? '版本 ${info.data!.version}'
-                      : info.hasError
-                      ? '版本信息暂不可用'
-                      : '正在读取版本',
-                  tone: AppStatusTone.neutral,
-                  pill: true,
-                ),
-              ),
-            ),
-            const SizedBox(height: 28),
+            _AboutBrandHero(package: _package, dark: dark),
+            const SizedBox(height: 20),
             if (widget.updateController != null)
               AppUpdateSection(controller: widget.updateController)
             else if (widget.updateService != null)
@@ -105,7 +79,7 @@ class _AboutPageState extends State<AboutPage> {
                 SettingsRow(
                   leading: const AppSettingsGlyph(AppSettingsGlyphKind.code),
                   title: 'GitHub 仓库',
-                  subtitle: 'MidiAug/xmu-hub',
+                  subtitle: kAppRepoSlug,
                   subtitleMaxLines: 1,
                   onTap: _openRepository,
                   trailing: Tooltip(
@@ -119,8 +93,123 @@ class _AboutPageState extends State<AboutPage> {
                 ),
               ],
             ),
+            const SizedBox(height: 28),
+            Column(
+              children: [
+                Text(
+                  '厦门大学第三方开源校园助手',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.caption.copyWith(
+                    color: p.muted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '开源免费  凭据仅存于本地安全存储',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.caption.copyWith(
+                    color: p.muted.withValues(alpha: 0.72),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _AboutBrandHero extends StatelessWidget {
+  const _AboutBrandHero({required this.package, required this.dark});
+
+  final Future<PackageInfo> package;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: p.surfaceBorder),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            p.primary.withValues(alpha: dark ? 0.10 : 0.055),
+            p.surface,
+          ],
+        ),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 78,
+            height: 78,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: dark
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : Colors.black.withValues(alpha: 0.06),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: dark ? 0.32 : 0.10),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(19),
+              child: Image.asset(
+                'assets/icon/app_icon.png',
+                width: 78,
+                height: 78,
+                cacheWidth: 234,
+                cacheHeight: 234,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            kAppDisplayName,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+              color: p.ink,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            kAppSubtitle,
+            textAlign: TextAlign.center,
+            style: AppTypography.caption.copyWith(
+              color: p.muted,
+            ),
+          ),
+          const SizedBox(height: 12),
+          FutureBuilder<PackageInfo>(
+            future: package,
+            builder: (context, info) => AppStatusBadge(
+              info.hasData
+                  ? '版本 ${info.data!.version}'
+                  : info.hasError
+                  ? '版本信息暂不可用'
+                  : '正在读取版本',
+              tone: AppStatusTone.neutral,
+              pill: true,
+            ),
+          ),
+        ],
       ),
     );
   }

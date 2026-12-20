@@ -62,7 +62,7 @@ class _AboutPageState extends State<AboutPage> {
               ),
           children: [
             _AboutBrandHero(package: _package, dark: dark),
-            const SizedBox(height: 20),
+            const SizedBox(height: 28),
             if (widget.updateController != null)
               AppUpdateSection(controller: widget.updateController)
             else if (widget.updateService != null)
@@ -130,61 +130,54 @@ class _AboutBrandHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: p.surfaceBorder),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            p.primary.withValues(alpha: dark ? 0.10 : 0.055),
-            p.surface,
-          ],
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: Column(
         children: [
           Container(
-            width: 78,
-            height: 78,
+            width: 84,
+            height: 84,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(22),
               border: Border.all(
                 color: dark
-                    ? Colors.white.withValues(alpha: 0.12)
+                    ? Colors.white.withValues(alpha: 0.14)
                     : Colors.black.withValues(alpha: 0.06),
+                width: 0.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: dark ? 0.32 : 0.10),
-                  blurRadius: 18,
+                  color: Colors.black.withValues(alpha: dark ? 0.36 : 0.08),
+                  blurRadius: 20,
                   offset: const Offset(0, 8),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: dark ? 0.18 : 0.04),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
                 ),
               ],
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(19),
+              borderRadius: BorderRadius.circular(21),
               child: Image.asset(
                 'assets/icon/app_icon.png',
-                width: 78,
-                height: 78,
-                cacheWidth: 234,
-                cacheHeight: 234,
+                width: 84,
+                height: 84,
+                cacheWidth: 252,
+                cacheHeight: 252,
                 fit: BoxFit.cover,
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           Text(
             kAppDisplayName,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 23,
+              fontSize: 26,
               fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
+              letterSpacing: -0.5,
               color: p.ink,
             ),
           ),
@@ -192,21 +185,29 @@ class _AboutBrandHero extends StatelessWidget {
           Text(
             kAppSubtitle,
             textAlign: TextAlign.center,
-            style: AppTypography.caption.copyWith(
-              color: p.muted,
-            ),
+            style: AppTypography.body.copyWith(color: p.muted),
           ),
           const SizedBox(height: 12),
           FutureBuilder<PackageInfo>(
             future: package,
-            builder: (context, info) => AppStatusBadge(
-              info.hasData
-                  ? '版本 ${info.data!.version}'
-                  : info.hasError
-                  ? '版本信息暂不可用'
-                  : '正在读取版本',
-              tone: AppStatusTone.neutral,
-              pill: true,
+            builder: (context, info) => Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: p.surfaceBorder),
+              ),
+              child: Text(
+                info.hasData
+                    ? '版本 ${info.data!.version}'
+                    : info.hasError
+                    ? '版本信息暂不可用'
+                    : '正在读取版本',
+                style: AppTypography.caption.copyWith(
+                  color: p.muted,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
           ),
         ],

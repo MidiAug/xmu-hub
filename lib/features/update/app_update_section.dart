@@ -366,8 +366,10 @@ class _AppUpdateSectionState extends State<AppUpdateSection> {
         SettingsRow(
           leading: const AppSettingsGlyph(AppSettingsGlyphKind.globe),
           title: '下载线路',
+          subtitle: '更新包获取通道',
+          subtitleMaxLines: 1,
           trailing: UpdateDownloadRouteSelector(
-            width: AppDensity.isTouch(context) ? 128 : 164,
+            width: AppDensity.isTouch(context) ? 148 : 176,
             enabled: _phase != _UpdatePhase.installing,
             onChanged: _downloadRouteChanged,
           ),

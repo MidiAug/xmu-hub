@@ -105,27 +105,50 @@ class _RouteSelectorState extends State<UpdateDownloadRouteSelector> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            LayoutBuilder(
-              builder: (context, bounds) => AppShellSelect<String>(
-                key: const ValueKey('update-route-select'),
-                value: _choice,
-                items: ['official', ...UpdateDownloadRoute.suggested],
-                labelOf: (value) =>
-                    value == 'official' ? 'GitHub 官方' : Uri.parse(value).host,
-                menuTrailingOf: (value) => value == 'official' ? '直连' : '加速',
-                semanticLabel: '更新下载线路',
-                compact: true,
-                leading: bounds.maxWidth < 164
-                    ? null
-                    : Icon(AppIcons.downloadRoute, size: 16, color: p.muted),
-                width: bounds.maxWidth.clamp(0.0, widget.width),
-                menuWidth: 260,
-                onChanged: !_ready || _saving || !widget.enabled
-                    ? null
-                    : (value) {
-                        _save(value == 'official' ? null : value);
-                      },
-              ),
+            AppShellSelect<String>(
+              key: const ValueKey('update-route-select'),
+              value: _choice,
+              items: ['official', ...UpdateDownloadRoute.suggested],
+              labelOf: (value) =>
+                  value == 'official' ? 'GitHub 官方' : Uri.parse(value).host,
+              menuTrailingOf: (value) => value == 'official' ? '直连' : '加速',
+              semanticLabel: '更新下载线路',
+              compact: true,
+              menuWidth: 260,
+              triggerBuilder: (context, open, onTap, focusNode) {
+                final label = _choice == 'official'
+                    ? 'GitHub 官方'
+                    : Uri.parse(_choice).host;
+                return OutlinedButton(
+                  focusNode: focusNode,
+                  style: AppControlStyle.inlineOutlined(context),
+                  onPressed: onTap,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      AnimatedRotation(
+                        turns: open ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 160),
+                        curve: Curves.easeOutCubic,
+                        child: Icon(AppIcons.down, size: 13, color: p.muted),
+                      ),
+                    ],
+                  ),
+                );
+              },
+              onChanged: !_ready || _saving || !widget.enabled
+                  ? null
+                  : (value) {
+                      _save(value == 'official' ? null : value);
+                    },
             ),
             if (_error != null)
               Text(_error!, style: TextStyle(fontSize: 12, color: p.danger)),

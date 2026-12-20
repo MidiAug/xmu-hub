@@ -75,7 +75,9 @@ class CampusContextView extends StatelessWidget {
         : selectCampusCourses(data.schedule!, now);
     final showCourses =
         loading || data.schedule == null || summary.visible.isNotEmpty;
-    final pending = selectPendingHomeworkTodos(data.homework, now);
+    final pending = showHomework
+        ? selectPendingHomeworkTodos(data.homework, now)
+        : const <HomeworkItem>[];
     Widget heading(String title, String action, VoidCallback onTap) => Row(
       children: [
         Expanded(

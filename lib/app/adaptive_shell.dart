@@ -1,4 +1,5 @@
 import 'package:xmu_hub/features/monitor/monitor_controller.dart';
+import 'package:xmu_hub/features/campus/campus_alert_provider.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
 import 'package:xmu_hub/features/location/place_providers.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account_menu.dart';
@@ -143,6 +144,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
         hasPendingPlace: ref.watch(
           unmatchedRoomsProvider.select((rooms) => rooms.isNotEmpty),
         ),
+        hasCampusAlert: ref.watch(campusLowBalanceAlertProvider),
         homeworkCount: Theme.of(context).platform == TargetPlatform.android
             ? ref
                       .watch(homeworkBadgeCountProvider)
@@ -285,6 +287,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                               unmatchedRoomsProvider.select(
                                 (r) => r.isNotEmpty,
                               ),
+                            ),
+                            hasCampusAlert: ref.watch(
+                              campusLowBalanceAlertProvider,
                             ),
                             current: _current,
                             onSelect: _onSelect,

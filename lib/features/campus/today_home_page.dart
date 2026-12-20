@@ -14,19 +14,27 @@ import 'package:xmu_hub/features/campus/campus_search_page.dart';
 import 'package:xmu_hub/features/campus/campus_summary.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
 import 'package:xmu_hub/features/campus/today_copywriting.dart';
+import 'package:xmu_hub/features/campus/today_shortcuts.dart';
+import 'package:xmu_hub/features/campus/today_shortcuts_editor_sheet.dart';
 import 'package:xmu_hub/features/classrooms/classroom_page.dart';
+import 'package:xmu_hub/features/courseware/courseware_models.dart';
+import 'package:xmu_hub/features/courseware/courseware_page.dart';
+import 'package:xmu_hub/features/grades/gpa_page.dart';
 import 'package:xmu_hub/features/homework/homework_badge.dart';
 import 'package:xmu_hub/features/homework/homework_cache.dart';
 import 'package:xmu_hub/features/homework/homework_detail_page.dart';
 import 'package:xmu_hub/features/homework/homework_hub_page.dart';
 import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/lifestyle/life_services_page.dart';
 import 'package:xmu_hub/features/location/account_campus_atlas_page.dart';
+import 'package:xmu_hub/features/logistics/logistics_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 import 'package:xmu_hub/features/settings/courses_page.dart';
 import 'package:xmu_hub/features/settings/settings_page.dart';
+import 'package:xmu_hub/features/shuttle/shuttle_page.dart';
 import 'package:xmu_hub/features/update/app_update_controller.dart';
 
 /// Primary daily dashboard answering:
@@ -83,7 +91,57 @@ class TodayHomePage extends ConsumerWidget {
         )
         .toList(growable: false);
 
+    final shortcuts = ref.watch(todayShortcutsProvider);
     final cachedValue = cached.valueOrNull;
+
+    final openTimetable =
+        onTimetable ??
+        () => AppPageRoutes.push(context, CoursesPage(assistUserId: scope));
+    final openHomework =
+        onHomework ??
+        () => AppPageRoutes.push(context, const HomeworkHubPage());
+    final openAgenda =
+        onAgenda ?? () => AppPageRoutes.push(context, const AgendaPage());
+    final openRollcall =
+        onRollcall ??
+        () => AppPageRoutes.push(context, const RollcallHubPage());
+    final openClassrooms =
+        onClassrooms ??
+        () => AppPageRoutes.push(context, const ClassroomsPage());
+    final openCampusMap =
+        onCampusMap ??
+        () => AppPageRoutes.push(context, const AccountCampusAtlasPage());
+
+    void openShortcut(TodayShortcutId id) {
+      switch (id) {
+        case TodayShortcutId.rollcall:
+          openRollcall();
+        case TodayShortcutId.classrooms:
+          openClassrooms();
+        case TodayShortcutId.campusMap:
+          openCampusMap();
+        case TodayShortcutId.lifeServices:
+          AppPageRoutes.push(context, const LifeServicesPage());
+        case TodayShortcutId.timetable:
+          openTimetable();
+        case TodayShortcutId.homework:
+          openHomework();
+        case TodayShortcutId.shuttle:
+          AppPageRoutes.push(context, const ShuttlePage());
+        case TodayShortcutId.courseware:
+          AppPageRoutes.push(
+            context,
+            const CoursewarePage(initialTab: CoursewareTab.materials),
+          );
+        case TodayShortcutId.gpa:
+          AppPageRoutes.push(context, const GpaPage());
+        case TodayShortcutId.logistics:
+          AppPageRoutes.push(context, const LogisticsPage());
+        case TodayShortcutId.agenda:
+          openAgenda();
+      }
+    }
+
     return TodayHomeView(
       data: cachedValue ?? const CampusCachedData(),
       now: now,
@@ -93,32 +151,24 @@ class TodayHomePage extends ConsumerWidget {
       scheduleSyncing: scheduleSyncing,
       accountName: auth.profile?.name,
       hasUpdate: hasUpdate,
+      shortcuts: shortcuts,
+      onOpenShortcut: openShortcut,
+      onEditShortcuts: () => showTodayShortcutsEditor(context),
       onSettings: () => AppPageRoutes.push(context, const SettingsPage()),
       onSignIn:
           onSignIn ??
           () => AppMobileUi.useTouchChrome(context)
               ? AppPageRoutes.push(context, const SettingsPage())
               : ShellNavigation.instance.open(AppDestination.settings),
-      onTimetable:
-          onTimetable ??
-          () => AppPageRoutes.push(context, CoursesPage(assistUserId: scope)),
-      onHomework:
-          onHomework ??
-          () => AppPageRoutes.push(context, const HomeworkHubPage()),
+      onTimetable: openTimetable,
+      onHomework: openHomework,
       onOpenHomework:
           onOpenHomework ??
           (item) => AppPageRoutes.push(context, HomeworkDetailPage(seed: item)),
-      onAgenda:
-          onAgenda ?? () => AppPageRoutes.push(context, const AgendaPage()),
-      onRollcall:
-          onRollcall ??
-          () => AppPageRoutes.push(context, const RollcallHubPage()),
-      onClassrooms:
-          onClassrooms ??
-          () => AppPageRoutes.push(context, const ClassroomsPage()),
-      onCampusMap:
-          onCampusMap ??
-          () => AppPageRoutes.push(context, const AccountCampusAtlasPage()),
+      onAgenda: openAgenda,
+      onRollcall: openRollcall,
+      onClassrooms: openClassrooms,
+      onCampusMap: openCampusMap,
       onSearch:
           onSearch ??
           () => AppPageRoutes.push(context, const CampusSearchPage()),
@@ -148,6 +198,9 @@ class TodayHomeView extends StatelessWidget {
     this.onSearch,
     this.onSettings,
     this.hasUpdate = false,
+    this.shortcuts = defaultTodayShortcuts,
+    this.onOpenShortcut,
+    this.onEditShortcuts,
   });
 
   final CampusCachedData data;
@@ -168,6 +221,24 @@ class TodayHomeView extends StatelessWidget {
   final VoidCallback? onSearch;
   final VoidCallback? onSettings;
   final bool hasUpdate;
+  final List<TodayShortcutId> shortcuts;
+  final ValueChanged<TodayShortcutId>? onOpenShortcut;
+  final VoidCallback? onEditShortcuts;
+
+  VoidCallback? _resolveShortcutTap(TodayShortcutId id) {
+    if (onOpenShortcut != null) {
+      return () => onOpenShortcut!(id);
+    }
+    return switch (id) {
+      TodayShortcutId.rollcall => onRollcall,
+      TodayShortcutId.classrooms => onClassrooms,
+      TodayShortcutId.campusMap => onCampusMap,
+      TodayShortcutId.timetable => onTimetable,
+      TodayShortcutId.homework => onHomework,
+      TodayShortcutId.agenda => onAgenda,
+      _ => null,
+    };
+  }
 
   static const double _wideBreakpoint = 840.0;
   static const int _maxHomeworkPreview = 3;
@@ -213,10 +284,9 @@ class TodayHomeView extends StatelessWidget {
                     _SignedOutHeroCard(onSignIn: onSignIn),
                     SizedBox(height: stackGap),
                     _QuickActionsStrip(
-                      onRollcall: onRollcall,
-                      onClassrooms: onClassrooms,
-                      onCampusMap: onCampusMap,
-                      onSearch: onSearch,
+                      shortcuts: shortcuts,
+                      resolveTap: _resolveShortcutTap,
+                      onEdit: onEditShortcuts,
                     ),
                   ],
                 ),
@@ -239,10 +309,9 @@ class TodayHomeView extends StatelessWidget {
               onTimetable: onTimetable,
             );
             final quickActions = _QuickActionsStrip(
-              onRollcall: onRollcall,
-              onClassrooms: onClassrooms,
-              onCampusMap: onCampusMap,
-              onSearch: onSearch,
+              shortcuts: shortcuts,
+              resolveTap: _resolveShortcutTap,
+              onEdit: onEditShortcuts,
             );
 
             final taskWidgets = <Widget>[
@@ -856,74 +925,103 @@ class _MetaChip extends StatelessWidget {
 
 class _QuickActionsStrip extends StatelessWidget {
   const _QuickActionsStrip({
-    this.onRollcall,
-    this.onClassrooms,
-    this.onCampusMap,
-    this.onSearch,
+    required this.shortcuts,
+    required this.resolveTap,
+    this.onEdit,
   });
 
-  final VoidCallback? onRollcall;
-  final VoidCallback? onClassrooms;
-  final VoidCallback? onCampusMap;
-  final VoidCallback? onSearch;
+  final List<TodayShortcutId> shortcuts;
+  final VoidCallback? Function(TodayShortcutId id) resolveTap;
+  final VoidCallback? onEdit;
+
+  Widget _buildPill(TodayShortcutId id) {
+    final def = todayShortcutDefOf(id);
+    return _QuickActionPill(
+      key: ValueKey(def.actionKey),
+      label: def.label,
+      hint: def.hint,
+      icon: def.icon,
+      tone: def.tone,
+      onTap: resolveTap(id),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
     return Column(
-      key: const ValueKey('today-quick-actions'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
             Expanded(
-              child: _QuickActionPill(
-                key: const ValueKey('today-action-rollcall'),
-                label: '课堂签到',
-                hint: '数字 扫码 雷达',
-                icon: AppIcons.rollcallSelected,
-                tone: AppServiceTone.primary,
-                onTap: onRollcall,
+              child: Text(
+                '快捷入口',
+                style: AppTypography.caption.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: p.muted,
+                ),
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _QuickActionPill(
-                key: const ValueKey('today-action-classrooms'),
-                label: '空教室',
-                hint: '实时自习空位',
-                icon: AppIcons.serviceClassrooms,
-                tone: AppServiceTone.teal,
-                onTap: onClassrooms,
-              ),
+            AppTextLink(
+              '编辑',
+              key: const ValueKey('today-edit-shortcuts'),
+              icon: null,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              onPressed: onEdit ?? () {},
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _QuickActionPill(
-                key: const ValueKey('today-action-map'),
-                label: '校园地图',
-                hint: '楼宇教室定位',
-                icon: AppIcons.serviceMap,
-                tone: AppServiceTone.emerald,
-                onTap: onCampusMap,
-              ),
+        const SizedBox(height: 8),
+        if (shortcuts.isEmpty)
+          _TodayCardSurface(
+            key: const ValueKey('today-quick-actions'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '暂未添加快捷入口',
+                    style: AppTypography.caption.copyWith(
+                      fontSize: 13,
+                      color: p.muted,
+                    ),
+                  ),
+                ),
+                AppTextLink(
+                  '添加',
+                  key: const ValueKey('today-add-shortcuts'),
+                  icon: null,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  onPressed: onEdit ?? () {},
+                ),
+              ],
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _QuickActionPill(
-                key: const ValueKey('today-action-search'),
-                label: '全局搜索',
-                hint: '课程 服务 指南',
-                icon: AppIcons.search,
-                tone: AppServiceTone.indigo,
-                onTap: onSearch,
-              ),
-            ),
-          ],
-        ),
+          )
+        else
+          Column(
+            key: const ValueKey('today-quick-actions'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < shortcuts.length; i += 2) ...[
+                if (i > 0) const SizedBox(height: 10),
+                if (i + 1 < shortcuts.length)
+                  Row(
+                    children: [
+                      Expanded(child: _buildPill(shortcuts[i])),
+                      const SizedBox(width: 10),
+                      Expanded(child: _buildPill(shortcuts[i + 1])),
+                    ],
+                  )
+                else
+                  _buildPill(shortcuts[i]),
+              ],
+            ],
+          ),
       ],
     );
   }

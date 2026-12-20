@@ -328,12 +328,8 @@ class _RollcallHubPageState extends ConsumerState<RollcallHubPage>
       final contextLoading = cached == null && cachedState?.isLoading == true;
       final hasContext =
           cached != null &&
-          (cached.homework.isNotEmpty ||
-              (cached.schedule != null &&
-                  selectCampusCourses(
-                    cached.schedule!,
-                    now,
-                  ).visible.isNotEmpty));
+          cached.schedule != null &&
+          selectCampusCourses(cached.schedule!, now).visible.isNotEmpty;
       final records = auth.isSignedIn
           ? ref
                     .watch(currentCourseHistoryProvider)
@@ -470,6 +466,7 @@ class _RollcallHubPageState extends ConsumerState<RollcallHubPage>
                 data: cached ?? const CampusCachedData(),
                 loading: contextLoading,
                 scheduleSyncing: scheduleSyncing,
+                showHomework: false,
                 now: now,
                 onTimetable: () => AppPageRoutes.push(
                   context,

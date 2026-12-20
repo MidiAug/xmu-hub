@@ -9,7 +9,6 @@ import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/app/shell_tab_scope.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/academic/academic_progress_page.dart';
-import 'package:xmu_hub/features/agenda/agenda_nudge_bar.dart';
 import 'package:xmu_hub/features/campus/campus_tools_page.dart';
 import 'package:xmu_hub/features/campus/hubs/campus_schedule_hub_page.dart';
 import 'package:xmu_hub/features/courseware/courseware_models.dart';
@@ -353,9 +352,6 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const AgendaNudgeBar(
-                        padding: EdgeInsets.only(bottom: AppSpace.sm),
-                      ),
                       Row(
                         children: [
                           buildQuickCard(
@@ -456,9 +452,6 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const AgendaNudgeBar(
-                      padding: EdgeInsets.only(bottom: AppSpace.md),
-                    ),
                     group('日常学习', dailyEntries),
                     const SizedBox(height: AppSpace.md),
                     group('学业档案', academicEntries),

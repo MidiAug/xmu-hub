@@ -11,6 +11,7 @@ class AppSidebar extends StatelessWidget {
     this.accountControl,
     this.hasUpdate = false,
     this.hasPendingPlace = false,
+    this.hasCampusAlert = false,
   });
   final AppDestination current;
   final ValueChanged<AppDestination> onSelect;
@@ -19,6 +20,7 @@ class AppSidebar extends StatelessWidget {
   final Widget? accountControl;
   final bool hasUpdate;
   final bool hasPendingPlace;
+  final bool hasCampusAlert;
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
@@ -45,6 +47,8 @@ class AppSidebar extends StatelessWidget {
                   destination: d,
                   hasPendingPlace:
                       hasPendingPlace && d == AppDestination.study,
+                  hasCampusAlert:
+                      hasCampusAlert && d == AppDestination.campus,
                   selected: d == current,
                   onTap: () => onSelect(d),
                 ),
@@ -164,9 +168,10 @@ class _DesktopNavItem extends StatelessWidget {
     required this.onTap,
     this.hasUpdate = false,
     this.hasPendingPlace = false,
+    this.hasCampusAlert = false,
   });
   final AppDestination destination;
-  final bool selected, hasUpdate, hasPendingPlace;
+  final bool selected, hasUpdate, hasPendingPlace, hasCampusAlert;
   final VoidCallback onTap;
 
   @override
@@ -176,6 +181,8 @@ class _DesktopNavItem extends StatelessWidget {
     final selectedSurface = p.isDark ? p.selected : p.surface;
     final hint = hasPendingPlace
         ? '有上课地点未定位，请在地图上标记'
+        : hasCampusAlert
+        ? '电费或校园卡余额偏低'
         : hasUpdate
         ? '有新版本可更新'
         : '';
@@ -287,11 +294,11 @@ class _DesktopNavItem extends StatelessWidget {
                     SizedBox(
                       width: 7,
                       height: 7,
-                      child: hasUpdate || hasPendingPlace
+                      child: hasUpdate || hasPendingPlace || hasCampusAlert
                           ? Container(
                               key: ValueKey('desktop-notice-${destination.id}'),
                               decoration: BoxDecoration(
-                                color: p.primary,
+                                color: hasCampusAlert ? p.warning : p.primary,
                                 shape: BoxShape.circle,
                               ),
                             )
@@ -315,6 +322,7 @@ class AppMobileNav extends StatelessWidget {
     required this.onSelect,
     this.hasUpdate = false,
     this.hasPendingPlace = false,
+    this.hasCampusAlert = false,
     this.homeworkCount = 0,
     this.onSearch,
   });
@@ -323,6 +331,7 @@ class AppMobileNav extends StatelessWidget {
   final ValueChanged<AppDestination> onSelect;
   final bool hasUpdate;
   final bool hasPendingPlace;
+  final bool hasCampusAlert;
   final int homeworkCount;
   final VoidCallback? onSearch;
 
@@ -412,6 +421,9 @@ class AppMobileNav extends StatelessWidget {
                                     hasPendingPlace:
                                         hasPendingPlace &&
                                         d == AppDestination.study,
+                                    hasCampusAlert:
+                                        hasCampusAlert &&
+                                        d == AppDestination.campus,
                                     count: d == AppDestination.study
                                         ? homeworkCount
                                         : 0,
@@ -457,6 +469,7 @@ class _MobileItem extends StatefulWidget {
     required this.onTap,
     required this.hasUpdate,
     required this.hasPendingPlace,
+    this.hasCampusAlert = false,
     this.count = 0,
     this.floating = false,
   });
@@ -466,6 +479,7 @@ class _MobileItem extends StatefulWidget {
   final VoidCallback onTap;
   final bool hasUpdate;
   final bool hasPendingPlace;
+  final bool hasCampusAlert;
   final int count;
   final bool floating;
 
@@ -490,8 +504,14 @@ class _MobileItemState extends State<_MobileItem> {
           : widget.destination.selectedIcon,
       size: 25,
       color: color,
-      hasUpdate: widget.hasUpdate || widget.hasPendingPlace,
-      hint: widget.hasPendingPlace ? '有上课地点未定位，请在地图上标记' : '有新版本可更新',
+      hasUpdate:
+          widget.hasUpdate || widget.hasPendingPlace || widget.hasCampusAlert,
+      badgeColor: widget.hasCampusAlert ? p.warning : null,
+      hint: widget.hasPendingPlace
+          ? '有上课地点未定位，请在地图上标记'
+          : widget.hasCampusAlert
+          ? '电费或校园卡余额偏低'
+          : '有新版本可更新',
       dotSize: 5,
     );
     return Semantics(
@@ -561,6 +581,7 @@ class _NavigationIcon extends StatelessWidget {
     required this.color,
     required this.hasUpdate,
     required this.dotSize,
+    this.badgeColor,
     this.hint = '有新版本可更新',
   });
 
@@ -570,6 +591,7 @@ class _NavigationIcon extends StatelessWidget {
   final double size;
   final Color color;
   final bool hasUpdate;
+  final Color? badgeColor;
 
   @override
   Widget build(BuildContext context) {
@@ -578,7 +600,7 @@ class _NavigationIcon extends StatelessWidget {
     return Tooltip(
       message: hint,
       child: Badge(
-        backgroundColor: AppPalette.of(context).primary,
+        backgroundColor: badgeColor ?? AppPalette.of(context).primary,
         smallSize: dotSize,
         offset: const Offset(4, -2),
         child: child,

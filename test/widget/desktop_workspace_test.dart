@@ -1,7 +1,6 @@
 import 'package:xmu_hub/features/rollcall/attendance_count_row.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_list_page.dart';
-import 'package:xmu_hub/features/homework/homework_detail_page.dart';
 import 'package:xmu_hub/features/homework/homework_hub_page.dart';
 import 'package:xmu_hub/features/history/history_page.dart';
 import '../fixtures/preview_fonts.dart';
@@ -296,7 +295,7 @@ void main() {
           find.text('今日课程'),
           mode == 'upcoming' ? findsOneWidget : findsNothing,
         );
-        expect(find.text('待办事项'), findsOneWidget);
+        expect(find.text('待办事项'), findsNothing);
         final message = find.byKey(const ValueKey('rollcall-day-empty'));
         expect(message, mode == 'upcoming' ? findsNothing : findsOneWidget);
         if (mode != 'upcoming') {
@@ -515,19 +514,8 @@ void main() {
         );
         expect(find.text('已结束课程'), findsNothing);
         expect(find.text('更晚课程'), findsNothing);
-        await tester.tap(find.byKey(const ValueKey('todo-homework-title')));
-        await tester.pumpAndSettle();
-        expect(find.byType(HomeworkDetailPage), findsOneWidget);
-        expect(
-          tester
-              .widget<HomeworkDetailPage>(find.byType(HomeworkDetailPage))
-              .seed
-              .id,
-          3,
-        );
-        Navigator.of(tester.element(find.byType(HomeworkDetailPage))).pop();
-        await tester.pumpAndSettle();
-        expect(find.byType(HomeworkDetailPage), findsNothing);
+        expect(find.text('待办事项'), findsNothing);
+        expect(find.byKey(const ValueKey('todo-homework-title')), findsNothing);
         expect(tester.takeException(), isNull);
         final trigger = find.descendant(
           of: find.descendant(
@@ -764,7 +752,7 @@ void main() {
         );
         expect(
           find.byKey(const ValueKey('campus-homework-skeleton')),
-          findsOneWidget,
+          findsNothing,
         );
         container.read(selectedRollcallAccountProvider.notifier).state = null;
         switching.complete(originalContext);
@@ -777,6 +765,7 @@ void main() {
         );
         for (final empty in [
           const CampusCachedData(),
+          CampusCachedData(homework: originalContext.homework),
           CampusCachedData(
             schedule: AcademicSchedule(
               term: schedule.term,
@@ -795,7 +784,6 @@ void main() {
         await capture('rollcall-no-context');
         for (final populated in [
           CampusCachedData(schedule: schedule),
-          CampusCachedData(homework: originalContext.homework),
           originalContext,
         ]) {
           container.read(contextData.notifier).state = populated;
@@ -1008,7 +996,7 @@ void main() {
         );
         expect(
           find.byKey(const ValueKey('campus-homework-skeleton')),
-          findsOneWidget,
+          findsNothing,
         );
         expect(
           find.descendant(of: panel, matching: find.text('机器学习')),
@@ -1054,7 +1042,8 @@ void main() {
           find.descendant(of: panel, matching: find.text('账号二课程')),
           findsOneWidget,
         );
-        expect(find.text('暂无待办事项'), findsOneWidget);
+        expect(find.text('待办事项'), findsNothing);
+        expect(find.text('暂无待办事项'), findsNothing);
         expect(
           find.descendant(of: panel, matching: find.text('机器学习')),
           findsNothing,

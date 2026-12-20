@@ -252,6 +252,7 @@ void main() {
             find.text('今日课程'),
             empty || mode == 'active' ? findsNothing : findsOneWidget,
           );
+          expect(find.text('待办事项'), findsNothing);
           if (empty) {
             expect(
               find.text(mode == 'no-class' ? '今天没有课程' : '今天的课程已结束'),
@@ -542,21 +543,22 @@ void main() {
                 'Refresh must not replace the running stop control with a spinner',
           );
         }
-        expect(find.text('待办事项'), findsOneWidget);
-        final todo = find.byKey(const ValueKey('mobile-todo-title'));
-        await tester.ensureVisible(todo);
-        await tester.pumpAndSettle();
-        await tester.tap(todo);
-        await tester.pumpAndSettle();
+        expect(find.text('待办事项'), findsNothing);
+        expect(find.byKey(const ValueKey('mobile-todo-title')), findsNothing);
         final history = find.descendant(
           of: find.byKey(const ValueKey('mobile-history-footer')),
           matching: find.textContaining('上次签到'),
+        );
+        await tester.scrollUntilVisible(
+          history,
+          300,
+          scrollable: find.byType(Scrollable).first,
         );
         await tester.ensureVisible(history);
         await tester.pumpAndSettle();
         await tester.tap(history);
         expect(historyOpened, 1);
-        expect(opened, 1);
+        expect(opened, 0);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       });

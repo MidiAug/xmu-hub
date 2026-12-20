@@ -3,7 +3,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
@@ -12,6 +14,8 @@ import 'package:xmu_hub/features/campus/campus_summary.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
 import 'package:xmu_hub/features/campus/today_copywriting.dart';
 import 'package:xmu_hub/features/campus/today_home_page.dart';
+import 'package:xmu_hub/features/campus/today_shortcuts.dart';
+import 'package:xmu_hub/features/campus/today_shortcuts_editor_sheet.dart';
 import 'package:xmu_hub/features/homework/homework_cache.dart';
 import 'package:xmu_hub/features/homework/homework_models.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';
@@ -210,7 +214,7 @@ void main() {
   group('TodayHomeView signed-out state', () {
     testWidgets('shows sign-in hero and triggers callback', (tester) async {
       var signInTaps = 0;
-      var mapTaps = 0;
+      var classroomTaps = 0;
       await _pumpToday(
         tester,
         size: const Size(390, 844),
@@ -222,21 +226,27 @@ void main() {
           onTimetable: () {},
           onHomework: () {},
           onOpenHomework: (_) {},
-          onCampusMap: () => mapTaps++,
+          onClassrooms: () => classroomTaps++,
         ),
       );
 
       expect(find.byKey(const ValueKey('today-signed-out')), findsOneWidget);
       expect(find.text('登录厦大账号，开启今日概览'), findsOneWidget);
       expect(find.byKey(const ValueKey('today-homework-card')), findsNothing);
+      expect(find.byKey(const ValueKey('today-action-rollcall')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('today-action-classrooms')),
+        findsOneWidget,
+      );
+      expect(find.text('全局搜索'), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('today-sign-in-button')));
       await tester.pumpAndSettle();
       expect(signInTaps, 1);
 
-      await tester.tap(find.byKey(const ValueKey('today-action-map')));
+      await tester.tap(find.byKey(const ValueKey('today-action-classrooms')));
       await tester.pumpAndSettle();
-      expect(mapTaps, 1);
+      expect(classroomTaps, 1);
       expect(tester.takeException(), isNull);
     });
   });
@@ -552,8 +562,8 @@ void main() {
       var agendaTaps = 0;
       var rollcallTaps = 0;
       var classroomTaps = 0;
-      var mapTaps = 0;
       var searchTaps = 0;
+      var editTaps = 0;
       HomeworkItem? openedHomework;
 
       final now = DateTime(2026, 11, 20, 12, 0);
@@ -592,14 +602,18 @@ void main() {
           onAgenda: () => agendaTaps++,
           onRollcall: () => rollcallTaps++,
           onClassrooms: () => classroomTaps++,
-          onCampusMap: () => mapTaps++,
           onSearch: () => searchTaps++,
+          onEditShortcuts: () => editTaps++,
         ),
       );
 
       expect(find.text('高等数值分析'), findsOneWidget);
       expect(find.text('海韵教学楼 105 12号座'), findsOneWidget);
       expect(find.text('3天后'), findsOneWidget);
+      expect(find.text('课堂签到'), findsOneWidget);
+      expect(find.text('空教室'), findsOneWidget);
+      expect(find.text('全局搜索'), findsNothing);
+      expect(find.byKey(const ValueKey('today-action-search')), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('today-open-timetable')));
       await tester.tap(find.byKey(const ValueKey('today-open-homework')));
@@ -607,8 +621,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('today-open-agenda')));
       await tester.tap(find.byKey(const ValueKey('today-action-rollcall')));
       await tester.tap(find.byKey(const ValueKey('today-action-classrooms')));
-      await tester.tap(find.byKey(const ValueKey('today-action-map')));
-      await tester.tap(find.byKey(const ValueKey('today-action-search')));
+      await tester.tap(find.byKey(const ValueKey('today-edit-shortcuts')));
       await tester.tap(find.byKey(const ValueKey('today-header-search')));
       await tester.pumpAndSettle();
 
@@ -618,8 +631,8 @@ void main() {
       expect(agendaTaps, 1);
       expect(rollcallTaps, 1);
       expect(classroomTaps, 1);
-      expect(mapTaps, 1);
-      expect(searchTaps, 2);
+      expect(editTaps, 1);
+      expect(searchTaps, 1);
       expect(tester.takeException(), isNull);
     });
 
@@ -652,6 +665,249 @@ void main() {
       expect(find.byKey(const ValueKey('today-exams-card')), findsNothing);
       expect(find.byKey(const ValueKey('today-exams-empty')), findsOneWidget);
       expect(find.text('近期暂无考试安排'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('TodayHomeView editable quick shortcuts', () {
+    final samples = <String, List<TodayShortcutId>>{
+      '0 items': const [],
+      '1 item': const [TodayShortcutId.rollcall],
+      '2 items': defaultTodayShortcuts,
+      '4 items': const [
+        TodayShortcutId.rollcall,
+        TodayShortcutId.classrooms,
+        TodayShortcutId.campusMap,
+        TodayShortcutId.shuttle,
+      ],
+    };
+
+    for (final entry in samples.entries) {
+      for (final dark in [false, true]) {
+        testWidgets(
+          'renders ${entry.key} cleanly in dark=$dark without overflow',
+          (tester) async {
+            final opened = <TodayShortcutId>[];
+            var editTaps = 0;
+            await _pumpToday(
+              tester,
+              size: const Size(390, 844),
+              dark: dark,
+              child: TodayHomeView(
+                data: CampusCachedData(schedule: _sampleSchedule()),
+                now: DateTime(2026, 11, 20, 10, 30),
+                shortcuts: entry.value,
+                onTimetable: () {},
+                onHomework: () {},
+                onOpenHomework: (_) {},
+                onOpenShortcut: opened.add,
+                onEditShortcuts: () => editTaps++,
+              ),
+            );
+
+            expect(find.text('快捷入口'), findsOneWidget);
+            expect(
+              find.byKey(const ValueKey('today-edit-shortcuts')),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(
+                of: find.byKey(const ValueKey('today-quick-actions')),
+                matching: find.text('全局搜索'),
+              ),
+              findsNothing,
+            );
+
+            if (entry.value.isEmpty) {
+              expect(find.text('暂未添加快捷入口'), findsOneWidget);
+              await tester.ensureVisible(
+                find.byKey(const ValueKey('today-add-shortcuts')),
+              );
+              await tester.tap(
+                find.byKey(const ValueKey('today-add-shortcuts')),
+              );
+              await tester.pumpAndSettle();
+              expect(editTaps, 1);
+            } else {
+              for (final id in entry.value) {
+                final def = todayShortcutDefOf(id);
+                expect(find.byKey(ValueKey(def.actionKey)), findsOneWidget);
+              }
+              final firstDef = todayShortcutDefOf(entry.value.first);
+              await tester.ensureVisible(
+                find.byKey(ValueKey(firstDef.actionKey)),
+              );
+              await tester.tap(find.byKey(ValueKey(firstDef.actionKey)));
+              await tester.pumpAndSettle();
+              expect(opened, [entry.value.first]);
+            }
+
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
+  });
+
+  group('TodayShortcutsController persistence and mutations', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+    });
+
+    test('defaults to rollcall and classrooms, persists toggle/reorder/reset', () async {
+      final controller = TodayShortcutsController();
+      await controller.ready;
+      expect(controller.state, defaultTodayShortcuts);
+
+      await controller.toggle(TodayShortcutId.shuttle);
+      expect(controller.state, const [
+        TodayShortcutId.rollcall,
+        TodayShortcutId.classrooms,
+        TodayShortcutId.shuttle,
+      ]);
+
+      await controller.reorder(2, 0);
+      expect(controller.state, const [
+        TodayShortcutId.shuttle,
+        TodayShortcutId.rollcall,
+        TodayShortcutId.classrooms,
+      ]);
+
+      // Reload from SharedPreferences in a fresh controller instance.
+      final reloaded = TodayShortcutsController();
+      await reloaded.ready;
+      expect(reloaded.state, const [
+        TodayShortcutId.shuttle,
+        TodayShortcutId.rollcall,
+        TodayShortcutId.classrooms,
+      ]);
+
+      await reloaded.toggle(TodayShortcutId.rollcall);
+      expect(reloaded.state, const [
+        TodayShortcutId.shuttle,
+        TodayShortcutId.classrooms,
+      ]);
+
+      await reloaded.resetDefault();
+      expect(reloaded.state, defaultTodayShortcuts);
+    });
+
+    test('persists empty list and ignores unknown stored IDs', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        TodayShortcutsController.storageKey: <String>[
+          'gpa',
+          'unknown_removed_shortcut',
+          'gpa',
+          'logistics',
+        ],
+      });
+      final controller = TodayShortcutsController();
+      await controller.ready;
+      expect(controller.state, const [
+        TodayShortcutId.gpa,
+        TodayShortcutId.logistics,
+      ]);
+
+      await controller.setAll(const []);
+      final reloadedEmpty = TodayShortcutsController();
+      await reloadedEmpty.ready;
+      expect(reloadedEmpty.state, isEmpty);
+    });
+  });
+
+  group('TodayShortcutsEditor sheet UI', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+    });
+
+    testWidgets('adds, reorders, removes, and resets shortcuts cleanly', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.light().copyWith(platform: TargetPlatform.iOS),
+            home: AppDensityScope(
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => Center(
+                    child: FilledButton(
+                      key: const ValueKey('open-editor-btn'),
+                      onPressed: () => showTodayShortcutsEditor(context),
+                      child: const Text('打开编辑'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('open-editor-btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('编辑快捷入口'), findsOneWidget);
+      expect(find.text('已添加'), findsOneWidget);
+      expect(find.text('更多可添加'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('shortcut-enabled-rollcall')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('shortcut-enabled-classrooms')),
+        findsOneWidget,
+      );
+
+      // Add campusMap from available list.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('shortcut-add-campusMap')),
+      );
+      await tester.tap(find.byKey(const ValueKey('shortcut-add-campusMap')));
+      await tester.pumpAndSettle();
+      expect(container.read(todayShortcutsProvider), const [
+        TodayShortcutId.rollcall,
+        TodayShortcutId.classrooms,
+        TodayShortcutId.campusMap,
+      ]);
+
+      // Move classrooms up above rollcall.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('shortcut-up-classrooms')),
+      );
+      await tester.tap(find.byKey(const ValueKey('shortcut-up-classrooms')));
+      await tester.pumpAndSettle();
+      expect(container.read(todayShortcutsProvider), const [
+        TodayShortcutId.classrooms,
+        TodayShortcutId.rollcall,
+        TodayShortcutId.campusMap,
+      ]);
+
+      // Remove rollcall.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('shortcut-remove-rollcall')),
+      );
+      await tester.tap(find.byKey(const ValueKey('shortcut-remove-rollcall')));
+      await tester.pumpAndSettle();
+      expect(container.read(todayShortcutsProvider), const [
+        TodayShortcutId.classrooms,
+        TodayShortcutId.campusMap,
+      ]);
+
+      // Reset to defaults.
+      await tester.tap(find.byKey(const ValueKey('today-shortcuts-reset')));
+      await tester.pumpAndSettle();
+      expect(container.read(todayShortcutsProvider), defaultTodayShortcuts);
       expect(tester.takeException(), isNull);
     });
   });

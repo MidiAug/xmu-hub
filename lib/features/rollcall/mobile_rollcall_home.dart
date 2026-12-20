@@ -366,7 +366,7 @@ class _MobileRollcallHomeState extends ConsumerState<MobileRollcallHome>
                             data: data,
                             now: now,
                             mobile: true,
-                            showHomework: true,
+                            showHomework: false,
                             loading: cached?.isLoading == true,
                             scheduleSyncing: widget.scheduleSyncing,
                             onTimetable: onTimetable,

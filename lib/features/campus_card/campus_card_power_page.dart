@@ -5,6 +5,7 @@ import 'package:xmu_hub/app/app_hierarchy_choice_page.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/pull_to_refresh.dart';
+import 'package:xmu_hub/core/cache/feature_session_cache.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'campus_card_providers.dart';
 import 'campus_card_page_session.dart';
@@ -195,15 +196,37 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
     });
   }
 
+  static const _payCacheTtl = Duration(minutes: 30);
+
   Future<void> pay() async {
     final room = resolved!;
+    final cache = ref.read(featureSessionCacheProvider);
+    final roomCacheKey =
+        'card:elec_pay_room:${room.area.id}:${room.building.id}:${room.id}';
+    final cachedRoom = cache.isFresh(roomCacheKey, _payCacheTtl)
+        ? cache.get<CardElectricRoom>(roomCacheKey)?.data
+        : null;
+    if (cachedRoom != null) {
+      await AppPageRoutes.push<void>(
+        context,
+        CampusCardPaymentPage(room: cachedRoom, roomKind: kind),
+      );
+      return;
+    }
+
     CardElectricRoom? checked;
     await perform(() async {
       try {
         checked = await ref.read(campusCardInfoProvider.notifier).run((
           c,
         ) async {
-          final apps = await c.electricApplications();
+          const appsKey = 'card:elec_pay_apps';
+          final apps = cache.isFresh(appsKey, _payCacheTtl)
+              ? cache.get<List<CardChoice>>(appsKey)!.data
+              : await c.electricApplications();
+          if (!cache.isFresh(appsKey, _payCacheTtl)) {
+            cache.put(appsKey, apps);
+          }
           if (!current) return null;
           final app = room.application.id != ElectricityClient.directory.id
               ? apps.singleWhere((v) => v.id == room.application.id)
@@ -211,16 +234,30 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
               ? await choose('电费服务', apps, null)
               : apps.single;
           if (!current || app == null) return null;
-          final target = ElectricityClient.matchArea(
-            await c.electricAreas(app),
-            room.area,
-          );
+
+          final areasKey = 'card:elec_pay_areas:${app.id}';
+          final areas = cache.isFresh(areasKey, _payCacheTtl)
+              ? cache.get<List<CardChoice>>(areasKey)!.data
+              : await c.electricAreas(app);
+          if (!cache.isFresh(areasKey, _payCacheTtl)) {
+            cache.put(areasKey, areas);
+          }
+          final target = ElectricityClient.matchArea(areas, room.area);
+
+          final buildingsKey = 'card:elec_pay_buildings:${app.id}:${target.id}';
+          final buildings = cache.isFresh(buildingsKey, _payCacheTtl)
+              ? cache.get<List<CardChoice>>(buildingsKey)!.data
+              : await c.electricBuildings(app, target);
+          if (!cache.isFresh(buildingsKey, _payCacheTtl)) {
+            cache.put(buildingsKey, buildings);
+          }
           final block = ElectricityClient.matchBuilding(
-            await c.electricBuildings(app, target),
+            buildings,
             room.building,
           );
           final result = await c.electricRoom(app, target, block, room.id);
           if (result.id != room.id) throw const FormatException('房间不一致');
+          cache.put(roomCacheKey, result);
           return result;
         });
       } catch (_) {

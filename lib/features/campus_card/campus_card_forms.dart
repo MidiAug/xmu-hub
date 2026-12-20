@@ -2,12 +2,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'campus_card_providers.dart';
 import 'campus_card_page_session.dart';
 import 'campus_card_cashier.dart';
+import 'electricity_client.dart';
 
 class CampusCardPaymentPage extends ConsumerStatefulWidget {
   const CampusCardPaymentPage({super.key, this.room, this.roomKind});
@@ -91,6 +93,16 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
     final p = AppPalette.of(context);
     final room = widget.room;
     final canPay = campusCardCanPayOn(Theme.of(context).platform);
+    final cardInfo = ref.watch(campusCardInfoProvider).valueOrNull;
+    final targetTitle = room == null
+        ? '校园卡充值'
+        : (widget.roomKind?.label ?? '缴费宿舍');
+    final targetSubtitle = room == null
+        ? (cardInfo == null
+              ? '通过支付宝向本人校园卡主账户充值'
+              : '卡号 ${cardInfo.account}  当前余额 ¥${cardInfo.balanceYuan.toStringAsFixed(2)}')
+        : ElectricityClient.formatDormDisplayAddress(room);
+
     return SubpageScaffold(
       title: room == null ? '校园卡充值' : '电费缴费',
       isBusy: () => busy,
@@ -100,34 +112,90 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
         builder: (context, insets) => ListView(
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
-            if (room != null) ...[
-              SettingsSection(
-                padTop: false,
-                hasLeading: false,
-                children: [
-                  SettingsRow(
-                    title: widget.roomKind?.label ?? '缴费宿舍',
-                    subtitle: room.address,
-                    trailing: order == null && !uncertain
-                        ? AppButton(
-                            label: '修改宿舍',
-                            kind: AppButtonKind.secondary,
-                            compact: true,
-                            onPressed: busy
-                                ? null
-                                : () => Navigator.of(context).pop(),
-                          )
-                        : null,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpace.md),
-            ],
             Panel(
               outlined: true,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: p.accentSoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: p.accentRim),
+                    ),
+                    child: Center(
+                      child: AppSettingsGlyph(
+                        room == null
+                            ? AppSettingsGlyphKind.wallet
+                            : AppSettingsGlyphKind.power,
+                        size: 20,
+                        color: p.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          targetTitle,
+                          style: AppTypography.body.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: p.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          targetSubtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption.copyWith(
+                            color: p.muted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (room != null && order == null && !uncertain) ...[
+                    const SizedBox(width: AppSpace.sm),
+                    AppButton(
+                      label: '修改宿舍',
+                      kind: AppButtonKind.secondary,
+                      compact: true,
+                      onPressed: busy ? null : () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+            Panel(
+              outlined: true,
+              padding: const EdgeInsets.all(AppSpace.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Row(
+                    children: [
+                      Text(
+                        room == null ? '充值金额' : '缴费金额',
+                        style: AppTypography.caption.copyWith(
+                          color: p.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '支付宝渠道',
+                        style: AppTypography.caption.copyWith(color: p.subtle),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.md),
                   Form(
                     key: form,
                     child: TextFormField(
@@ -137,9 +205,21 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
+                      style: TextStyle(
+                        fontSize: 28,
+                        height: 1.2,
+                        fontWeight: FontWeight.w700,
+                        color: p.ink,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                      decoration: InputDecoration(
                         labelText: '金额（元）',
                         prefixText: '¥ ',
+                        prefixStyle: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                          color: p.muted,
+                        ),
                       ),
                       onChanged: (_) => setState(() {}),
                       validator: (v) => cardAmountCents(v ?? '') == null
@@ -149,38 +229,65 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
                   ),
                   if (order == null && !uncertain) ...[
                     const SizedBox(height: AppSpace.md),
-                    Wrap(
-                      spacing: AppSpace.sm,
-                      runSpacing: AppSpace.sm,
+                    Row(
                       children: [
-                        for (final value in [20, 50, 100, 200])
-                          AppButton(
-                            label: '$value元',
-                            kind: amount.text.trim() == '$value'
-                                ? AppButtonKind.primary
-                                : AppButtonKind.secondary,
-                            compact: true,
-                            onPressed: busy
-                                ? null
-                                : () => setState(() => amount.text = '$value'),
+                        for (final (idx, value) in [20, 50, 100, 200].indexed) ...[
+                          if (idx > 0) const SizedBox(width: AppSpace.sm),
+                          Expanded(
+                            child: AppButton(
+                              label: '$value元',
+                              kind: amount.text.trim() == '$value'
+                                  ? AppButtonKind.primary
+                                  : AppButtonKind.secondary,
+                              compact: true,
+                              onPressed: busy
+                                  ? null
+                                  : () => setState(() => amount.text = '$value'),
+                            ),
                           ),
+                        ],
                       ],
                     ),
                   ],
                 ],
               ),
             ),
-            const SizedBox(height: AppSpace.lg),
+            const SizedBox(height: AppSpace.md),
             if (error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.md),
-                child: Text(
-                  error!,
-                  style: AppTypography.caption.copyWith(color: p.danger),
+              Container(
+                margin: const EdgeInsets.only(bottom: AppSpace.md),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: p.dangerSoft,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.dangerRim),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: p.danger,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        error!,
+                        style: AppTypography.caption.copyWith(
+                          color: p.danger,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            Align(
-              alignment: Alignment.centerLeft,
+            SizedBox(
+              width: double.infinity,
               child: AppButton(
                 label: uncertain
                     ? '核对账户'
@@ -207,16 +314,15 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
                 padding: const EdgeInsets.only(top: AppSpace.sm),
                 child: Text(
                   room == null ? '请在手机端充值' : '请在手机端缴费',
-                  style: AppTypography.caption.copyWith(
-                    color: AppPalette.of(context).muted,
-                  ),
+                  textAlign: TextAlign.center,
+                  style: AppTypography.caption.copyWith(color: p.muted),
                 ),
               ),
             if (order != null)
               Padding(
-                padding: const EdgeInsets.only(top: AppSpace.md),
-                child: Align(
-                  alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.only(top: AppSpace.sm),
+                child: SizedBox(
+                  width: double.infinity,
                   child: AppButton(
                     label: '付款后核对余额',
                     kind: AppButtonKind.secondary,

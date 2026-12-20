@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:pointycastle/export.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
 import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
@@ -557,16 +558,19 @@ class CampusCardClient {
           }, write: true),
         );
       });
-  void _success(Object? value) {
+  void _success(Object? value, {String endpoint = ''}) {
     if (value is! Map<String, dynamic> || value['IsSucceed'] is! bool) {
       throw const CampusCardWriteUncertain();
     }
     final result = value;
     if (result['IsSucceed'] != true) {
+      final msg = cardText(result['Msg']);
+      AppLog.w(
+        'api.rejected endpoint=$endpoint msg=${msg.isEmpty ? '<empty>' : msg}',
+        tag: 'campus_card',
+      );
       throw CampusCardException(
-        cardText(result['Msg']).isEmpty
-            ? '学校未通过本次操作，请更新后重试'
-            : cardText(result['Msg']),
+        msg.isEmpty ? '学校未通过本次操作，请更新后重试' : msg,
       );
     }
   }
@@ -596,7 +600,7 @@ class CampusCardClient {
       'thirdapp': '',
       'iswap': '0',
     }, write: true);
-    _success(result);
+    _success(result, endpoint: '/User/Account_Pay');
     return cardPaymentOrder(cardMap(result));
   });
   Future<({String key, String signature, String time})>
@@ -658,7 +662,7 @@ class CampusCardClient {
         'order_no': '',
         'order_amount': cents,
         'order_time': '',
-        'order_note': '电控缴费',
+        'order_note': '网络缴费',
         'aic_note': '',
         'return_url': '',
         'notify_url': '',
@@ -666,7 +670,7 @@ class CampusCardClient {
         ...checked.paymentFields,
       }, write: true),
     );
-    _success(result);
+    _success(result, endpoint: '/Tsm/Elec_Pay_Gateway');
     late Map<String, dynamic> payment;
     try {
       payment = cardMap(cardMap(result['Obj'])['pay_elec_paygw_apply']);
@@ -762,21 +766,33 @@ String _htmlText(String raw) => raw.replaceAllMapped(
 );
 
 CardPaymentOrder cardPaymentOrder(Map<String, dynamic> data) {
+  final objKind = cardText(data['Obj']);
   var value = cardText(data['Msg']);
-  if (data['Obj'] == 'form') {
+  if (objKind == 'form') {
     try {
       value = utf8.decode(base64Decode(value));
     } catch (_) {
+      AppLog.w(
+        'payment.order.bad_base64 obj=$objKind msgLen=${value.length}',
+        tag: 'campus_card',
+      );
       throw const CampusCardWriteUncertain();
     }
   }
+  final hasForm = RegExp(r'<form\b', caseSensitive: false).hasMatch(value);
   Uri? uri = Uri.tryParse(_htmlText(value));
-  if (RegExp(r'<form\b', caseSensitive: false).hasMatch(value)) {
+  if (hasForm) {
     final action = RegExp(
       r'''<form\b[^>]*\baction\s*=\s*["']([^"']+)["']''',
       caseSensitive: false,
     ).firstMatch(value)?.group(1);
-    if (action == null) throw const CampusCardWriteUncertain();
+    if (action == null) {
+      AppLog.w(
+        'payment.order.missing_form_action obj=$objKind msgLen=${value.length}',
+        tag: 'campus_card',
+      );
+      throw const CampusCardWriteUncertain();
+    }
     final fields = <String, String>{};
     for (final input in RegExp(
       r'<input\b[^>]*>',
@@ -798,7 +814,18 @@ CardPaymentOrder cardPaymentOrder(Map<String, dynamic> data) {
   if (uri == null ||
       uri.scheme != 'https' ||
       !(uri.host == 'alipay.com' || uri.host.endsWith('.alipay.com'))) {
+    AppLog.w(
+      'payment.order.unexpected_target obj=$objKind hasForm=$hasForm '
+      'msgLen=${value.length} scheme=${uri?.scheme ?? ''} '
+      'host=${uri?.host ?? ''} hasOrderId=${cardText(data['OrderID']).isNotEmpty}',
+      tag: 'campus_card',
+    );
     throw const CampusCardWriteUncertain();
   }
+  AppLog.i(
+    'payment.order.parsed obj=$objKind hasForm=$hasForm '
+    'host=${uri.host} hasOrderId=${cardText(data['OrderID']).isNotEmpty}',
+    tag: 'campus_card',
+  );
   return CardPaymentOrder(uri, cardText(data['OrderID']));
 }

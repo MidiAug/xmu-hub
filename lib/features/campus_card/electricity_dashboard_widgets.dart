@@ -557,6 +557,8 @@ class _TrendBarColumn extends StatelessWidget {
     const maxBarHeight = 86.0;
     final barHeight = math.max(8.0, maxBarHeight * ratio);
 
+    final unselectedColor = p.primary.withValues(alpha: p.isDark ? 0.28 : 0.20);
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -574,19 +576,16 @@ class _TrendBarColumn extends StatelessWidget {
                   width: selected ? 14 : 10,
                   height: barHeight,
                   decoration: BoxDecoration(
-                    gradient: selected
-                        ? LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: selected
+                          ? [
                               p.primary,
                               Color.lerp(p.primary, p.accentSoft, 0.25)!,
-                            ],
-                          )
-                        : null,
-                    color: selected
-                        ? null
-                        : p.primary.withValues(alpha: p.isDark ? 0.28 : 0.20),
+                            ]
+                          : [unselectedColor, unselectedColor],
+                    ),
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),

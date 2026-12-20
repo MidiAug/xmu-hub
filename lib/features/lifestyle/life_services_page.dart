@@ -28,7 +28,6 @@ class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
   void _ensureFresh() {
     if (!mounted) return;
     ref.read(campusCardInfoProvider.notifier).ensureFresh();
-    ref.read(electricityProvider.notifier).ensureFresh();
   }
 
   @override
@@ -59,12 +58,6 @@ class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
         ? null
         : ref.read(campusCardInfoProvider.notifier);
     void open(Widget page) => AppPageRoutes.push<void>(context, page);
-    final electricity = identity.userId == null
-        ? null
-        : ref.watch(electricityProvider);
-    final readings = electricity?.valueOrNull;
-    final personal = readings?[CardElectricRoomKind.personal];
-    final shared = readings?[CardElectricRoomKind.shared];
     final palette = AppPalette.of(context);
     final canPay = campusCardCanPayOn(Theme.of(context).platform);
     final desktop = !AppDensity.isTouch(context);
@@ -110,26 +103,6 @@ class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
                 style: TextStyle(color: palette.muted),
               ),
             ),
-          if (!desktop) ...[
-            const SizedBox(height: AppSpace.lg),
-            Wrap(
-              spacing: AppSpace.lg,
-              runSpacing: AppSpace.sm,
-              children: [
-                AppMetric(
-                  label: '个人房间电费',
-                  value: personal == null
-                      ? '—'
-                      : '¥${personal.balance.toStringAsFixed(2)}',
-                ),
-                if (shared != null)
-                  AppMetric(
-                    label: '公共房间电费',
-                    value: '¥${shared.balance.toStringAsFixed(2)}',
-                  ),
-              ],
-            ),
-          ],
           const SizedBox(height: AppSpace.lg),
           Row(
             children: [
@@ -150,82 +123,6 @@ class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
               ],
             ],
           ),
-        ],
-      ),
-    );
-
-    Widget buildElectricBento() => Panel(
-      lifted: true,
-      outlined: true,
-      padding: const EdgeInsets.all(AppSpace.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('宿舍电费', style: TextStyle(color: palette.muted)),
-              const Spacer(),
-              AppButton(
-                label: '管理宿舍',
-                compact: true,
-                kind: AppButtonKind.quiet,
-                onPressed: () => open(const CampusCardPowerPage()),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.sm),
-          Wrap(
-            spacing: AppSpace.xl,
-            runSpacing: AppSpace.sm,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppMetric(
-                    label: '个人房间电费',
-                    value: personal == null
-                        ? '—'
-                        : '¥${personal.balance.toStringAsFixed(2)}',
-                    valueSize: 26,
-                  ),
-                  if (personal != null)
-                    Text(
-                      '${personal.kwh.toStringAsFixed(2)} kWh',
-                      style: AppTypography.caption.copyWith(
-                        color: palette.muted,
-                      ),
-                    ),
-                ],
-              ),
-              if (shared != null)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppMetric(
-                      label: '公共房间电费',
-                      value: '¥${shared.balance.toStringAsFixed(2)}',
-                      valueSize: 26,
-                    ),
-                    Text(
-                      '${shared.kwh.toStringAsFixed(2)} kWh',
-                      style: AppTypography.caption.copyWith(
-                        color: palette.muted,
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          if (personal == null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.md),
-              child: Text(
-                '选择宿舍后将自动查询余额与余量',
-                style: AppTypography.caption.copyWith(color: palette.muted),
-              ),
-            ),
         ],
       ),
     );
@@ -312,18 +209,7 @@ class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
                     message: campusFailureMessage(e),
                     onRetry: () => notifier!.refresh(),
                   ),
-                  data: (card) => desktop
-                      ? IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(child: buildCardHero(card)),
-                              const SizedBox(width: AppSpace.md),
-                              Expanded(child: buildElectricBento()),
-                            ],
-                          ),
-                        )
-                      : buildCardHero(card),
+                  data: buildCardHero,
                 ),
                 if (notifier!.warning != null)
                   Padding(
@@ -359,10 +245,7 @@ class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
 
     Future<void> refreshAll() async {
       if (notifier == null) return;
-      await Future.wait([
-        notifier.refresh(),
-        ref.read(electricityProvider.notifier).refresh(),
-      ]);
+      await notifier.refresh();
     }
 
     final useTouch = AppMobileUi.useTouchChrome(context);

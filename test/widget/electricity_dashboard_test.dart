@@ -47,6 +47,7 @@ void main() {
     'Electricity dashboard widgets render Bento metrics, interactive chart, and recharges',
     (tester) async {
       var tappedRecharge = false;
+      var tappedViewAll = false;
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light(),
@@ -62,7 +63,10 @@ void main() {
                   const SizedBox(height: 12),
                   ElectricityTrendCard(reading: sampleReading),
                   const SizedBox(height: 12),
-                  ElectricityRechargeCard(recharges: sampleReading.recharges),
+                  ElectricityRechargeCard(
+                    recharges: sampleReading.recharges,
+                    onViewAll: () => tappedViewAll = true,
+                  ),
                 ],
               ),
             ),
@@ -75,21 +79,27 @@ void main() {
       expect(find.text('余额 ¥10.68'), findsOneWidget);
       expect(find.text('充值'), findsOneWidget);
       expect(find.text('2 天'), findsOneWidget);
+      expect(find.text('近期已用'), findsOneWidget);
       expect(find.text('22.00 度'), findsOneWidget);
-      expect(find.text('数据截至 12-20'), findsOneWidget);
+      expect(find.text('统计至 12-20'), findsOneWidget);
       expect(find.text('2026-12-20'), findsOneWidget);
       expect(find.text('+¥100.00'), findsOneWidget);
+      expect(find.text('全部'), findsOneWidget);
+      expect(find.textContaining('余量'), findsNothing);
 
       await tester.tap(find.text('充值'));
       await tester.pumpAndSettle();
       expect(tappedRecharge, isTrue);
 
+      await tester.tap(find.text('全部'));
+      await tester.pumpAndSettle();
+      expect(tappedViewAll, isTrue);
+
       // Tap day "18" bar to inspect that day's detail.
       await tester.tap(find.text('18'));
       await tester.pumpAndSettle();
       expect(find.text('2026-12-18'), findsOneWidget);
-      expect(find.text('用电 6.00 度'), findsOneWidget);
-      expect(find.text('费用 ¥3.60'), findsOneWidget);
+      expect(find.text('用电 6.00 度 (¥3.60)'), findsOneWidget);
     },
   );
 }

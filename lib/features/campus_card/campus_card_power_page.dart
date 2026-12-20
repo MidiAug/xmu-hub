@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_hierarchy_choice_page.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'campus_card_providers.dart';
 import 'campus_card_page_session.dart';
@@ -293,7 +294,16 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
           const SizedBox(height: AppSpace.md),
           ElectricityTrendCard(reading: reading),
           const SizedBox(height: AppSpace.md),
-          ElectricityRechargeCard(recharges: reading.recharges),
+          ElectricityRechargeCard(
+            recharges: reading.recharges,
+            onViewAll: () => AppPageRoutes.push<void>(
+              context,
+              ElectricityRechargesPage(
+                roomAddress: currentRoom.address,
+                recharges: reading.recharges,
+              ),
+            ),
+          ),
         ] else
           const AppSkeletonList(count: 2),
         if (!canPay) ...[
@@ -465,10 +475,13 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
       );
     }
 
+    final useTouch = AppMobileUi.useTouchChrome(context);
+    final canPullRefresh = loaded && saved.isNotEmpty && !editingRoom;
+
     return SubpageScaffold(
       title: '宿舍电费',
       actions: [
-        if (saved.isNotEmpty)
+        if (saved.isNotEmpty && !useTouch)
           AppRefreshButton(
             busy: notifier.updating,
             onRefresh: () => notifier.refresh(),
@@ -477,43 +490,54 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
       isBusy: () => busy,
       body: AppPageViewport(
         maxWidth: AppLayout.readingMaxWidth,
-        builder: (context, insets) => ListView(
-          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
-          children: [
-            if (!loaded)
-              const AppSkeletonList()
-            else if (saved.isEmpty && areas.isEmpty)
-              const EmptyHint(icon: AppIcons.info, title: '暂无可用的电费服务')
-            else ...[
-              if (saved.isNotEmpty &&
-                  !editingRoom &&
-                  (readings.hasError || notifier.warning != null))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.md),
-                  child: Text(
-                    notifier.warning ?? '电费暂未读到，请检查校园网络后更新',
-                    style: AppTypography.caption.copyWith(
-                      color: AppPalette.of(context).warning,
+        builder: (context, insets) {
+          final list = ListView(
+            physics: canPullRefresh
+                ? const AlwaysScrollableScrollPhysics()
+                : null,
+            padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+            children: [
+              if (!loaded)
+                const AppSkeletonList()
+              else if (saved.isEmpty && areas.isEmpty)
+                const EmptyHint(icon: AppIcons.info, title: '暂无可用的电费服务')
+              else ...[
+                if (saved.isNotEmpty &&
+                    !editingRoom &&
+                    (readings.hasError || notifier.warning != null))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.md),
+                    child: Text(
+                      notifier.warning ?? '电费暂未读到，请检查校园网络后更新',
+                      style: AppTypography.caption.copyWith(
+                        color: AppPalette.of(context).warning,
+                      ),
                     ),
                   ),
-                ),
-              if (!editingRoom && resolved != null)
-                _buildDashboard(context, electricity, canPay)
-              else
-                _buildEditor(context),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.md),
-                  child: Text(
-                    error!,
-                    style: AppTypography.caption.copyWith(
-                      color: AppPalette.of(context).danger,
+                if (!editingRoom && resolved != null)
+                  _buildDashboard(context, electricity, canPay)
+                else
+                  _buildEditor(context),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.md),
+                    child: Text(
+                      error!,
+                      style: AppTypography.caption.copyWith(
+                        color: AppPalette.of(context).danger,
+                      ),
                     ),
                   ),
-                ),
+              ],
             ],
-          ],
-        ),
+          );
+          if (!canPullRefresh) return list;
+          return AppPullToRefresh(
+            color: AppPalette.of(context).primary,
+            onRefresh: () => notifier.refresh(),
+            child: list,
+          );
+        },
       ),
     );
   }

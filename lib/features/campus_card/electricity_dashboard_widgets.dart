@@ -67,12 +67,14 @@ class ElectricityBentoMetrics extends StatelessWidget {
         ? '< 1 天'
         : '$estWhole 天';
 
-    final monthKwh = reading.currentMonthKwh;
-    final monthText = monthKwh == null ? '—' : '${monthKwh.toStringAsFixed(2)} 度';
-    final latestDate = reading.latestDate;
-    final dateBadge = latestDate == null
-        ? '已同步最新读数'
-        : '数据截至 ${_shortMonthDay(latestDate)}';
+    final recentKwh = reading.recentTotalKwh;
+    final recentCost = reading.recentTotalCostYuan;
+    final recentText = recentKwh == null
+        ? '—'
+        : '${recentKwh.toStringAsFixed(2)} 度';
+    final recentFootnote = recentCost != null && reading.dailyUsage.isNotEmpty
+        ? '近 ${reading.dailyUsage.length} 日 ¥${recentCost.toStringAsFixed(2)}'
+        : '暂无用电明细';
 
     return IntrinsicHeight(
       child: Row(
@@ -97,20 +99,21 @@ class ElectricityBentoMetrics extends StatelessWidget {
                       ),
                       const Spacer(),
                       Container(
-                        width: 30,
-                        height: 30,
+                        width: 28,
+                        height: 28,
                         decoration: BoxDecoration(
                           color: heroIconBg,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(9),
                         ),
                         child: Icon(
                           CupertinoIcons.bolt_fill,
-                          size: 16,
+                          size: 15,
                           color: heroAccent,
                         ),
                       ),
                     ],
                   ),
+                  const Spacer(),
                   const SizedBox(height: 12),
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -122,10 +125,10 @@ class ElectricityBentoMetrics extends StatelessWidget {
                         Text(
                           reading.kwh.toStringAsFixed(2),
                           style: TextStyle(
-                            fontSize: 32,
-                            height: 1.1,
+                            fontSize: 34,
+                            height: 1.08,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: -0.6,
+                            letterSpacing: -0.8,
                             color: isCritical ? p.danger : p.ink,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
@@ -141,7 +144,8 @@ class ElectricityBentoMetrics extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const Spacer(),
+                  Divider(height: 22, thickness: 1, color: p.divider),
                   Row(
                     children: [
                       Expanded(
@@ -151,6 +155,7 @@ class ElectricityBentoMetrics extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.caption.copyWith(
                             color: p.muted,
+                            fontWeight: FontWeight.w500,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -194,27 +199,6 @@ class ElectricityBentoMetrics extends StatelessWidget {
                       ],
                     ],
                   ),
-                  const Spacer(),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.pillMuted,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      dateBadge,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.caption.copyWith(
-                        fontSize: 11,
-                        color: p.muted,
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -239,11 +223,9 @@ class ElectricityBentoMetrics extends StatelessWidget {
                 const SizedBox(height: AppSpace.sm),
                 Expanded(
                   child: _BentoMiniCard(
-                    label: '本月已用',
-                    value: monthText,
-                    footnote: reading.currentMonthDayCount > 0
-                        ? '本月 ${reading.currentMonthDayCount} 日累计'
-                        : '暂无用电明细',
+                    label: '近期已用',
+                    value: recentText,
+                    footnote: recentFootnote,
                   ),
                 ),
               ],
@@ -321,6 +303,7 @@ class _BentoMiniCard extends StatelessWidget {
             style: AppTypography.caption.copyWith(
               fontSize: 11,
               color: p.subtle,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -380,7 +363,7 @@ class _ElectricityTrendCardState extends State<ElectricityTrendCard> {
             ),
             const SizedBox(height: 6),
             Text(
-              '电费站暂未返回近期每日用电明细，刷新后将自动展示趋势图。',
+              '电费站暂未返回近期每日用电明细，下拉刷新后将自动展示趋势图。',
               style: AppTypography.caption.copyWith(color: p.muted),
             ),
           ],
@@ -467,10 +450,7 @@ class _ElectricityTrendCardState extends State<ElectricityTrendCard> {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: p.divider),
             ),
-            child: Wrap(
-              spacing: 14,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            child: Row(
               children: [
                 Text(
                   selected.date,
@@ -480,29 +460,15 @@ class _ElectricityTrendCardState extends State<ElectricityTrendCard> {
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
+                const Spacer(),
                 Text(
-                  '用电 ${selected.kwh.toStringAsFixed(2)} 度',
+                  '用电 ${selected.kwh.toStringAsFixed(2)} 度 (¥${selected.costYuan.toStringAsFixed(2)})',
                   style: AppTypography.caption.copyWith(
                     color: p.primary,
                     fontWeight: FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                Text(
-                  '费用 ¥${selected.costYuan.toStringAsFixed(2)}',
-                  style: AppTypography.caption.copyWith(
-                    color: p.muted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                if (selected.remainingKwh != null)
-                  Text(
-                    '余量 ${selected.remainingKwh!.toStringAsFixed(2)} 度',
-                    style: AppTypography.caption.copyWith(
-                      color: p.muted,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
               ],
             ),
           ),
@@ -585,9 +551,14 @@ class _TrendBarColumn extends StatelessWidget {
 }
 
 class ElectricityRechargeCard extends StatelessWidget {
-  const ElectricityRechargeCard({super.key, required this.recharges});
+  const ElectricityRechargeCard({
+    super.key,
+    required this.recharges,
+    this.onViewAll,
+  });
 
   final List<ElectricRechargeRecord> recharges;
+  final VoidCallback? onViewAll;
 
   @override
   Widget build(BuildContext context) {
@@ -600,12 +571,47 @@ class ElectricityRechargeCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '近期充值记录',
-            style: AppTypography.body.copyWith(
-              fontWeight: FontWeight.w600,
-              color: p.ink,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '近期充值记录',
+                  style: AppTypography.body.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+              if (onViewAll != null)
+                Semantics(
+                  button: true,
+                  label: '全部充值记录',
+                  child: AppHoverSurface(
+                    outlined: false,
+                    backgroundColor: Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
+                    onTap: onViewAll,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '全部',
+                          style: AppTypography.caption.copyWith(
+                            color: p.muted,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(AppIcons.right, size: 12, color: p.subtle),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 10),
           if (visible.isEmpty)
@@ -616,39 +622,114 @@ class ElectricityRechargeCard extends StatelessWidget {
           else
             for (var i = 0; i < visible.length; i++) ...[
               if (i > 0) Divider(height: 16, thickness: 1, color: p.divider),
-              Row(
+              _RechargeRow(record: visible[i]),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RechargeRow extends StatelessWidget {
+  const _RechargeRow({required this.record});
+
+  final ElectricRechargeRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                record.time,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption.copyWith(
+                  color: p.inkBody,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (record.channel.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  record.channel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption.copyWith(
+                    fontSize: 11,
+                    color: p.subtle,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          '+¥${record.amountYuan.toStringAsFixed(2)}',
+          style: AppTypography.body.copyWith(
+            fontWeight: FontWeight.w600,
+            color: p.success,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class ElectricityRechargesPage extends StatelessWidget {
+  const ElectricityRechargesPage({
+    super.key,
+    required this.roomAddress,
+    required this.recharges,
+  });
+
+  final String roomAddress;
+  final List<ElectricRechargeRecord> recharges;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final total = recharges.fold<double>(0, (sum, e) => sum + e.amountYuan);
+
+    return SubpageScaffold(
+      title: '充值记录',
+      body: AppPageViewport(
+        maxWidth: AppLayout.readingMaxWidth,
+        builder: (context, insets) => ListView(
+          padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
+          children: [
+            Panel(
+              outlined: true,
+              padding: const EdgeInsets.all(14),
+              child: Row(
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          visible[i].time,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.caption.copyWith(
-                            color: p.inkBody,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                          roomAddress,
+                          style: AppTypography.caption.copyWith(color: p.muted),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '共 ${recharges.length} 条记录',
+                          style: AppTypography.body.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: p.ink,
                           ),
                         ),
-                        if (visible[i].channel.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            visible[i].channel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.caption.copyWith(
-                              fontSize: 11,
-                              color: p.subtle,
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
                   Text(
-                    '+¥${visible[i].amountYuan.toStringAsFixed(2)}',
+                    '合计 ¥${total.toStringAsFixed(2)}',
                     style: AppTypography.body.copyWith(
                       fontWeight: FontWeight.w600,
                       color: p.success,
@@ -657,8 +738,26 @@ class ElectricityRechargeCard extends StatelessWidget {
                   ),
                 ],
               ),
-            ],
-        ],
+            ),
+            const SizedBox(height: AppSpace.md),
+            if (recharges.isEmpty)
+              const EmptyHint(icon: AppIcons.info, title: '暂无充值记录')
+            else
+              Panel(
+                outlined: true,
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < recharges.length; i++) ...[
+                      if (i > 0)
+                        Divider(height: 16, thickness: 1, color: p.divider),
+                      _RechargeRow(record: recharges[i]),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

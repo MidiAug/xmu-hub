@@ -196,6 +196,34 @@ class ElectricReading {
     return days.floor().clamp(0, 9999);
   }
 
+  /// Total kWh consumed across all returned daily usage rows.
+  double? get recentTotalKwh {
+    if (dailyUsage.isEmpty) return null;
+    var sum = 0.0;
+    var count = 0;
+    for (final entry in dailyUsage) {
+      if (entry.kwh >= 0) {
+        sum += entry.kwh;
+        count++;
+      }
+    }
+    return count == 0 ? null : sum;
+  }
+
+  /// Total yuan consumed across all returned daily usage rows.
+  double? get recentTotalCostYuan {
+    if (dailyUsage.isEmpty) return null;
+    var sum = 0.0;
+    var count = 0;
+    for (final entry in dailyUsage) {
+      if (entry.costYuan >= 0) {
+        sum += entry.costYuan;
+        count++;
+      }
+    }
+    return count == 0 ? null : sum;
+  }
+
   /// Total kWh consumed in the latest reported calendar month (`YYYY-MM`).
   double? get currentMonthKwh {
     if (dailyUsage.isEmpty) return null;

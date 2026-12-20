@@ -540,48 +540,161 @@ class _CampusLifeQuickRow extends ConsumerWidget {
         ? '余额偏低'
         : null;
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: _CampusBalanceCard(
-              key: const ValueKey('campus-quick-card'),
-              icon: AppIcons.serviceCard,
-              tone: AppServiceTone.emerald,
-              title: '校园卡余额',
-              value: card == null
-                  ? '—'
-                  : '¥${card.balanceYuan.toStringAsFixed(2)}',
-              badge: cardLow ? '余额偏低' : null,
-              badgeWarn: cardLow,
-              hasValue: card != null,
-              onPressed: () =>
-                  AppPageRoutes.push(context, const LifeServicesPage()),
-            ),
+    final sharedBadge = shared?.estimatedDays != null
+        ? (shared!.kwh > 0 && shared.estimatedDays! < 1.0)
+              ? '不足 1 天'
+              : '可用 ${shared.estimatedDaysWhole} 天'
+        : sharedLow
+        ? '余额偏低'
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _CampusBalanceCard(
+                  key: const ValueKey('campus-quick-card'),
+                  icon: AppIcons.serviceCard,
+                  tone: AppServiceTone.emerald,
+                  title: '校园卡余额',
+                  value: card == null
+                      ? '—'
+                      : '¥${card.balanceYuan.toStringAsFixed(2)}',
+                  badge: cardLow ? '余额偏低' : null,
+                  badgeWarn: cardLow,
+                  hasValue: card != null,
+                  onPressed: () =>
+                      AppPageRoutes.push(context, const LifeServicesPage()),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: _CampusBalanceCard(
+                  key: const ValueKey('campus-quick-power'),
+                  icon: AppIcons.battery,
+                  tone: AppServiceTone.amber,
+                  title: primaryIsShared ? '客厅电费' : '宿舍电费',
+                  value: primaryPower == null
+                      ? '—'
+                      : '¥${primaryPower.balance.toStringAsFixed(2)}',
+                  badge: powerBadge,
+                  badgeWarn: primaryLow,
+                  hasValue: primaryPower != null,
+                  onPressed: () =>
+                      AppPageRoutes.push(context, const CampusCardPowerPage()),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: _CampusBalanceCard(
-              key: const ValueKey('campus-quick-power'),
-              icon: AppIcons.battery,
-              tone: AppServiceTone.amber,
-              title: primaryIsShared ? '客厅电费' : '宿舍电费',
-              value: primaryPower == null
-                  ? '—'
-                  : '¥${primaryPower.balance.toStringAsFixed(2)}',
-              secondaryLabel: !primaryIsShared && shared != null
-                  ? '客厅 ¥${shared.balance.toStringAsFixed(2)}'
-                  : null,
-              secondaryWarn: sharedLow,
-              badge: powerBadge,
-              badgeWarn: primaryLow,
-              hasValue: primaryPower != null,
-              onPressed: () =>
-                  AppPageRoutes.push(context, const CampusCardPowerPage()),
-            ),
+        ),
+        if (!primaryIsShared && shared != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          _SharedPowerStrip(
+            balance: shared.balance,
+            badge: sharedBadge,
+            warn: sharedLow,
+            onPressed: () =>
+                AppPageRoutes.push(context, const CampusCardPowerPage()),
           ),
         ],
+      ],
+    );
+  }
+}
+
+class _SharedPowerStrip extends StatelessWidget {
+  const _SharedPowerStrip({
+    required this.balance,
+    required this.warn,
+    required this.onPressed,
+    this.badge,
+  });
+
+  final double balance;
+  final bool warn;
+  final VoidCallback onPressed;
+  final String? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final radius = BorderRadius.circular(AppMobileUi.panelRadius);
+    return Semantics(
+      button: true,
+      child: Panel(
+        key: const ValueKey('campus-quick-power-shared'),
+        padding: EdgeInsets.zero,
+        child: AppHoverSurface(
+          outlined: false,
+          backgroundColor: Colors.transparent,
+          borderRadius: radius,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          onTap: onPressed,
+          child: Row(
+            children: [
+              const AppServiceSymbol(
+                icon: AppIcons.battery,
+                size: 26,
+                tone: AppServiceTone.amber,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '公共客厅电费',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: p.inkBody,
+                  ),
+                ),
+              ),
+              Text(
+                '¥${balance.toStringAsFixed(2)}',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: warn ? p.danger : p.ink,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (badge != null) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: warn
+                        ? p.danger.withValues(alpha: p.isDark ? 0.22 : 0.12)
+                        : p.pillMuted,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    badge!,
+                    maxLines: 1,
+                    style: AppTypography.caption.copyWith(
+                      fontSize: 10.5,
+                      fontWeight: warn ? FontWeight.w600 : FontWeight.w500,
+                      color: warn ? p.danger : p.muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 6),
+              ExcludeSemantics(
+                child: Icon(AppIcons.right, size: 14, color: p.subtle),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -598,8 +711,6 @@ class _CampusBalanceCard extends StatelessWidget {
     required this.onPressed,
     this.badge,
     this.badgeWarn = false,
-    this.secondaryLabel,
-    this.secondaryWarn = false,
   });
 
   final IconData icon;
@@ -610,8 +721,6 @@ class _CampusBalanceCard extends StatelessWidget {
   final VoidCallback onPressed;
   final String? badge;
   final bool badgeWarn;
-  final String? secondaryLabel;
-  final bool secondaryWarn;
 
   @override
   Widget build(BuildContext context) {
@@ -694,40 +803,6 @@ class _CampusBalanceCard extends StatelessWidget {
                   color: p.muted,
                 ),
               ),
-              if (secondaryLabel != null) ...[
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    if (secondaryWarn) ...[
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: p.danger,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                    ],
-                    Expanded(
-                      child: Text(
-                        secondaryLabel!,
-                        key: const ValueKey('campus-quick-power-shared'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.caption.copyWith(
-                          fontSize: 11.5,
-                          fontWeight: secondaryWarn
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: secondaryWarn ? p.danger : p.muted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
             ],
           ),
         ),

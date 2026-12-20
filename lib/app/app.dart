@@ -106,7 +106,10 @@ class _XmuHubAppState extends ConsumerState<XmuHubApp>
       builder: (context, child) => AppDensityScope(
         child: DesktopBackNavigation(
           navigatorKey: _rootNavigatorKey,
-          child: child!,
+          child: ColoredBox(
+            color: AppPalette.of(context).pageBackground(context),
+            child: child!,
+          ),
         ),
       ),
       title: kAppDisplayName,

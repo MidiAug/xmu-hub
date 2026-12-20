@@ -1,12 +1,24 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 
+/// Incoming subpage horizontal micro-slide fraction (aligns with WithU /
+/// Shared Axis X: ~32px on a 400px viewport).
+const double kRoutePrimarySlideFraction = 0.08;
+
+/// Outgoing underlying page horizontal micro-slide fraction (~-24px).
+const double kRouteSecondarySlideFraction = 0.06;
+
+const Duration kMobileSubpagePushDuration = Duration(milliseconds: 260);
+const Duration kMobileSubpagePopDuration = Duration(milliseconds: 230);
+
+/// Material 3 Emphasized Decelerate curve for crisp, smooth arrival.
+const Curve _emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1.0);
+
 /// Critically damped spring curve normalized to hit 1.0 cleanly at the end of
-/// [durationSeconds], giving a brisk launch and long, organic deceleration tail
-/// without overshoot.
+/// [durationSeconds], used for vertical modal entrances (e.g. search).
 class _SpringCurve extends Curve {
   _SpringCurve({
     required double stiffness,
@@ -31,18 +43,6 @@ class _SpringCurve extends Curve {
       (_sim.x(t * durationSeconds) * _scale).clamp(0.0, 1.0);
 }
 
-final Curve _mobilePushSpring = _SpringCurve(
-  stiffness: 260,
-  damping: 32.25,
-  durationSeconds: 0.42,
-);
-
-final Curve _mobilePopSpring = _SpringCurve(
-  stiffness: 260,
-  damping: 32.25,
-  durationSeconds: 0.38,
-);
-
 final Curve _mobileModalSpring = _SpringCurve(
   stiffness: 320,
   damping: 35.8,
@@ -50,9 +50,10 @@ final Curve _mobileModalSpring = _SpringCurve(
 );
 
 /// Subpages use a crisp fade-scale transition on desktop (no horizontal sweep)
-/// and a critically-damped spring slide-over transition (rounded leading corners,
-/// zero-blur edge shadow, and underlying parallax + scrim) on mobile touch
-/// layouts.
+/// and a staged micro-slide + fade transition (Shared Axis X / WithU style with
+/// compositor-driven layers, [SnapshotWidget], and [AppGlassMotionScope]) on
+/// mobile touch layouts. Vertical modals (e.g. search) keep their own
+/// [_ModalSpringTransition].
 abstract final class AppPageRoutes {
   static Future<T?> push<T extends Object?>(BuildContext context, Widget page) {
     AppShellSelect.closeAll();
@@ -74,12 +75,12 @@ abstract final class AppPageRoutes {
         ? Duration.zero
         : (touch == false
               ? AppMotion.desktopPage
-              : const Duration(milliseconds: 420));
+              : kMobileSubpagePushDuration);
     final reverse = reduceMotion
         ? Duration.zero
         : (touch == false
               ? AppMotion.desktopPageReverse
-              : const Duration(milliseconds: 380));
+              : kMobileSubpagePopDuration);
     return PageRouteBuilder<T>(
       transitionDuration: forward,
       reverseTransitionDuration: reverse,
@@ -96,7 +97,7 @@ abstract final class AppPageRoutes {
   }
 
   /// Root tab route so that pushing a subpage on mobile drives the same
-  /// spring parallax shift and soft dim scrim on the underlying tab page.
+  /// staged micro-slide and clean fade-out on the underlying tab page.
   static Route<T> buildRoot<T extends Object?>(
     WidgetBuilder builder, {
     RouteSettings? settings,
@@ -162,19 +163,25 @@ class _SubpageTransition extends StatefulWidget {
 }
 
 class _SubpageTransitionState extends State<_SubpageTransition> {
-  static const _roundedCorners = BorderRadius.all(Radius.circular(36));
+  final _suspendBackdrop = ValueNotifier<bool>(false);
+  final _snapshotController = SnapshotController(allowSnapshotting: false);
 
   late CurvedAnimation _desktopCurved;
-  late CurvedAnimation _mobileCurved;
-  late CurvedAnimation _secondaryCurved;
-  late Listenable _mergedTouch;
+  late CurvedAnimation _primarySlideCurve;
+  late CurvedAnimation _primaryFadeCurve;
+  late CurvedAnimation _secondarySlideCurve;
+  late CurvedAnimation _secondaryFadeCurve;
+  late Animation<Offset> _primaryOffset;
+  late Animation<Offset> _secondaryOffset;
+  late Animation<double> _secondaryOpacity;
+
   int _perfStartUs = 0;
   int _perfLastUs = 0;
   int _perfFrames = 0;
   int _perfMaxDeltaUs = 0;
   AnimationStatus? _perfDir;
 
-  void _onStatus(AnimationStatus status) {
+  void _onPerfStatus(AnimationStatus status) {
     if (kReleaseMode || widget.isRoot) return;
     final now = DateTime.now().microsecondsSinceEpoch;
     if (status == AnimationStatus.forward ||
@@ -203,37 +210,103 @@ class _SubpageTransitionState extends State<_SubpageTransition> {
     _perfFrames++;
   }
 
+  void _onMotionStatus(AnimationStatus _) => _syncMotionState();
+
+  void _syncMotionState() {
+    final primaryActive = !widget.isRoot && widget.animation.isAnimating;
+    final secondaryActive = widget.secondaryAnimation.isAnimating;
+    final active = primaryActive || secondaryActive;
+    if (_suspendBackdrop.value != active) {
+      _suspendBackdrop.value = active;
+    }
+    final shouldSnapshot =
+        secondaryActive ||
+        (!widget.isRoot && widget.animation.status == AnimationStatus.reverse);
+    if (_snapshotController.allowSnapshotting != shouldSnapshot) {
+      _snapshotController.allowSnapshotting = shouldSnapshot;
+      if (!shouldSnapshot) {
+        _snapshotController.clear();
+      }
+    }
+  }
+
   void _bindAnimations() {
     _desktopCurved = CurvedAnimation(
       parent: widget.animation,
       curve: AppMotion.pageCurve,
       reverseCurve: Curves.easeInCubic,
     );
-    _mobileCurved = CurvedAnimation(
+    // Push: outgoing page fades out cleanly in the first 35% while shifting
+    // gently left; incoming page fades in across 30%->90% and settles from
+    // +8% width without double-page ghosting.
+    // Pop: FlippedCurve mirrors push symmetrically so the popping top page
+    // fades out in the first 35% before the underlying page fades back in.
+    _primarySlideCurve = CurvedAnimation(
       parent: widget.animation,
-      curve: _mobilePushSpring,
-      reverseCurve: _mobilePopSpring.flipped,
+      curve: const Interval(0.20, 1.0, curve: _emphasizedDecelerate),
+      reverseCurve: const FlippedCurve(
+        Interval(0.0, 0.45, curve: Curves.easeOutCubic),
+      ),
     );
-    _secondaryCurved = CurvedAnimation(
+    _primaryFadeCurve = CurvedAnimation(
+      parent: widget.animation,
+      curve: const Interval(0.30, 0.90, curve: Curves.easeOut),
+      reverseCurve: const FlippedCurve(
+        Interval(0.0, 0.35, curve: Curves.easeOut),
+      ),
+    );
+    _secondarySlideCurve = CurvedAnimation(
       parent: widget.secondaryAnimation,
-      curve: _mobilePushSpring,
-      reverseCurve: _mobilePopSpring.flipped,
+      curve: const Interval(0.0, 0.45, curve: Curves.easeOutCubic),
+      reverseCurve: const FlippedCurve(
+        Interval(0.20, 1.0, curve: _emphasizedDecelerate),
+      ),
     );
-    _mergedTouch = Listenable.merge([_mobileCurved, _secondaryCurved]);
-    if (!kReleaseMode && !widget.isRoot) {
-      widget.animation.addStatusListener(_onStatus);
-      widget.animation.addListener(_onTick);
+    _secondaryFadeCurve = CurvedAnimation(
+      parent: widget.secondaryAnimation,
+      curve: const Interval(0.0, 0.35, curve: Curves.easeOut),
+      reverseCurve: const FlippedCurve(
+        Interval(0.30, 0.90, curve: Curves.easeOut),
+      ),
+    );
+    _primaryOffset = Tween<Offset>(
+      begin: const Offset(kRoutePrimarySlideFraction, 0.0),
+      end: Offset.zero,
+    ).animate(_primarySlideCurve);
+    _secondaryOffset = Tween<Offset>(
+      begin: Offset.zero,
+      end: const Offset(-kRouteSecondarySlideFraction, 0.0),
+    ).animate(_secondarySlideCurve);
+    _secondaryOpacity = Tween<double>(
+      begin: 1.0,
+      end: 0.0,
+    ).animate(_secondaryFadeCurve);
+
+    if (!widget.isRoot) {
+      widget.animation.addStatusListener(_onMotionStatus);
+      if (!kReleaseMode) {
+        widget.animation.addStatusListener(_onPerfStatus);
+        widget.animation.addListener(_onTick);
+      }
     }
+    widget.secondaryAnimation.addStatusListener(_onMotionStatus);
+    _syncMotionState();
   }
 
-  void _disposeAnimations() {
-    if (!kReleaseMode && !widget.isRoot) {
-      widget.animation.removeStatusListener(_onStatus);
-      widget.animation.removeListener(_onTick);
+  void _disposeAnimations(_SubpageTransition target) {
+    if (!target.isRoot) {
+      target.animation.removeStatusListener(_onMotionStatus);
+      if (!kReleaseMode) {
+        target.animation.removeStatusListener(_onPerfStatus);
+        target.animation.removeListener(_onTick);
+      }
     }
+    target.secondaryAnimation.removeStatusListener(_onMotionStatus);
     _desktopCurved.dispose();
-    _mobileCurved.dispose();
-    _secondaryCurved.dispose();
+    _primarySlideCurve.dispose();
+    _primaryFadeCurve.dispose();
+    _secondarySlideCurve.dispose();
+    _secondaryFadeCurve.dispose();
   }
 
   @override
@@ -246,15 +319,18 @@ class _SubpageTransitionState extends State<_SubpageTransition> {
   void didUpdateWidget(covariant _SubpageTransition oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.animation != oldWidget.animation ||
-        widget.secondaryAnimation != oldWidget.secondaryAnimation) {
-      _disposeAnimations();
+        widget.secondaryAnimation != oldWidget.secondaryAnimation ||
+        widget.isRoot != oldWidget.isRoot) {
+      _disposeAnimations(oldWidget);
       _bindAnimations();
     }
   }
 
   @override
   void dispose() {
-    _disposeAnimations();
+    _disposeAnimations(widget);
+    _snapshotController.dispose();
+    _suspendBackdrop.dispose();
     super.dispose();
   }
 
@@ -265,78 +341,30 @@ class _SubpageTransitionState extends State<_SubpageTransition> {
     }
     final isTouch = widget.touch ?? AppMobileUi.useTouchChrome(context);
     if (isTouch) {
-      // Keep the widget tree topology 100% constant across t == 0, 0 < t < 1,
-      // and t == 1 so Flutter never unmounts/remounts the destination subtree
-      // mid-transition.
-      final cachedChild = RepaintBoundary(child: widget.child);
-      return AnimatedBuilder(
-        animation: _mergedTouch,
-        child: cachedChild,
-        builder: (context, child) {
-          final t = widget.isRoot ? 1.0 : _mobileCurved.value;
-          final s = _secondaryCurved.value;
-          final inFlight = !widget.isRoot && t > 0.001 && t < 0.999;
-          final dx = (1.0 - t) - (0.22 * s);
-          return FractionalTranslation(
-            translation: Offset(dx, 0),
-            child: Stack(
-              clipBehavior: Clip.none,
-              fit: StackFit.passthrough,
-              children: [
-                ClipRRect(
-                  borderRadius: _roundedCorners,
-                  clipBehavior: inFlight ? Clip.antiAlias : Clip.none,
-                  child: child!,
-                ),
-                // Soft wide left-edge diffused shadow strip (0 blur overhead,
-                // avoids sharp vertical seam next to the 36px rounded edge).
-                Positioned(
-                  left: -44,
-                  top: 0,
-                  bottom: 0,
-                  width: 44,
-                  child: IgnorePointer(
-                    child: inFlight
-                        ? DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.centerRight,
-                                end: Alignment.centerLeft,
-                                stops: const [0.0, 0.22, 0.55, 1.0],
-                                colors: [
-                                  CupertinoColors.black.withValues(
-                                    alpha: 0.11 * t,
-                                  ),
-                                  CupertinoColors.black.withValues(
-                                    alpha: 0.055 * t,
-                                  ),
-                                  CupertinoColors.black.withValues(
-                                    alpha: 0.015 * t,
-                                  ),
-                                  CupertinoColors.black.withValues(alpha: 0.0),
-                                ],
-                              ),
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ),
-                // Underlying page dim scrim when a newer route slides over it.
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: s > 0.001
-                        ? ColoredBox(
-                            color: CupertinoColors.black.withValues(
-                              alpha: 0.16 * s,
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+      final isolatedPage = AppGlassMotionScope(
+        suspendBackdrop: _suspendBackdrop,
+        child: SnapshotWidget(
+          controller: _snapshotController,
+          mode: SnapshotMode.normal,
+          child: RepaintBoundary(child: widget.child),
+        ),
+      );
+      final withSecondary = SlideTransition(
+        position: _secondaryOffset,
+        child: FadeTransition(
+          opacity: _secondaryOpacity,
+          child: isolatedPage,
+        ),
+      );
+      if (widget.isRoot) {
+        return withSecondary;
+      }
+      return SlideTransition(
+        position: _primaryOffset,
+        child: FadeTransition(
+          opacity: _primaryFadeCurve,
+          child: withSecondary,
+        ),
       );
     }
     if (widget.isRoot) {

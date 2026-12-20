@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'browser_preferences.dart';
@@ -19,8 +20,10 @@ Future<void> openCampusWebsite(
       container.read(websiteOpenModeProvider) == WebsiteOpenMode.inApp) {
     AppShellSelect.closeAll();
     await Navigator.of(context, rootNavigator: true).push<void>(
-      MaterialPageRoute(
-        builder: (_) => CampusWebPage(title: title, url: url),
+      AppPageRoutes.build<void>(
+        CampusWebPage(title: title, url: url),
+        reduceMotion: MediaQuery.disableAnimationsOf(context),
+        touch: AppMobileUi.useTouchChrome(context),
       ),
     );
     return;

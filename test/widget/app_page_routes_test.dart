@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xmu_hub/app/app_glass_surface.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
 
@@ -101,43 +102,129 @@ void main() {
   });
 
   testWidgets(
-    'mobile touch transition preserves destination state without remounting',
+    'mobile touch transition uses staged micro-slide, snapshot, glass suspension, and preserves state',
     (tester) async {
       tester.view.physicalSize = const Size(412, 915);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       var mounts = 0;
+      ValueNotifier<bool>? suspendedNotifier;
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light().copyWith(platform: TargetPlatform.android),
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
+          onGenerateRoute: (settings) => AppPageRoutes.buildRoot<void>(
+            (context) => Scaffold(
+              key: const ValueKey('mobile-root-page'),
+              body: TextButton(
                 onPressed: () => AppPageRoutes.push<void>(
                   context,
-                  _MountCounterPage(onMount: () => mounts++),
+                  _MountCounterPage(
+                    onMount: () => mounts++,
+                    onMotionScope: (notifier) => suspendedNotifier = notifier,
+                  ),
                 ),
                 child: const Text('打开移动详情'),
               ),
             ),
+            settings: settings,
           ),
         ),
       );
       await tester.tap(find.text('打开移动详情'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      // 35% of 260ms push: outgoing root has faded out cleanly while incoming
+      // is gently sliding in from +8% width (~33px) without double-page ghosting.
+      await tester.pump(const Duration(milliseconds: 91));
       final page = find.byKey(const ValueKey('mobile-mount-counter'));
       final midLeft = tester.getTopLeft(page).dx;
-      expect(midLeft, greaterThan(20));
-      expect(midLeft, lessThan(390));
+      expect(midLeft, greaterThan(1));
+      expect(midLeft, lessThanOrEqualTo(412 * kRoutePrimarySlideFraction + 0.5));
       expect(mounts, 1);
+      expect(suspendedNotifier?.value, isTrue);
+      expect(find.byType(SnapshotWidget), findsWidgets);
+
+      final rootFades = tester.widgetList<FadeTransition>(
+        find.ancestor(
+          of: find.byKey(const ValueKey('mobile-root-page')),
+          matching: find.byType(FadeTransition),
+        ),
+      );
+      final incomingFades = tester.widgetList<FadeTransition>(
+        find.ancestor(
+          of: page,
+          matching: find.byType(FadeTransition),
+        ),
+      );
+      expect(rootFades.first.opacity.value, closeTo(0.0, 1e-3));
+      expect(incomingFades.last.opacity.value, lessThan(0.25));
+
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(page).dx, closeTo(0, .1));
       expect(mounts, 1);
+      expect(suspendedNotifier?.value, isFalse);
+
+      // Pop reverse symmetry: 35% into 230ms pop (~81ms), top page has faded
+      // to 0.0 before the underlying root page fades back in.
+      Navigator.of(tester.element(page)).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 81));
+      final poppingFades = tester.widgetList<FadeTransition>(
+        find.ancestor(of: page, matching: find.byType(FadeTransition)),
+      );
+      final returningRootFades = tester.widgetList<FadeTransition>(
+        find.ancestor(
+          of: find.byKey(const ValueKey('mobile-root-page')),
+          matching: find.byType(FadeTransition),
+        ),
+      );
+      expect(poppingFades.last.opacity.value, closeTo(0.0, 1e-3));
+      expect(returningRootFades.first.opacity.value, lessThan(0.25));
+
+      await tester.pumpAndSettle();
+      expect(page, findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('vertical modal route keeps vertical slide without horizontal shift', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light().copyWith(platform: TargetPlatform.android),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                AppPageRoutes.buildModal<void>(
+                  const Scaffold(
+                    key: ValueKey('vertical-modal-page'),
+                    body: Center(child: Text('搜索弹窗')),
+                  ),
+                ),
+              ),
+              child: const Text('打开搜索'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开搜索'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final modal = find.byKey(const ValueKey('vertical-modal-page'));
+    final topLeft = tester.getTopLeft(modal);
+    expect(topLeft.dx, closeTo(0.0, 0.1));
+    expect(topLeft.dy, greaterThan(0.5));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(modal), Offset.zero);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
 
 Widget _app({
@@ -190,8 +277,9 @@ class _Destination extends StatelessWidget {
 }
 
 class _MountCounterPage extends StatefulWidget {
-  const _MountCounterPage({required this.onMount});
+  const _MountCounterPage({required this.onMount, this.onMotionScope});
   final VoidCallback onMount;
+  final ValueChanged<ValueNotifier<bool>?>? onMotionScope;
 
   @override
   State<_MountCounterPage> createState() => _MountCounterPageState();
@@ -205,8 +293,11 @@ class _MountCounterPageState extends State<_MountCounterPage> {
   }
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-    key: ValueKey('mobile-mount-counter'),
-    body: Center(child: Text('移动详情')),
-  );
+  Widget build(BuildContext context) {
+    widget.onMotionScope?.call(AppGlassMotionScope.maybeOf(context));
+    return const Scaffold(
+      key: ValueKey('mobile-mount-counter'),
+      body: Center(child: Text('移动详情')),
+    );
+  }
 }

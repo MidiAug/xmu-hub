@@ -4,6 +4,27 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 
+/// Suspends live [BackdropFilter] passes inside [AppGlassSurface] while an
+/// enclosing route transition is animating, keeping 120Hz transitions on pure
+/// GPU compositor transforms.
+class AppGlassMotionScope extends InheritedWidget {
+  const AppGlassMotionScope({
+    super.key,
+    required this.suspendBackdrop,
+    required super.child,
+  });
+
+  final ValueNotifier<bool> suspendBackdrop;
+
+  static ValueNotifier<bool>? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<AppGlassMotionScope>()
+      ?.suspendBackdrop;
+
+  @override
+  bool updateShouldNotify(AppGlassMotionScope oldWidget) =>
+      suspendBackdrop != oldWidget.suspendBackdrop;
+}
+
 /// Frosted chrome is clipped to its own bounds. Static content surfaces use
 /// blur=0 so scrolling data never pays for a backdrop filter per row.
 class AppGlassSurface extends StatelessWidget {
@@ -150,10 +171,14 @@ class AppGlassSurface extends StatelessWidget {
             ]
           : groupShadows(p),
     );
-    final clipped = ClipRRect(
+    final suspendListenable = backdropBlur > 0 && !highContrast
+        ? AppGlassMotionScope.maybeOf(context)
+        : null;
+    Widget buildClipped({required bool backdropEnabled}) => ClipRRect(
       borderRadius: radius,
       child: backdropBlur > 0 && !highContrast
           ? BackdropFilter(
+              enabled: backdropEnabled,
               filter: ui.ImageFilter.blur(
                 sigmaX: backdropBlur,
                 sigmaY: backdropBlur,
@@ -162,6 +187,13 @@ class AppGlassSurface extends StatelessWidget {
             )
           : surface,
     );
+    final clipped = suspendListenable == null
+        ? buildClipped(backdropEnabled: true)
+        : ValueListenableBuilder<bool>(
+            valueListenable: suspendListenable,
+            builder: (context, suspended, _) =>
+                buildClipped(backdropEnabled: !suspended),
+          );
     return backdropBlur == 0 && cacheShadows
         ? _CachedSurfaceShadow(decoration: shadows, child: clipped)
         : DecoratedBox(decoration: shadows, child: clipped);

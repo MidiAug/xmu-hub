@@ -4,6 +4,7 @@ import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/app_sliver_group.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/homework/homework_providers.dart';
@@ -26,7 +27,7 @@ class TaGradingPage extends ConsumerWidget {
     final body = repository.when(
       skipLoadingOnReload: repository.hasValue,
       skipLoadingOnRefresh: repository.hasValue,
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const AppSkeletonList(),
       error: (e, _) => TaFailureView(
         error: e,
         retry: () => ref.invalidate(taRepositoryProvider),
@@ -34,7 +35,7 @@ class TaGradingPage extends ConsumerWidget {
       data: (repo) => courses.when(
         skipLoadingOnReload: courses.hasValue,
         skipLoadingOnRefresh: courses.hasValue,
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppSkeletonList(),
         error: (e, _) => TaFailureView(
           error: e,
           retry: () => ref.invalidate(currentTeachingCoursesProvider),
@@ -161,7 +162,18 @@ class _TaCoursesState extends State<_TaCourses> {
             );
           }
           if (assignments == null) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppSkeletonList();
+          }
+          final touch = AppMobileUi.useTouchChrome(context);
+          Future<void> refreshAssignments() async {
+            if (_course != null) {
+              _select(_course!, refresh: true);
+              try {
+                await _assignments;
+              } catch (_) {
+                // FutureBuilder keeps cached content and reports the failure.
+              }
+            }
           }
           final pad =
               contentInsets +
@@ -195,16 +207,7 @@ class _TaCoursesState extends State<_TaCourses> {
                     tooltip: '更新作业',
                     iconSize: 20,
                     busy: snapshot.connectionState == ConnectionState.waiting,
-                    onRefresh: () async {
-                      if (_course != null) {
-                        _select(_course!, refresh: true);
-                        try {
-                          await _assignments;
-                        } catch (_) {
-                          // FutureBuilder keeps cached content and reports the failure.
-                        }
-                      }
-                    },
+                    onRefresh: refreshAssignments,
                   );
                   if (widget.embedded) {
                     final courseControl = widget.courses.length > 1
@@ -250,8 +253,10 @@ class _TaCoursesState extends State<_TaCourses> {
                           const SizedBox(width: 12),
                           checkedText,
                         ],
-                        const SizedBox(width: 8),
-                        refreshButton,
+                        if (!touch) ...[
+                          const SizedBox(width: 8),
+                          refreshButton,
+                        ],
                       ],
                     );
                   }
@@ -290,8 +295,10 @@ class _TaCoursesState extends State<_TaCourses> {
                         const SizedBox(width: 12),
                         checkedText,
                       ],
-                      const SizedBox(width: 12),
-                      refreshButton,
+                      if (!touch) ...[
+                        const SizedBox(width: 12),
+                        refreshButton,
+                      ],
                     ],
                   );
                 },
@@ -351,13 +358,14 @@ class _TaCoursesState extends State<_TaCourses> {
                   ),
                 ),
               if (assignments.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 32),
-                  child: Text('这门课还没有作业'),
+                const EmptyHint(
+                  icon: AppIcons.homework,
+                  title: '这门课还没有作业',
                 ),
             ],
           );
-          return CustomScrollView(
+          final scrollView = CustomScrollView(
+            physics: touch ? const AlwaysScrollableScrollPhysics() : null,
             slivers: [
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
@@ -507,6 +515,13 @@ class _TaCoursesState extends State<_TaCourses> {
                 ),
             ],
           );
+          return touch
+              ? AppPullToRefresh(
+                  color: p.primary,
+                  onRefresh: refreshAssignments,
+                  child: scrollView,
+                )
+              : scrollView;
         },
       ),
     );

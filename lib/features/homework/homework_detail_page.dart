@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/network/request_failure.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/homework/homework_course_page.dart';
 import 'package:xmu_hub/features/homework/homework_models.dart';
@@ -145,12 +146,12 @@ class HomeworkDetailPage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text('$e', style: TextStyle(color: p.muted)),
+                Text(requestFailureMessage(e), style: TextStyle(color: p.muted)),
                 const SizedBox(height: 12),
-                FilledButton(
+                AppButton(
+                  label: '重试',
                   onPressed: () =>
                       ref.invalidate(homeworkDetailProvider(key)),
-                  child: const Text('重试'),
                 ),
                 const SizedBox(height: 16),
                 Text(

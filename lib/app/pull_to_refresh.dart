@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/core/cache/scoped_swr_notifier.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
@@ -76,6 +78,7 @@ class AppPullToRefreshState extends State<AppPullToRefresh>
   double _pointerStartY = 0;
   bool _dragging = false;
   bool _atTop = true;
+  bool _armedHapticFired = false;
   double _touchSlop = 18;
 
   @visibleForTesting
@@ -131,6 +134,7 @@ class AppPullToRefreshState extends State<AppPullToRefresh>
     _pointer = e.pointer;
     _pointerStartY = e.position.dy;
     _dragging = false;
+    _armedHapticFired = false;
   }
 
   void _onPointerMove(PointerMoveEvent e) {
@@ -151,6 +155,12 @@ class AppPullToRefreshState extends State<AppPullToRefresh>
     }
 
     final next = (raw * dragRate).clamp(0.0, widget.threshold * 2.0);
+    if (next >= widget.threshold && !_armedHapticFired) {
+      _armedHapticFired = true;
+      unawaited(HapticFeedback.selectionClick());
+    } else if (next < widget.threshold) {
+      _armedHapticFired = false;
+    }
     if (next == _pull) return;
     setState(() => _pull = next);
   }
@@ -158,6 +168,7 @@ class AppPullToRefreshState extends State<AppPullToRefresh>
   void _onPointerUp(PointerUpEvent e) {
     if (e.pointer != _pointer) return;
     _pointer = null;
+    _armedHapticFired = false;
     if (!_dragging) return;
     _dragging = false;
     _settle();
@@ -166,6 +177,7 @@ class AppPullToRefreshState extends State<AppPullToRefresh>
   void _onPointerCancel(PointerCancelEvent e) {
     if (e.pointer != _pointer) return;
     _pointer = null;
+    _armedHapticFired = false;
     if (!_dragging) return;
     _dragging = false;
     _animateTo(0);
@@ -241,14 +253,13 @@ class AppPullToRefreshState extends State<AppPullToRefresh>
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final color = widget.color ?? p.primary;
-    final bg = widget.backgroundColor ?? p.surface;
     final show = _pull > 0.5 || _refreshing;
-    final progress = (_pull / widget.threshold).clamp(0.0, 1.0);
-    final top = widget.edgeOffset +
-        (_refreshing
-            ? widget.displacement
-            : (widget.displacement * progress));
+    final progress = widget.threshold > 0
+        ? (_pull / widget.threshold).clamp(0.0, 1.0)
+        : 0.0;
+    final revealOffset = widget.threshold > 0
+        ? ((_pull / widget.threshold) * 44.0).clamp(0.0, 56.0)
+        : 0.0;
 
     return NotificationListener<OverscrollIndicatorNotification>(
       onNotification: _onOverscrollIndicator,
@@ -262,18 +273,26 @@ class AppPullToRefreshState extends State<AppPullToRefresh>
           onPointerCancel: _onPointerCancel,
           child: Stack(
             children: [
-              widget.child,
-              if (show)
+              Transform.translate(
+                offset: Offset(0, revealOffset),
+                child: widget.child,
+              ),
+              if (show && revealOffset > 0.5)
                 Positioned(
-                  top: top,
+                  top: widget.edgeOffset,
                   left: 0,
                   right: 0,
-                  child: Center(
-                    child: _PullIndicator(
-                      refreshing: _refreshing,
-                      progress: progress,
-                      color: color,
-                      background: bg,
+                  height: revealOffset,
+                  child: ClipRect(
+                    child: OverflowBox(
+                      minHeight: 0,
+                      maxHeight: 44,
+                      alignment: Alignment.center,
+                      child: _PullIndicator(
+                        refreshing: _refreshing,
+                        progress: progress,
+                        color: p.muted,
+                      ),
                     ),
                   ),
                 ),
@@ -290,37 +309,42 @@ class _PullIndicator extends StatelessWidget {
     required this.refreshing,
     required this.progress,
     required this.color,
-    required this.background,
   });
 
   final bool refreshing;
   final double progress;
   final Color color;
-  final Color background;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      elevation: 2,
-      color: background,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: 40,
-        height: 40,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: refreshing
-              ? CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: color,
-                )
-              : CircularProgressIndicator(
-                  value: progress <= 0 ? null : progress,
-                  strokeWidth: 2.5,
-                  color: color,
-                ),
-        ),
+    final opacity = refreshing ? 1.0 : ((progress - 0.1) / 0.65).clamp(0.0, 1.0);
+    final label = refreshing
+        ? '正在更新'
+        : (progress >= 1.0 ? '松开更新' : '下拉刷新');
+    return Opacity(
+      opacity: opacity,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SizedBox.square(
+            dimension: 15,
+            child: refreshing
+                ? CircularProgressIndicator(
+                    strokeWidth: 1.8,
+                    color: color,
+                  )
+                : Transform.rotate(
+                    angle: progress * math.pi * 1.5,
+                    child: Icon(AppIcons.refresh, size: 15, color: color),
+                  ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: AppTypography.caption.copyWith(color: color),
+          ),
+        ],
       ),
     );
   }

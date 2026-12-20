@@ -133,7 +133,26 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
                       title: row.title.isEmpty ? row.kind : row.title,
                       truncateTitle: true,
                       subtitle: row.clock,
-                      trailing: Text('¥${row.amount.toStringAsFixed(2)}'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '¥${row.amount.toStringAsFixed(2)}',
+                            style: AppTypography.tabular(
+                              AppTypography.body.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppPalette.of(context).ink,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.xs),
+                          Icon(
+                            AppIcons.right,
+                            size: 14,
+                            color: AppPalette.of(context).subtle,
+                          ),
+                        ],
+                      ),
                       onTap: () => AppPageRoutes.push<void>(
                         context,
                         CampusCardRecordPage(record: row),
@@ -203,7 +222,11 @@ class _CampusCardRecordPageState extends ConsumerState<CampusCardRecordPage>
                   const SizedBox(height: AppSpace.md),
                   Text(
                     '¥${row.amount.toStringAsFixed(2)}',
-                    style: Theme.of(context).textTheme.headlineMedium,
+                    style: AppTypography.tabular(
+                      (Theme.of(context).textTheme.headlineMedium ??
+                              AppTypography.body)
+                          .copyWith(fontWeight: FontWeight.w600),
+                    ),
                   ),
                   const SizedBox(height: AppSpace.sm),
                   Text(
@@ -221,7 +244,15 @@ class _CampusCardRecordPageState extends ConsumerState<CampusCardRecordPage>
                 if (row.balance != null)
                   SettingsRow(
                     title: '交易后余额',
-                    trailing: Text('¥${row.balance!.toStringAsFixed(2)}'),
+                    trailing: Text(
+                      '¥${row.balance!.toStringAsFixed(2)}',
+                      style: AppTypography.tabular(
+                        AppTypography.body.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppPalette.of(context).ink,
+                        ),
+                      ),
+                    ),
                   ),
                 if (row.note.isNotEmpty &&
                     row.note != row.title &&
@@ -361,7 +392,11 @@ class _CampusCardBillsPageState extends ConsumerState<CampusCardBillsPage>
                     const SizedBox(height: AppSpace.sm),
                     Text(
                       '¥${categories!.fold<double>(0, (sum, r) => sum + r.amount).toStringAsFixed(2)}',
-                      style: Theme.of(context).textTheme.headlineMedium,
+                      style: AppTypography.tabular(
+                        (Theme.of(context).textTheme.headlineMedium ??
+                                AppTypography.body)
+                            .copyWith(fontWeight: FontWeight.w600),
+                      ),
                     ),
                     if (categories!.length > 1) ...[
                       const SizedBox(height: AppSpace.md),
@@ -398,7 +433,26 @@ class _CampusCardBillsPageState extends ConsumerState<CampusCardBillsPage>
                   for (final category in categories!)
                     SettingsRow(
                       title: category.name,
-                      trailing: Text('¥${category.amount.toStringAsFixed(2)}'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '¥${category.amount.toStringAsFixed(2)}',
+                            style: AppTypography.tabular(
+                              AppTypography.body.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppPalette.of(context).ink,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.xs),
+                          Icon(
+                            AppIcons.right,
+                            size: 14,
+                            color: AppPalette.of(context).subtle,
+                          ),
+                        ],
+                      ),
                       onTap: () => AppPageRoutes.push<void>(
                         context,
                         CampusCardCategoryPage(
@@ -415,7 +469,11 @@ class _CampusCardBillsPageState extends ConsumerState<CampusCardBillsPage>
               children: [
                 SettingsRow(
                   title: '全部账单',
-                  trailing: const Icon(AppIcons.right, size: 14),
+                  trailing: Icon(
+                    AppIcons.right,
+                    size: 14,
+                    color: AppPalette.of(context).subtle,
+                  ),
                   onTap: () => AppPageRoutes.push<void>(
                     context,
                     const CampusCardRecordsPage(kind: CardRecordKind.bills),
@@ -530,8 +588,28 @@ class _CampusCardCategoryPageState extends ConsumerState<CampusCardCategoryPage>
                   for (final row in rows!)
                     SettingsRow(
                       title: row.title.isEmpty ? row.kind : row.title,
+                      truncateTitle: true,
                       subtitle: row.time,
-                      trailing: Text('¥${row.amount.toStringAsFixed(2)}'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '¥${row.amount.toStringAsFixed(2)}',
+                            style: AppTypography.tabular(
+                              AppTypography.body.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppPalette.of(context).ink,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.xs),
+                          Icon(
+                            AppIcons.right,
+                            size: 14,
+                            color: AppPalette.of(context).subtle,
+                          ),
+                        ],
+                      ),
                       onTap: () => AppPageRoutes.push<void>(
                         context,
                         CampusCardRecordPage(record: row),

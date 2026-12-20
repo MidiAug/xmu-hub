@@ -167,40 +167,26 @@ class _HomeworkCoursePageState extends ConsumerState<HomeworkCoursePage> {
                       skipError: true,
                       skipLoadingOnReload: async.hasValue,
                       skipLoadingOnRefresh: async.hasValue,
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
-                      error: (e, _) => ListView(
+                      loading: () => const AppSkeletonList(),
+                      error: (e, _) => CustomScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: contentInsets + EdgeInsets.all(pageX),
-                        children: [
-                          Panel(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '拉取失败',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: p.ink,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  requestFailureMessage(e),
-                                  style: TextStyle(color: p.muted),
-                                ),
-                                const SizedBox(height: 12),
-                                FilledButton(
-                                  onPressed: () => ref
-                                      .read(
-                                        courseHomeworkProvider(
-                                          widget.courseId,
-                                        ).notifier,
-                                      )
-                                      .refresh(),
-                                  child: const Text('重试'),
-                                ),
-                              ],
+                        slivers: [
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: EmptyHint(
+                              icon: AppIcons.error,
+                              title: '拉取失败',
+                              detail: requestFailureMessage(e),
+                              action: AppButton(
+                                label: '重试',
+                                onPressed: () => ref
+                                    .read(
+                                      courseHomeworkProvider(
+                                        widget.courseId,
+                                      ).notifier,
+                                    )
+                                    .refresh(),
+                              ),
                             ),
                           ),
                         ],

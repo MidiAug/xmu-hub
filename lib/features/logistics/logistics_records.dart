@@ -95,15 +95,23 @@ class _LogisticsMessagesPageState extends ConsumerState<LogisticsMessagesPage>
   @override
   Widget build(BuildContext context) {
     watchIdentity();
+    final p = AppPalette.of(context);
     final useTouch = AppMobileUi.useTouchChrome(context);
     final viewport = AppPageViewport(
       maxWidth: AppLayout.readingMaxWidth,
       builder: (context, insets) => ListView(
         padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
         children: [
-          if (error != null) Text(error!),
-          if (rows.isEmpty && busy)
-            const Center(child: CircularProgressIndicator()),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.md),
+              child: AppErrorState(
+                message: error!,
+                busy: busy,
+                onRetry: load,
+              ),
+            ),
+          if (rows.isEmpty && busy) const AppSkeletonList(),
           if (rows.isEmpty && !busy && error == null)
             const EmptyHint(icon: AppIcons.notification, title: '暂无后勤消息'),
           if (rows.isNotEmpty)
@@ -116,8 +124,11 @@ class _LogisticsMessagesPageState extends ConsumerState<LogisticsMessagesPage>
                     title: row.title,
                     subtitle: row.time,
                     trailing: row.unread
-                        ? const Text('未读')
-                        : const Icon(AppIcons.right, size: 14),
+                        ? const AppStatusBadge(
+                            '未读',
+                            tone: AppStatusTone.accent,
+                          )
+                        : Icon(AppIcons.right, size: 14, color: p.subtle),
                     onTap: () async {
                       await AppPageRoutes.push<void>(
                         context,
@@ -166,6 +177,7 @@ class _LogisticsMessagePageState extends ConsumerState<LogisticsMessagePage>
   @override
   Widget build(BuildContext context) {
     watchIdentity();
+    final p = AppPalette.of(context);
     final m = widget.message;
     return SubpageScaffold(
       title: '消息详情',
@@ -174,16 +186,39 @@ class _LogisticsMessagePageState extends ConsumerState<LogisticsMessagePage>
         builder: (context, insets) => ListView(
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
-            Text(m.title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              m.time,
-              style: AppTypography.caption.copyWith(
-                color: AppPalette.of(context).muted,
+            Panel(
+              outlined: true,
+              padding: const EdgeInsets.all(AppSpace.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    m.title,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: p.ink,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    m.time,
+                    style: AppTypography.tabular(
+                      AppTypography.caption.copyWith(color: p.muted),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  Divider(height: 1, color: p.divider),
+                  const SizedBox(height: AppSpace.md),
+                  SelectableText(
+                    logisticsPlainText(m.content),
+                    style: AppTypography.body.copyWith(
+                      color: p.inkBody,
+                      height: 1.6,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: AppSpace.lg),
-            SelectableText(logisticsPlainText(m.content)),
             const SizedBox(height: AppSpace.lg),
             if (m.unread && !read && m.id.isNotEmpty)
               Align(
@@ -204,8 +239,19 @@ class _LogisticsMessagePageState extends ConsumerState<LogisticsMessagePage>
                   }),
                 ),
               ),
-            if (read) const Text('已读'),
-            if (error != null) Text(error!),
+            if (read)
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: AppStatusBadge('已读', tone: AppStatusTone.success),
+              ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.sm),
+                child: Text(
+                  error!,
+                  style: AppTypography.caption.copyWith(color: p.danger),
+                ),
+              ),
           ],
         ),
       ),
@@ -317,9 +363,16 @@ class _LogisticsFeedbackPageState extends ConsumerState<LogisticsFeedbackPage>
             ),
           ),
           const SizedBox(height: AppSpace.lg),
-          if (error != null) Text(error!),
-          if (rows.isEmpty && busy)
-            const Center(child: CircularProgressIndicator()),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.md),
+              child: AppErrorState(
+                message: error!,
+                busy: busy,
+                onRetry: load,
+              ),
+            ),
+          if (rows.isEmpty && busy) const AppSkeletonList(),
           if (rows.isEmpty && !busy && error == null)
             const EmptyHint(icon: AppIcons.document, title: '暂无反馈记录'),
           if (rows.isNotEmpty)
@@ -438,6 +491,7 @@ class _LogisticsFeedbackDetailPageState
   @override
   Widget build(BuildContext context) {
     watchIdentity();
+    final p = AppPalette.of(context);
     final f = latest ?? widget.feedback;
     return SubpageScaffold(
       title: '反馈详情',
@@ -447,16 +501,47 @@ class _LogisticsFeedbackDetailPageState
         builder: (context, insets) => ListView(
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
-            Text(f.title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              f.deleted ? '已删除' : '${f.type}\n${f.scope}',
-              style: TextStyle(color: AppPalette.of(context).muted),
+            Panel(
+              outlined: true,
+              padding: const EdgeInsets.all(AppSpace.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    f.title,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: p.ink,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  if (f.deleted)
+                    const AppStatusBadge('已删除', tone: AppStatusTone.neutral)
+                  else
+                    Text(
+                      '${f.type}\n${f.scope}',
+                      style: AppTypography.caption.copyWith(
+                        color: p.muted,
+                        height: 1.45,
+                      ),
+                    ),
+                  const SizedBox(height: AppSpace.md),
+                  Divider(height: 1, color: p.divider),
+                  const SizedBox(height: AppSpace.md),
+                  SelectableText(
+                    f.content,
+                    style: AppTypography.body.copyWith(
+                      color: p.inkBody,
+                      height: 1.6,
+                    ),
+                  ),
+                  if (f.images.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.md),
+                    LogisticsImages(paths: f.images),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: AppSpace.lg),
-            SelectableText(f.content),
-            const SizedBox(height: AppSpace.md),
-            LogisticsImages(paths: f.images),
             if (replies.isNotEmpty)
               SettingsSection(
                 header: '部门回复',
@@ -465,13 +550,44 @@ class _LogisticsFeedbackDetailPageState
                   for (final r in replies)
                     SettingsRow(
                       title: logisticsPlainText(r['replyUserName'] ?? '服务部门'),
-                      subtitle: logisticsPlainText(r['content']),
-                      subtitleWidget: Text('${r['createTime'] ?? ''}'),
+                      subtitleWidget: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SelectableText(
+                            logisticsPlainText(r['content']),
+                            style: AppTypography.body.copyWith(
+                              color: p.inkBody,
+                              height: 1.55,
+                            ),
+                          ),
+                          if ('${r['createTime'] ?? ''}'.trim().isNotEmpty) ...[
+                            const SizedBox(height: AppSpace.xs),
+                            Text(
+                              '${r['createTime'] ?? ''}'.trim(),
+                              style: AppTypography.tabular(
+                                AppTypography.caption.copyWith(color: p.muted),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                 ],
               ),
-            if (busy) const Center(child: CircularProgressIndicator()),
-            if (error != null) Text(error!),
+            if (busy)
+              const Padding(
+                padding: EdgeInsets.only(top: AppSpace.md),
+                child: AppSkeletonList(count: 2),
+              ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.md),
+                child: AppErrorState(
+                  message: error!,
+                  busy: busy,
+                  onRetry: load,
+                ),
+              ),
             if (!f.deleted)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.lg),

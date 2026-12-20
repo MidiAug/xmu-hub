@@ -281,6 +281,7 @@ class _AppUpdateSectionState extends State<AppUpdateSection> {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
     final update = _update;
     final checking = _controller.status == UpdateCheckStatus.checking;
     final status = switch (_phase) {
@@ -333,6 +334,8 @@ class _AppUpdateSectionState extends State<AppUpdateSection> {
                 child: CircularProgressIndicator(
                   value: _progress,
                   strokeWidth: 2,
+                  color: p.primary,
+                  backgroundColor: p.track,
                 ),
               )
             : const AppSettingsGlyph(AppSettingsGlyphKind.refreshCw),

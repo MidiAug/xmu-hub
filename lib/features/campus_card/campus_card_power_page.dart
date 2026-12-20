@@ -284,23 +284,12 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
                         ),
                         if (hasOtherSaved) ...[
                           const SizedBox(width: 2),
-                          Semantics(
-                            button: true,
-                            label: '修改宿舍',
-                            child: AppHoverSurface(
-                              outlined: false,
-                              backgroundColor: Colors.transparent,
-                              borderRadius: BorderRadius.circular(6),
-                              padding: const EdgeInsets.all(3),
-                              onTap: busy
-                                  ? null
-                                  : () => beginEditing(targetKind: kind),
-                              child: Icon(
-                                Icons.edit_outlined,
-                                size: 14,
-                                color: p.subtle,
-                              ),
-                            ),
+                          AppIconButton(
+                            tooltip: '修改宿舍',
+                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            onPressed: busy
+                                ? null
+                                : () => beginEditing(targetKind: kind),
                           ),
                         ],
                       ],
@@ -454,21 +443,24 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
           ],
         ),
         const SizedBox(height: AppSpace.lg),
-        Form(
-          key: form,
-          child: TextFormField(
-            controller: roomNumber,
-            enabled: !busy,
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: '房间号',
-              hintText: '例如0301',
+        Panel(
+          outlined: true,
+          child: Form(
+            key: form,
+            child: TextFormField(
+              controller: roomNumber,
+              enabled: !busy,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: '房间号',
+                hintText: '例如0301',
+              ),
+              onChanged: (_) => setState(() => resolved = null),
+              validator: (v) => RegExp(r'^\d{1,4}$').hasMatch(v?.trim() ?? '')
+                  ? null
+                  : '请输入房间号，最多四位数字',
             ),
-            onChanged: (_) => setState(() => resolved = null),
-            validator: (v) => RegExp(r'^\d{1,4}$').hasMatch(v?.trim() ?? '')
-                ? null
-                : '请输入房间号，最多四位数字',
           ),
         ),
         const SizedBox(height: AppSpace.lg),

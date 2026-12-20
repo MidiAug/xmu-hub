@@ -1,25 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/app/chrome.dart';
 
 class ScheduleStatusChip extends StatelessWidget {
   const ScheduleStatusChip({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: p.warning.withValues(alpha: .09),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        '待完善',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: p.warning,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      const AppStatusBadge('待完善', tone: AppStatusTone.warning);
 }

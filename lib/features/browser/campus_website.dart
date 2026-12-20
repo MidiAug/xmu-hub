@@ -31,5 +31,5 @@ Future<void> openCampusWebsite(
   try {
     if (await container.read(websiteExternalLauncherProvider)(url)) return;
   } catch (_) {}
-  if (context.mounted) AppToast.show(context, '无法打开网页');
+  if (context.mounted) AppToast.show(context, '无法打开网页', error: true);
 }

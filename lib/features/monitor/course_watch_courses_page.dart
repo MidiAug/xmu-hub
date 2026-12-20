@@ -98,23 +98,52 @@ class _CourseWatchCoursesPageState extends State<CourseWatchCoursesPage> {
     final p = AppPalette.of(context);
     final body = AppPageViewport(
       maxWidth: AppLayout.workspaceMaxWidth,
-      builder: (context, contentInsets) => LayoutBuilder(
-        builder: (context, bounds) => ListView(
-          padding: widget.embedded
-              ? const EdgeInsets.fromLTRB(20, 14, 20, 20)
-              : contentInsets + EdgeInsets.all(AppSpace.pageXOf(context)),
-          children: [
+      builder: (context, contentInsets) {
+        if (_courses == null && _error == null) {
+          return Padding(
+            padding: widget.embedded ? EdgeInsets.zero : contentInsets,
+            child: const AppSkeletonList(),
+          );
+        }
+        if (_courses == null && _error != null) {
+          return EmptyHint(
+            icon: AppIcons.error,
+            title: '读取失败',
+            detail: _error!,
+            action: AppButton(
+              label: '重新读取',
+              kind: AppButtonKind.secondary,
+              onPressed: _load,
+            ),
+          );
+        }
+        if (_courses?.isEmpty == true && _error == null) {
+          return const EmptyHint(
+            icon: AppIcons.calendar,
+            title: '暂无可关联的课程',
+            detail: '请先获取课表并查看一次畅课课程。',
+          );
+        }
+        return LayoutBuilder(
+          builder: (context, bounds) => ListView(
+            padding: widget.embedded
+                ? const EdgeInsets.fromLTRB(20, 14, 20, 20)
+                : contentInsets + EdgeInsets.all(AppSpace.pageXOf(context)),
+            children: [
               if (_error != null) ...[
                 Text(_error!, style: TextStyle(color: p.danger)),
-                TextButton(onPressed: _load, child: const Text('重新读取')),
-              ],
-              if (_courses == null && _error == null)
-                const Center(child: CircularProgressIndicator()),
-              if (_courses?.isEmpty == true)
-                Text(
-                  '暂无可关联的课程，请先获取课表并查看一次畅课课程。',
-                  style: TextStyle(color: p.muted),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppButton(
+                    label: '重新读取',
+                    kind: AppButtonKind.quiet,
+                    compact: true,
+                    onPressed: _load,
+                  ),
                 ),
+                const SizedBox(height: 12),
+              ],
               if (_courses?.isNotEmpty == true) ...[
                 Align(
                   alignment: Alignment.centerRight,
@@ -155,8 +184,9 @@ class _CourseWatchCoursesPageState extends State<CourseWatchCoursesPage> {
                 ],
             ],
           ),
-        ),
-      );
+        );
+      },
+    );
     if (widget.embedded) return body;
     return SubpageScaffold(title: '值守课程', body: body);
   }

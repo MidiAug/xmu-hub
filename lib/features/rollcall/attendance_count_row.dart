@@ -416,10 +416,8 @@ class _AttendanceCountRowState extends ConsumerState<AttendanceCountRow>
   }
 
   Widget _pauseButton(AppPalette p, {required bool compact}) {
-    final extent = compact
-        ? 28.0
-        : AppDensity.isTouch(context)
-        ? 44.0
+    final extent = AppMobileUi.useTouchChrome(context)
+        ? AppMobileUi.target
         : 28.0;
     return AppIconButton(
       tooltip: _manuallyPaused ? '继续刷新人数' : '暂停刷新人数',

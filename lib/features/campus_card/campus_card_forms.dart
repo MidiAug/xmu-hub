@@ -88,6 +88,7 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
   @override
   Widget build(BuildContext context) {
     watchSession();
+    final p = AppPalette.of(context);
     final room = widget.room;
     final canPay = campusCardCanPayOn(Theme.of(context).platform);
     return SubpageScaffold(
@@ -99,7 +100,7 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
         builder: (context, insets) => ListView(
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
-            if (room != null)
+            if (room != null) ...[
               SettingsSection(
                 padTop: false,
                 hasLeading: false,
@@ -120,47 +121,63 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
                   ),
                 ],
               ),
-            const SizedBox(height: AppSpace.md),
-            Form(
-              key: form,
-              child: TextFormField(
-                controller: amount,
-                enabled: !busy && order == null && !uncertain,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: '金额（元）',
-                  prefixText: '¥ ',
-                ),
-                validator: (v) => cardAmountCents(v ?? '') == null
-                    ? '请输入0.01至9999元，最多两位小数'
-                    : null,
-              ),
-            ),
-            const SizedBox(height: AppSpace.md),
-            if (order == null && !uncertain)
-              Wrap(
-                spacing: AppSpace.sm,
-                runSpacing: AppSpace.sm,
+              const SizedBox(height: AppSpace.md),
+            ],
+            Panel(
+              outlined: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final value in [20, 50, 100, 200])
-                    AppButton(
-                      label: '$value元',
-                      kind: AppButtonKind.secondary,
-                      compact: true,
-                      onPressed: busy
-                          ? null
-                          : () => setState(() => amount.text = '$value'),
+                  Form(
+                    key: form,
+                    child: TextFormField(
+                      controller: amount,
+                      enabled: !busy && order == null && !uncertain,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: '金额（元）',
+                        prefixText: '¥ ',
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      validator: (v) => cardAmountCents(v ?? '') == null
+                          ? '请输入0.01至9999元，最多两位小数'
+                          : null,
                     ),
+                  ),
+                  if (order == null && !uncertain) ...[
+                    const SizedBox(height: AppSpace.md),
+                    Wrap(
+                      spacing: AppSpace.sm,
+                      runSpacing: AppSpace.sm,
+                      children: [
+                        for (final value in [20, 50, 100, 200])
+                          AppButton(
+                            label: '$value元',
+                            kind: amount.text.trim() == '$value'
+                                ? AppButtonKind.primary
+                                : AppButtonKind.secondary,
+                            compact: true,
+                            onPressed: busy
+                                ? null
+                                : () => setState(() => amount.text = '$value'),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
+            ),
             const SizedBox(height: AppSpace.lg),
             if (error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.md),
-                child: Text(error!),
+                child: Text(
+                  error!,
+                  style: AppTypography.caption.copyWith(color: p.danger),
+                ),
               ),
             Align(
               alignment: Alignment.centerLeft,
@@ -316,6 +333,7 @@ class _CampusCardSecurityPageState extends ConsumerState<CampusCardSecurityPage>
   @override
   Widget build(BuildContext context) {
     watchSession();
+    final p = AppPalette.of(context);
     final snapshot = ref.watch(campusCardInfoProvider);
     final info = snapshot.isReloading ? null : snapshot.valueOrNull;
     return SubpageScaffold(
@@ -364,39 +382,54 @@ class _CampusCardSecurityPageState extends ConsumerState<CampusCardSecurityPage>
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(labelText: '确认新密码'),
-                        validator: (v) =>
-                            v == password.text && cardPassword(v) == null
-                            ? null
-                            : '两次输入的密码不一致',
+                        validator: (v) {
+                          final err = cardPassword(v);
+                          if (err != null) return err;
+                          return v == password.text ? null : '两次输入的密码不一致';
+                        },
                       ),
                       const SizedBox(height: AppSpace.md),
-                      TextFormField(
-                        controller: code,
-                        enabled: !busy && !uncertain,
-                        keyboardType: TextInputType.number,
-                        autofillHints: const [AutofillHints.oneTimeCode],
-                        decoration: const InputDecoration(labelText: '短信验证码'),
-                        validator: cardRequired,
-                      ),
-                      const SizedBox(height: AppSpace.sm),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: AppButton(
-                          label: remaining > 0 ? '$remaining秒后重发' : '发送验证码',
-                          kind: AppButtonKind.secondary,
-                          compact: true,
-                          busy: busy,
-                          onPressed: remaining > 0 || uncertain
-                              ? null
-                              : sendCode,
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: code,
+                              enabled: !busy && !uncertain,
+                              keyboardType: TextInputType.number,
+                              autofillHints: const [AutofillHints.oneTimeCode],
+                              decoration: const InputDecoration(
+                                labelText: '短信验证码',
+                              ),
+                              validator: cardRequired,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.sm),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: AppButton(
+                              label: remaining > 0 ? '$remaining秒后重发' : '发送验证码',
+                              kind: AppButtonKind.secondary,
+                              compact: true,
+                              busy: busy,
+                              onPressed: remaining > 0 || uncertain
+                                  ? null
+                                  : sendCode,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                     const SizedBox(height: AppSpace.lg),
                     if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: AppSpace.md),
-                        child: Text(error!),
+                        child: Text(
+                          error!,
+                          style: AppTypography.caption.copyWith(
+                            color: p.danger,
+                          ),
+                        ),
                       ),
                     Align(
                       alignment: Alignment.centerLeft,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/network/request_failure.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
 import 'package:xmu_hub/core/session/session_credential.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
@@ -65,7 +66,7 @@ class _AssistRollcallHubPageState extends ConsumerState<AssistRollcallHubPage> {
       if (!mounted) return;
       setState(() {
         _ready = true;
-        _bootError = '$e';
+        _bootError = requestFailureMessage(e);
       });
     }
   }
@@ -94,31 +95,21 @@ class _AssistRollcallHubPageState extends ConsumerState<AssistRollcallHubPage> {
           ),
       ],
       body: !_ready
-          ? const Center(child: CircularProgressIndicator())
+          ? const AppSkeletonList()
           : _bootError != null
-          ? Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '无法加载协助会话',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: p.ink),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(_bootError!, style: TextStyle(color: p.muted)),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () {
-                      setState(() {
-                        _ready = false;
-                        _bootError = null;
-                      });
-                      _bootstrap();
-                    },
-                    child: const Text('重试'),
-                  ),
-                ],
+          ? EmptyHint(
+              icon: AppIcons.error,
+              title: '无法加载协助会话',
+              detail: _bootError!,
+              action: AppButton(
+                label: '重试',
+                onPressed: () {
+                  setState(() {
+                    _ready = false;
+                    _bootError = null;
+                  });
+                  _bootstrap();
+                },
               ),
             )
           : AppPageViewport(

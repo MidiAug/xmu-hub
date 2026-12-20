@@ -84,10 +84,21 @@ class _CampusCardDetailPageState extends ConsumerState<CampusCardDetailPage>
                     SettingsRow(title: '卡片类型', subtitle: info.cardName),
                   SettingsRow(
                     title: '挂失状态',
-                    subtitle: info.lost ? '已挂失' : '未挂失',
+                    trailing: AppStatusBadge(
+                      info.lost ? '已挂失' : '未挂失',
+                      tone: info.lost
+                          ? AppStatusTone.danger
+                          : AppStatusTone.success,
+                    ),
                   ),
                   if (info.frozen)
-                    const SettingsRow(title: '冻结状态', subtitle: '已冻结'),
+                    const SettingsRow(
+                      title: '冻结状态',
+                      trailing: AppStatusBadge(
+                        '已冻结',
+                        tone: AppStatusTone.warning,
+                      ),
+                    ),
                   if (info.expiryDate.isNotEmpty)
                     SettingsRow(
                       title: '有效期',
@@ -103,6 +114,12 @@ class _CampusCardDetailPageState extends ConsumerState<CampusCardDetailPage>
                       title: '电费账户余额',
                       trailing: Text(
                         '¥${info.electricityYuan.toStringAsFixed(2)}',
+                        style: AppTypography.tabular(
+                          AppTypography.body.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppPalette.of(context).ink,
+                          ),
+                        ),
                       ),
                     ),
                 ],
@@ -114,6 +131,8 @@ class _CampusCardDetailPageState extends ConsumerState<CampusCardDetailPage>
               ),
             if (error != null)
               AppErrorState(message: error!, onRetry: load, busy: busy),
+            if (info == null && accounts.isEmpty && !busy && error == null)
+              const EmptyHint(icon: AppIcons.serviceCard, title: '暂无卡片信息'),
             if (accounts.isNotEmpty)
               SettingsSection(
                 header: '其他账户',
@@ -122,7 +141,15 @@ class _CampusCardDetailPageState extends ConsumerState<CampusCardDetailPage>
                   for (final row in accounts)
                     SettingsRow(
                       title: row.name,
-                      trailing: Text('¥${row.balance.toStringAsFixed(2)}'),
+                      trailing: Text(
+                        '¥${row.balance.toStringAsFixed(2)}',
+                        style: AppTypography.tabular(
+                          AppTypography.body.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppPalette.of(context).ink,
+                          ),
+                        ),
+                      ),
                     ),
                 ],
               ),

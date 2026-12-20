@@ -293,6 +293,7 @@ class _LogisticsRepairFormState extends ConsumerState<LogisticsRepairForm>
   @override
   Widget build(BuildContext context) {
     watchIdentity();
+    final p = AppPalette.of(context);
     final body = AppPageViewport(
       maxWidth: AppLayout.readingMaxWidth,
       builder: (context, insets) => ListView(
@@ -301,9 +302,15 @@ class _LogisticsRepairFormState extends ConsumerState<LogisticsRepairForm>
             : insets + EdgeInsets.all(AppSpace.pageXOf(context)),
         children: [
             if (areas == null) ...[
-              if (busy) const Center(child: CircularProgressIndicator()),
-              if (error != null) Text(error!),
-              if (!busy) AppButton(label: '重新读取报修选项', onPressed: load),
+              if (busy)
+                const AppSkeletonList(count: 3)
+              else if (error != null)
+                AppErrorState(message: error!, busy: busy, onRetry: load)
+              else
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppButton(label: '重新读取报修选项', onPressed: load),
+                ),
             ] else
               Form(
                 key: formKey,
@@ -430,44 +437,63 @@ class _LogisticsRepairFormState extends ConsumerState<LogisticsRepairForm>
                       ],
                     ),
                     const SizedBox(height: AppSpace.md),
-                    SettingsRow(
-                      title: '故障数量',
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AppIconButton(
-                            tooltip: '减少数量',
-                            icon: const Icon(AppIcons.subtract),
-                            onPressed: !busy && quantity > 1
-                                ? () => setState(() => quantity--)
-                                : null,
+                    SettingsSection(
+                      padTop: false,
+                      hasLeading: false,
+                      children: [
+                        SettingsRow(
+                          title: '故障数量',
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AppIconButton(
+                                tooltip: '减少数量',
+                                icon: const Icon(AppIcons.subtract),
+                                onPressed: !busy && quantity > 1
+                                    ? () => setState(() => quantity--)
+                                    : null,
+                              ),
+                              SizedBox(
+                                width: 32,
+                                child: Center(
+                                  child: Text(
+                                    '$quantity',
+                                    style: AppTypography.tabular(
+                                      AppTypography.body.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        color: p.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              AppIconButton(
+                                tooltip: '增加数量',
+                                icon: const Icon(AppIcons.add),
+                                onPressed: busy
+                                    ? null
+                                    : () => setState(() => quantity++),
+                              ),
+                            ],
                           ),
-                          Text('$quantity'),
-                          AppIconButton(
-                            tooltip: '增加数量',
-                            icon: const Icon(AppIcons.add),
-                            onPressed: busy
+                        ),
+                        AppCheckboxRow(
+                          value: publish,
+                          label: '公开展示这条报修',
+                          onChanged: busy
+                              ? null
+                              : (v) => setState(() => publish = v),
+                        ),
+                        if (settings['014'] == '1')
+                          AppCheckboxRow(
+                            value: unattended,
+                            label: '允许故障地点无人时维修',
+                            onChanged: busy
                                 ? null
-                                : () => setState(() => quantity++),
+                                : (v) => setState(() => unattended = v),
                           ),
-                        ],
-                      ),
+                      ],
                     ),
-                    AppCheckboxRow(
-                      value: publish,
-                      label: '公开展示这条报修',
-                      onChanged: busy
-                          ? null
-                          : (v) => setState(() => publish = v),
-                    ),
-                    if (settings['014'] == '1')
-                      AppCheckboxRow(
-                        value: unattended,
-                        label: '允许故障地点无人时维修',
-                        onChanged: busy
-                            ? null
-                            : (v) => setState(() => unattended = v),
-                      ),
                     const SizedBox(height: AppSpace.md),
                     LogisticsAttachments(
                       files: files,
@@ -479,7 +505,12 @@ class _LogisticsRepairFormState extends ConsumerState<LogisticsRepairForm>
                     if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: AppSpace.md),
-                        child: Text(error!),
+                        child: Text(
+                          error!,
+                          style: AppTypography.caption.copyWith(
+                            color: p.danger,
+                          ),
+                        ),
                       ),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -665,6 +696,7 @@ class _LogisticsFeedbackFormState extends ConsumerState<LogisticsFeedbackForm>
   @override
   Widget build(BuildContext context) {
     watchIdentity();
+    final p = AppPalette.of(context);
     final body = AppPageViewport(
       maxWidth: AppLayout.readingMaxWidth,
       builder: (context, insets) => ListView(
@@ -673,26 +705,34 @@ class _LogisticsFeedbackFormState extends ConsumerState<LogisticsFeedbackForm>
             : insets + EdgeInsets.all(AppSpace.pageXOf(context)),
         children: [
             if (scopes == null) ...[
-              if (busy) const Center(child: CircularProgressIndicator()),
-              if (error != null) Text(error!),
-              if (!busy) AppButton(label: '重新读取反馈选项', onPressed: load),
+              if (busy)
+                const AppSkeletonList(count: 3)
+              else if (error != null)
+                AppErrorState(message: error!, busy: busy, onRetry: load)
+              else
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppButton(label: '重新读取反馈选项', onPressed: load),
+                ),
             ] else
               Form(
                 key: formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AppSegmentedControl<LogisticsChoice>(
-                      segments: [
-                        for (final option in types)
-                          AppSegment(value: option, label: option.leafName),
-                      ],
-                      value: type!,
-                      enabled: !busy,
-                      expanded: true,
-                      onChanged: (value) => setState(() => type = value),
-                    ),
-                    const SizedBox(height: AppSpace.lg),
+                    if (types.isNotEmpty && type != null) ...[
+                      AppSegmentedControl<LogisticsChoice>(
+                        segments: [
+                          for (final option in types)
+                            AppSegment(value: option, label: option.leafName),
+                        ],
+                        value: type!,
+                        enabled: !busy,
+                        expanded: true,
+                        onChanged: (value) => setState(() => type = value),
+                      ),
+                      const SizedBox(height: AppSpace.lg),
+                    ],
                     SettingsSection(
                       padTop: false,
                       hasLeading: false,
@@ -764,12 +804,18 @@ class _LogisticsFeedbackFormState extends ConsumerState<LogisticsFeedbackForm>
                         validator: logisticsPhone,
                       ),
                     ),
-                    AppCheckboxRow(
-                      value: accept,
-                      label: '接受电话沟通',
-                      onChanged: busy
-                          ? null
-                          : (v) => setState(() => accept = v),
+                    SettingsSection(
+                      padTop: false,
+                      hasLeading: false,
+                      children: [
+                        AppCheckboxRow(
+                          value: accept,
+                          label: '接受电话沟通',
+                          onChanged: busy
+                              ? null
+                              : (v) => setState(() => accept = v),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppSpace.md),
                     LogisticsAttachments(
@@ -783,7 +829,12 @@ class _LogisticsFeedbackFormState extends ConsumerState<LogisticsFeedbackForm>
                     if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: AppSpace.md),
-                        child: Text(error!),
+                        child: Text(
+                          error!,
+                          style: AppTypography.caption.copyWith(
+                            color: p.danger,
+                          ),
+                        ),
                       ),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -898,6 +949,7 @@ class _LogisticsEvaluationPageState
   @override
   Widget build(BuildContext context) {
     watchIdentity();
+    final p = AppPalette.of(context);
     return SubpageScaffold(
       title: '维修评价',
       isBusy: () => busy,
@@ -907,40 +959,89 @@ class _LogisticsEvaluationPageState
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
             if (fields == null) ...[
-              if (busy) const Center(child: CircularProgressIndicator()),
-              if (error != null) Text(error!),
-              if (!busy) AppButton(label: '重新读取评价选项', onPressed: load),
+              if (busy)
+                const AppSkeletonList(count: 3)
+              else if (error != null)
+                AppErrorState(message: error!, busy: busy, onRetry: load)
+              else
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppButton(label: '重新读取评价选项', onPressed: load),
+                ),
             ] else ...[
-              for (final field in fields!)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${field['name']}',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      Wrap(
-                        children: [
-                          for (var star = 1; star <= 5; star++)
-                            AppIconButton(
-                              tooltip: '${field['name']} $star星',
-                              active: (field['star'] as int) >= star,
-                              icon: Icon(
-                                (field['star'] as int) >= star
-                                    ? Icons.star_rounded
-                                    : Icons.star_border_rounded,
+              Panel(
+                outlined: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < fields!.length; i++) ...[
+                      if (i > 0) ...[
+                        const SizedBox(height: AppSpace.sm),
+                        Divider(height: 1, color: p.divider),
+                        const SizedBox(height: AppSpace.sm),
+                      ],
+                      Builder(
+                        builder: (context) {
+                          final field = fields![i];
+                          final currentStar = field['star'] as int;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${field['name']}',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleSmall,
+                                    ),
+                                  ),
+                                  Text(
+                                    '$currentStar/5',
+                                    style: AppTypography.tabular(
+                                      AppTypography.caption.copyWith(
+                                        color: currentStar > 0
+                                            ? p.warning
+                                            : p.muted,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              onPressed: busy
-                                  ? null
-                                  : () => setState(() => field['star'] = star),
-                            ),
-                        ],
+                              const SizedBox(height: AppSpace.xs),
+                              Wrap(
+                                children: [
+                                  for (var star = 1; star <= 5; star++)
+                                    AppIconButton(
+                                      tooltip: '${field['name']} $star星',
+                                      active: currentStar >= star,
+                                      icon: Icon(
+                                        currentStar >= star
+                                            ? Icons.star_rounded
+                                            : Icons.star_border_rounded,
+                                        color: currentStar >= star
+                                            ? p.warning
+                                            : p.subtle,
+                                      ),
+                                      onPressed: busy
+                                          ? null
+                                          : () => setState(
+                                              () => field['star'] = star,
+                                            ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ],
-                  ),
+                  ],
                 ),
+              ),
+              const SizedBox(height: AppSpace.md),
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.md),
                 child: TextFormField(
@@ -956,20 +1057,36 @@ class _LogisticsEvaluationPageState
                   maxLength: 200,
                 ),
               ),
-              for (final label in labels)
-                AppCheckboxRow(
-                  value: selected.contains(label.label),
-                  label: label.label,
-                  onChanged: busy
-                      ? null
-                      : (v) => setState(
-                          () => v == true
-                              ? selected.add(label.label)
-                              : selected.remove(label.label),
-                        ),
+              if (labels.isNotEmpty) ...[
+                SettingsSection(
+                  padTop: false,
+                  hasLeading: false,
+                  children: [
+                    for (final label in labels)
+                      AppCheckboxRow(
+                        value: selected.contains(label.label),
+                        label: label.label,
+                        onChanged: busy
+                            ? null
+                            : (v) => setState(
+                                () => v == true
+                                    ? selected.add(label.label)
+                                    : selected.remove(label.label),
+                              ),
+                      ),
+                  ],
                 ),
-              if (error != null) Text(error!),
-              const SizedBox(height: AppSpace.md),
+                const SizedBox(height: AppSpace.md),
+              ],
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                  child: Text(
+                    error!,
+                    style: AppTypography.caption.copyWith(color: p.danger),
+                  ),
+                ),
+              const SizedBox(height: AppSpace.xs),
               Align(
                 alignment: Alignment.centerLeft,
                 child: AppButton(

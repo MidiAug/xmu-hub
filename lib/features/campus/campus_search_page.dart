@@ -550,20 +550,43 @@ class _FeatureHelpPage extends StatelessWidget {
   const _FeatureHelpPage({required this.entry});
   final CampusSearchEntry entry;
   @override
-  Widget build(BuildContext context) => SubpageScaffold(
-    title: '${entry.title}使用说明',
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text(entry.help, style: const TextStyle(fontSize: 15, height: 1.8)),
-        const SizedBox(height: 24),
-        FilledButton(
-          onPressed: () => AppPageRoutes.push(context, entry.page!(context)),
-          child: const Text('打开功能'),
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return SubpageScaffold(
+      title: '${entry.title}使用说明',
+      body: AppPageViewport(
+        maxWidth: AppLayout.readingMaxWidth,
+        builder: (context, insets) => ListView(
+          padding:
+              EdgeInsets.fromLTRB(
+                AppSpace.pageXOf(context),
+                AppSpace.md,
+                AppSpace.pageXOf(context),
+                AppSpace.xl,
+              ) +
+              insets,
+          children: [
+            Panel(
+              outlined: true,
+              padding: const EdgeInsets.all(AppSpace.lg),
+              child: Text(
+                entry.help,
+                style: AppTypography.body.copyWith(
+                  color: p.inkBody,
+                  height: 1.7,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpace.lg),
+            AppButton(
+              label: '打开功能',
+              onPressed: () => AppPageRoutes.push(context, entry.page!(context)),
+            ),
+          ],
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _QuickSearchGrid extends StatelessWidget {

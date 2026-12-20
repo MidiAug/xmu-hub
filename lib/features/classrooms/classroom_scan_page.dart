@@ -74,6 +74,7 @@ class _ScanState extends ConsumerState<ClassroomScanPage>
   @override
   Widget build(BuildContext context) {
     watchSession();
+    final palette = AppPalette.of(context);
     final p = Theme.of(context).platform;
     return SubpageScaffold(
       title: '扫一扫',
@@ -82,24 +83,29 @@ class _ScanState extends ConsumerState<ClassroomScanPage>
         builder: (context, insets) => ListView(
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
-            if (camera != null)
-              SizedBox(
-                height: 320,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    MobileScanner(
-                      controller: camera!,
-                      onDetect: (c) {
-                        for (final b in c.barcodes) {
-                          if (b.rawValue != null) open(b.rawValue!);
-                        }
-                      },
-                    ),
-                    const QrScanFrame(),
-                  ],
+            if (camera != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadii.card),
+                child: SizedBox(
+                  height: 320,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      MobileScanner(
+                        controller: camera!,
+                        onDetect: (c) {
+                          for (final b in c.barcodes) {
+                            if (b.rawValue != null) open(b.rawValue!);
+                          }
+                        },
+                      ),
+                      const QrScanFrame(),
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(height: AppSpace.md),
+            ],
             if (p == TargetPlatform.android || p == TargetPlatform.iOS)
               AppButton(
                 label: '打开摄像头',
@@ -120,9 +126,20 @@ class _ScanState extends ConsumerState<ClassroomScanPage>
               controller: text,
               decoration: const InputDecoration(labelText: '教室二维码内容'),
             ),
-            if (error != null) Text(error!),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.sm),
+                child: Text(
+                  error!,
+                  style: AppTypography.caption.copyWith(color: palette.danger),
+                ),
+              ),
             const SizedBox(height: AppSpace.md),
-            AppButton(label: '识别教室', onPressed: () => open(text.text)),
+            AppButton(
+              label: '识别教室',
+              kind: AppButtonKind.secondary,
+              onPressed: () => open(text.text),
+            ),
           ],
         ),
       ),

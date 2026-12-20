@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_switch.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/pull_to_refresh.dart';
@@ -64,9 +65,12 @@ class _NoticesPageState extends ConsumerState<NoticesPage> {
   }
 
   Future<void> _openSourceManager() async {
-    await showDialog<void>(
+    await showAppAdaptiveModal<void>(
       context: context,
-      builder: (dialogContext) => const _NoticeSourceManagerDialog(),
+      title: '订阅源管理',
+      subtitle: '选择关注的校级与学院公开通知官网，至少保留一个来源。',
+      desktopMaxWidth: 480,
+      builder: (_) => const _NoticeSourceManagerDialog(),
     );
   }
 
@@ -673,110 +677,95 @@ class _NoticeSourceManagerDialog extends ConsumerWidget {
         .where((s) => s.category == NoticeSourceCategory.college)
         .toList();
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      insetPadding: const EdgeInsets.all(AppSpace.lg),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480, maxHeight: 620),
-        child: Panel(
-          padding: const EdgeInsets.all(AppSpace.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '订阅源管理',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                  AppSheetCloseButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                '选择关注的校级与学院公开通知官网，至少保留一个来源。',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: p.muted),
-              ),
-              const SizedBox(height: AppSpace.md),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SettingsSection(
-                        header: '校级官网',
-                        padTop: false,
-                        hasLeading: false,
-                        children: [
-                          for (final source in universitySources)
-                            SettingsRow(
-                              title: source.title,
-                              subtitle: Uri.parse(source.baseUrl).host,
-                              trailing: Switch.adaptive(
-                                value: subscribed.contains(source.id),
-                                onChanged: (_) =>
-                                    controller.toggleSource(source.id),
-                              ),
-                              onTap: () => controller.toggleSource(source.id),
-                            ),
-                        ],
-                      ),
-                      SettingsSection(
-                        header: '学院官网',
-                        hasLeading: false,
-                        children: [
-                          for (final source in collegeSources)
-                            SettingsRow(
-                              title: source.title,
-                              subtitle: Uri.parse(source.baseUrl).host,
-                              trailing: Switch.adaptive(
-                                value: subscribed.contains(source.id),
-                                onChanged: (_) =>
-                                    controller.toggleSource(source.id),
-                              ),
-                              onTap: () => controller.toggleSource(source.id),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+    void handleToggle(NoticeSource source) {
+      if (subscribed.contains(source.id) && subscribed.length <= 1) {
+        AppToast.show(context, '至少保留一个订阅源');
+        return;
+      }
+      controller.toggleSource(source.id);
+    }
+
+    SettingsRow buildSourceRow(NoticeSource source) {
+      final isSelected = subscribed.contains(source.id);
+      final isLastActive = isSelected && subscribed.length <= 1;
+      return SettingsRow(
+        title: source.title,
+        subtitle: Uri.parse(source.baseUrl).host,
+        trailing: AppSwitch(
+          value: isSelected,
+          onChanged: isLastActive ? null : (_) => handleToggle(source),
+        ),
+        onTap: () => handleToggle(source),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.lg,
+              AppSpace.md,
+              AppSpace.lg,
+              AppSpace.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SettingsSection(
+                  header: '校级官网',
+                  padTop: false,
+                  hasLeading: false,
+                  children: [
+                    for (final source in universitySources)
+                      buildSourceRow(source),
+                  ],
                 ),
-              ),
-              const SizedBox(height: AppSpace.md),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  AppButton(
-                    label: '恢复默认',
-                    kind: AppButtonKind.quiet,
-                    compact: true,
-                    onPressed: () => controller.resetToDefault(),
-                  ),
-                  const SizedBox(width: AppSpace.sm),
-                  AppButton(
-                    label: '完成',
-                    kind: AppButtonKind.primary,
-                    compact: true,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-            ],
+                SettingsSection(
+                  header: '学院官网',
+                  hasLeading: false,
+                  children: [
+                    for (final source in collegeSources)
+                      buildSourceRow(source),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-      ),
+        Divider(height: 1, thickness: 1, color: p.divider),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.lg,
+              AppSpace.sm,
+              AppSpace.lg,
+              AppSpace.md,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                AppButton(
+                  label: '恢复默认',
+                  kind: AppButtonKind.quiet,
+                  compact: true,
+                  onPressed: () => controller.resetToDefault(),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                AppButton(
+                  label: '完成',
+                  kind: AppButtonKind.primary,
+                  compact: true,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

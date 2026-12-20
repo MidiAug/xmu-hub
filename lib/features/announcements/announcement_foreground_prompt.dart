@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
@@ -112,20 +113,24 @@ class _AnnouncementForegroundPromptState
       builder: (dialogContext) {
         final p = AppPalette.of(dialogContext);
         final isWarning = item.level == AnnouncementLevel.warning;
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
+        final maxHeight =
+            (MediaQuery.sizeOf(dialogContext).height -
+                    MediaQuery.paddingOf(dialogContext).vertical -
+                    AppSpace.lg * 2)
+                .clamp(240.0, 640.0);
+        return AppDialogFrame(
+          maxWidth: 440,
           insetPadding: const EdgeInsets.all(AppSpace.lg),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Panel(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: Padding(
               padding: const EdgeInsets.all(AppSpace.lg),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Icon(
                         isWarning ? AppIcons.error : AppIcons.info,
@@ -165,30 +170,33 @@ class _AnnouncementForegroundPromptState
                     ),
                   ),
                   const SizedBox(height: AppSpace.lg),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      if (actionUri != null) ...[
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Wrap(
+                      spacing: AppSpace.sm,
+                      runSpacing: AppSpace.sm,
+                      alignment: WrapAlignment.end,
+                      children: [
+                        if (actionUri != null)
+                          AppButton(
+                            label: actionLabel,
+                            kind: AppButtonKind.secondary,
+                            onPressed: () async {
+                              Navigator.of(dialogContext).pop();
+                              await openCampusWebsite(
+                                dialogHostContext,
+                                title: item.title,
+                                url: actionUri,
+                              );
+                            },
+                          ),
                         AppButton(
-                          label: actionLabel,
-                          kind: AppButtonKind.secondary,
-                          onPressed: () async {
-                            Navigator.of(dialogContext).pop();
-                            await openCampusWebsite(
-                              dialogHostContext,
-                              title: item.title,
-                              url: actionUri,
-                            );
-                          },
+                          label: '我知道了',
+                          kind: AppButtonKind.primary,
+                          onPressed: () => Navigator.of(dialogContext).pop(),
                         ),
-                        const SizedBox(width: AppSpace.sm),
                       ],
-                      AppButton(
-                        label: '我知道了',
-                        kind: AppButtonKind.primary,
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),

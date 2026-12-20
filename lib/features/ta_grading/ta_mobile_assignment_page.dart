@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/app/shell_tab_scope.dart';
 import 'package:xmu_hub/core/network/request_failure.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
@@ -116,14 +117,20 @@ class _TaMobileAssignmentPageState extends ConsumerState<TaMobileAssignmentPage>
       return SubpageScaffold(
         title: '助教作业',
         onBack: () => Navigator.of(context).maybePop(),
-        body: const Center(child: Text('账号已变更，请返回重新查看')),
+        body: const EmptyHint(
+          icon: AppIcons.person,
+          title: '账号已变更，请返回重新查看',
+        ),
       );
     }
     if (!_repository.active) {
       return SubpageScaffold(
         title: '助教作业',
         onBack: () => Navigator.of(context).maybePop(),
-        body: const Center(child: Text('请返回重新打开作业')),
+        body: const EmptyHint(
+          icon: AppIcons.homework,
+          title: '请返回重新打开作业',
+        ),
       );
     }
     return PopScope(
@@ -144,24 +151,21 @@ class _TaMobileAssignmentPageState extends ConsumerState<TaMobileAssignmentPage>
           future: _loading,
           builder: (context, snapshot) {
             if (snapshot.hasError && !_ready) {
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(requestFailureMessage(snapshot.error)),
-                    AppButton(
-                      label: '重新加载',
-                      kind: AppButtonKind.secondary,
-                      onPressed: () => setState(() {
-                        _loading = _load();
-                      }),
-                    ),
-                  ],
+              return EmptyHint(
+                icon: AppIcons.error,
+                title: '加载失败',
+                detail: requestFailureMessage(snapshot.error),
+                action: AppButton(
+                  label: '重新加载',
+                  kind: AppButtonKind.secondary,
+                  onPressed: () => setState(() {
+                    _loading = _load();
+                  }),
                 ),
               );
             }
             if (!snapshot.hasData && !_ready) {
-              return const Center(child: CircularProgressIndicator());
+              return const AppSkeletonList();
             }
             final students =
                 {
@@ -175,11 +179,28 @@ class _TaMobileAssignmentPageState extends ConsumerState<TaMobileAssignmentPage>
                               (_submission == 1) == s.submitted),
                     )
                     .toList();
-            return Material(
-              color: Colors.transparent,
-              child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                itemCount: students.length + 2,
+            return AppPageViewport(
+              maxWidth: AppLayout.workspaceMaxWidth,
+              builder: (context, contentInsets) => AppPullToRefresh(
+                color: p.primary,
+                onRefresh: () async {
+                  final next = _load();
+                  setState(() => _loading = next);
+                  await next;
+                },
+                child: Material(
+                  color: Colors.transparent,
+                  child: ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding:
+                        contentInsets +
+                        EdgeInsets.fromLTRB(
+                          16,
+                          4,
+                          16,
+                          24 + MediaQuery.paddingOf(context).bottom,
+                        ),
+                    itemCount: students.length + 2,
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     final pending = (_summary.submitted - _summary.graded)
@@ -269,9 +290,9 @@ class _TaMobileAssignmentPageState extends ConsumerState<TaMobileAssignmentPage>
                   }
                   if (index == students.length + 1) {
                     return students.isEmpty
-                        ? const Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Center(child: Text('没有匹配的学生')),
+                        ? const EmptyHint(
+                            icon: AppIcons.search,
+                            title: '没有匹配的学生',
                           )
                         : Padding(
                             padding: const EdgeInsets.only(top: 16),
@@ -290,6 +311,8 @@ class _TaMobileAssignmentPageState extends ConsumerState<TaMobileAssignmentPage>
                     isLast: index == students.length,
                   );
                 },
+              ),
+            ),
               ),
             );
           },

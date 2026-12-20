@@ -516,24 +516,22 @@ class TaFailureView extends StatelessWidget {
   final Object error;
   final VoidCallback retry;
   @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          error is StateError && (error as StateError).message == '请先登录'
-              ? '请先登录后查看助教课程'
-              : error is FormatException
-              ? (error as FormatException).message
-              : requestFailureMessage(error),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton(
-          style: AppControlStyle.inlineOutlined(context),
-          onPressed: retry,
-          child: const Text('重试'),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final message =
+        error is StateError && (error as StateError).message == '请先登录'
+        ? '请先登录后查看助教课程'
+        : error is FormatException
+        ? (error as FormatException).message
+        : requestFailureMessage(error);
+    return EmptyHint(
+      icon: AppIcons.error,
+      title: '加载失败',
+      detail: message,
+      action: AppButton(
+        label: '重试',
+        kind: AppButtonKind.secondary,
+        onPressed: retry,
+      ),
+    );
+  }
 }

@@ -167,14 +167,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
                       ),
                     ),
                   ),
-                  Transform.translate(
-                    offset: const Offset(8, 0),
-                    child: AppIconButton(
-                      tooltip: '关闭',
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: Icon(AppIcons.close, size: 16, color: p.muted),
-                    ),
-                  ),
+                  const AppSheetCloseButton(tooltip: '关闭'),
                 ],
               ),
               const SizedBox(height: 4),
@@ -235,9 +228,36 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: TextStyle(color: p.danger, fontSize: 13, height: 1.35),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.sm + 2,
+                    vertical: AppSpace.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.dangerSoft,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: p.dangerRim),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Icon(AppIcons.error, size: 16, color: p.danger),
+                      ),
+                      const SizedBox(width: AppSpace.xs),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: TextStyle(
+                            color: p.danger,
+                            fontSize: 13,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
               const SizedBox(height: 20),

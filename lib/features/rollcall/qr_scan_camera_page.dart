@@ -177,52 +177,57 @@ class _QrScanCameraPageState extends State<QrScanCameraPage> {
                             },
                           ),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: p.scannerInk,
-                                  backgroundColor: p.scannerControl,
-                                  side: BorderSide(
-                                    color: p.scannerInk.withValues(alpha: .5),
-                                  ),
-                                  minimumSize: const Size(144, 44),
-                                  shape: const StadiumBorder(),
-                                ),
-                                onPressed: () async {
-                                  try {
-                                    await _controller.toggleTorch();
-                                  } catch (e, st) {
-                                    AppLog.logAppError(
-                                      error: e,
-                                      stackTrace: st,
-                                      source: 'qr.scan.torch',
-                                    );
-                                  }
-                                },
-                                label: const Text('开关补光灯'),
-                                icon: const Icon(Icons.flashlight_on_outlined),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                '将老师屏幕上的二维码置于框内',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: p.scannerInk,
-                                  fontSize: 14,
-                                  height: 1.4,
-                                  shadows: const [
-                                    Shadow(
-                                      blurRadius: 8,
-                                      color: Colors.black54,
+                        SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: p.scannerInk,
+                                    backgroundColor: p.scannerControl,
+                                    side: BorderSide(
+                                      color: p.scannerInk.withValues(alpha: .5),
                                     ),
-                                  ],
+                                    minimumSize: const Size(144, 44),
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  onPressed: () async {
+                                    try {
+                                      await _controller.toggleTorch();
+                                    } catch (e, st) {
+                                      AppLog.logAppError(
+                                        error: e,
+                                        stackTrace: st,
+                                        source: 'qr.scan.torch',
+                                      );
+                                    }
+                                  },
+                                  label: const Text('开关补光灯'),
+                                  icon: const Icon(
+                                    Icons.flashlight_on_outlined,
+                                  ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 12),
+                                Text(
+                                  '将老师屏幕上的二维码置于框内',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: p.scannerInk,
+                                    fontSize: 14,
+                                    height: 1.4,
+                                    shadows: const [
+                                      Shadow(
+                                        blurRadius: 8,
+                                        color: Colors.black54,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],

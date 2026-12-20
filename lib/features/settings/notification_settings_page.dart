@@ -270,86 +270,124 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       action = '重新测试';
       instruction = '你已确认收到锁屏提醒。更换手机或调整系统设置后，可在这里重新测试。';
     }
+    final needsSystemSettings =
+        status?.enabled == false ||
+        status?.discoveryBlocked == true ||
+        status?.ongoingAlerts == true;
+    final primaryLabel = _readFailed
+        ? '重新检查'
+        : needsSystemSettings
+        ? action
+        : verified
+        ? '重新测试'
+        : '发送测试';
     return SubpageScaffold(
       title: '后台提醒',
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpace.pageXOf(context),
-          AppSpace.md,
-          AppSpace.pageXOf(context),
-          AppSpace.xl,
-        ),
-        children: [
-          SettingsSection(
-            padTop: false,
-            header: verified ? '提醒已实测' : null,
-            children: [
-              SettingsRow(
-                leading: Icon(
-                  verified ? AppIcons.checkCircle : AppIcons.notification,
+      body: AppPageViewport(
+        maxWidth: AppLayout.readingMaxWidth,
+        builder: (context, insets) => ListView(
+          padding:
+              EdgeInsets.fromLTRB(
+                AppSpace.pageXOf(context),
+                AppSpace.md,
+                AppSpace.pageXOf(context),
+                AppSpace.xl,
+              ) +
+              insets,
+          children: [
+            SettingsSection(
+              padTop: false,
+              header: verified ? '提醒已实测' : null,
+              children: [
+                SettingsRow(
+                  leading: Icon(
+                    verified ? AppIcons.checkCircle : AppIcons.notification,
+                  ),
+                  title: waiting
+                      ? '请锁屏等待  ${remaining}s'
+                      : _deadline != null
+                      ? '刚才收到提醒了吗？'
+                      : action,
+                  subtitle: waiting
+                      ? '测试结束后自动停止临时任务'
+                      : _deadline != null
+                      ? '确认实际收到预期提醒；声音、震动和横幅由手机设置决定'
+                      : instruction,
                 ),
-                title: waiting
-                    ? '请锁屏等待  ${remaining}s'
-                    : _deadline != null
-                    ? '刚才收到提醒了吗？'
-                    : action,
-                subtitle: waiting
-                    ? '测试结束后自动停止临时任务'
-                    : _deadline != null
-                    ? '确认实际收到预期提醒；声音、震动和横幅由手机设置决定'
-                    : instruction,
-                trailing: _busy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : null,
-              ),
-              if (_deadline == null)
-                Padding(
-                  padding: AppDensity.rowPadding(context),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _loading || _busy ? null : _startTest,
-                      child: Text(
-                        _readFailed
-                            ? '重新检查'
-                            : verified
-                            ? '重新测试'
-                            : '发送测试',
+                if (_deadline == null)
+                  Padding(
+                    padding: AppDensity.rowPadding(context),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: AppButton(
+                        label: primaryLabel,
+                        busy: _busy,
+                        onPressed: _loading ? null : _startTest,
                       ),
                     ),
                   ),
-                ),
-              if (_deadline != null && !waiting)
-                Padding(
-                  padding: AppDensity.rowPadding(context),
-                  child: Wrap(
-                    spacing: 12,
-                    children: [
-                      FilledButton(
-                        onPressed: () => _confirmTest(true),
-                        child: const Text('已收到提醒'),
-                      ),
-                      TextButton(
-                        onPressed: () => _confirmTest(false),
-                        child: const Text('没有收到'),
-                      ),
-                    ],
+                if (_deadline != null && !waiting)
+                  Padding(
+                    padding: AppDensity.rowPadding(context),
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      children: [
+                        AppButton(
+                          label: '已收到提醒',
+                          busy: _busy,
+                          onPressed: () => _confirmTest(true),
+                        ),
+                        AppButton(
+                          label: '没有收到',
+                          kind: AppButtonKind.quiet,
+                          onPressed: _busy ? null : () => _confirmTest(false),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-            ],
-          ),
-          if (_showHelp)
+              ],
+            ),
+            if (_showHelp)
+              SettingsSection(
+                header: '按表现调整',
+                children: [
+                  SettingsRow(
+                    leading: const Icon(AppIcons.notification),
+                    title: '通知出现，但没有震动或横幅',
+                    subtitle: '检查「签到发现」中的声音、震动和悬浮选项',
+                    trailing: Icon(AppIcons.right, size: 18, color: p.muted),
+                    onTap: () => _open(
+                      AndroidMonitorShell
+                          .instance
+                          .openDiscoveryNotificationSettings,
+                    ),
+                  ),
+                  SettingsRow(
+                    leading: const Icon(AppIcons.battery),
+                    title: '锁屏没收到，解锁后才收到',
+                    subtitle: xiaomi ? '打开省电策略，选择「无限制」' : '在应用信息中允许后台运行，取消省电限制',
+                    trailing: Icon(AppIcons.right, size: 18, color: p.muted),
+                    onTap: () => _open(
+                      AndroidMonitorShell.instance.openAppBackgroundSettings,
+                    ),
+                  ),
+                  Padding(
+                    padding: AppDensity.rowPadding(context),
+                    child: Text(
+                      '调整后再测试一次；两次提醒间隔至少 30 秒，避免系统限制连续震动。静音和勿扰模式也会影响提醒。',
+                      style: TextStyle(fontSize: 13, height: 1.5, color: p.muted),
+                    ),
+                  ),
+                ],
+              ),
             SettingsSection(
-              header: '按表现调整',
+              hasLeading: false,
               children: [
                 SettingsRow(
-                  leading: const Icon(AppIcons.notification),
-                  title: '通知出现，但没有震动或横幅',
-                  subtitle: '检查「签到发现」中的声音、震动和悬浮选项',
+                  title: '声音与横幅',
+                  subtitle: '调整签到提醒的通知方式',
+                  trailing: Icon(AppIcons.right, size: 18, color: p.muted),
                   onTap: () => _open(
                     AndroidMonitorShell
                         .instance
@@ -357,85 +395,58 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                   ),
                 ),
                 SettingsRow(
-                  leading: const Icon(AppIcons.battery),
-                  title: '锁屏没收到，解锁后才收到',
-                  subtitle: xiaomi ? '打开省电策略，选择「无限制」' : '在应用信息中允许后台运行，取消省电限制',
+                  title: '后台运行',
+                  subtitle: '检查应用的省电与后台限制',
+                  trailing: Icon(AppIcons.right, size: 18, color: p.muted),
                   onTap: () => _open(
                     AndroidMonitorShell.instance.openAppBackgroundSettings,
                   ),
                 ),
-                Padding(
-                  padding: AppDensity.rowPadding(context),
-                  child: Text(
-                    '调整后再测试一次；两次提醒间隔至少 30 秒，避免系统限制连续震动。静音和勿扰模式也会影响提醒。',
-                    style: TextStyle(fontSize: 13, height: 1.5, color: p.muted),
-                  ),
-                ),
-              ],
-            ),
-          SettingsSection(
-            hasLeading: false,
-            children: [
-              SettingsRow(
-                title: '声音与横幅',
-                subtitle: '调整签到提醒的通知方式',
-                trailing: Icon(AppIcons.right, size: 18, color: p.muted),
-                onTap: () => _open(
-                  AndroidMonitorShell
-                      .instance
-                      .openDiscoveryNotificationSettings,
-                ),
-              ),
-              SettingsRow(
-                title: '后台运行',
-                subtitle: '检查应用的省电与后台限制',
-                trailing: Icon(AppIcons.right, size: 18, color: p.muted),
-                onTap: () => _open(
-                  AndroidMonitorShell.instance.openAppBackgroundSettings,
-                ),
-              ),
-              AppDisclosure(
-                title: '更多选项',
-                contentPadding: EdgeInsets.zero,
-                children: [
-                  if (status?.background['batteryExempt'] == false)
+                AppDisclosure(
+                  title: '更多选项',
+                  contentPadding: EdgeInsets.zero,
+                  children: [
+                    if (status?.background['batteryExempt'] == false)
+                      SettingsRow(
+                        title: '系统电池优化',
+                        subtitle: '如果应用省电策略调整后仍有延迟，可允许忽略优化',
+                        trailing: Icon(AppIcons.right, size: 18, color: p.muted),
+                        onTap: () => _open(
+                          AndroidMonitorShell
+                              .instance
+                              .openBatteryOptimizationSettings,
+                        ),
+                      ),
                     SettingsRow(
-                      title: '系统电池优化',
-                      subtitle: '如果应用省电策略调整后仍有延迟，可允许忽略优化',
+                      title: '常驻倒计时设置',
+                      subtitle: '默认安静，不需要开启声音、震动或悬浮',
+                      trailing: Icon(AppIcons.right, size: 18, color: p.muted),
                       onTap: () => _open(
                         AndroidMonitorShell
                             .instance
-                            .openBatteryOptimizationSettings,
+                            .openOngoingNotificationSettings,
                       ),
                     ),
-                  SettingsRow(
-                    title: '常驻倒计时设置',
-                    subtitle: '默认安静，不需要开启声音、震动或悬浮',
-                    onTap: () => _open(
-                      AndroidMonitorShell
-                          .instance
-                          .openOngoingNotificationSettings,
-                    ),
-                  ),
-                  Padding(
-                    padding: AppDensity.rowPadding(context),
-                    child: Text(
-                      '需要显示课程内容时，将锁屏规则设为「显示通知及其内容」。'
-                      '需要通知时亮屏，可在手机的锁屏或通知光效设置中选择亮屏；这是可选的全局设置。'
-                      '\n\n系统检查不能读取所有厂商开关，请以实际测试为准。'
-                      '\n\n退出账号、手动停止或达到系统后台时限后停止检测。',
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.5,
-                        color: p.muted,
+                    Padding(
+                      padding: AppDensity.rowPadding(context),
+                      child: Text(
+                        '需要显示课程内容时，将锁屏规则设为「显示通知及其内容」。'
+                        '需要通知时亮屏，可在手机的锁屏或通知光效设置中选择亮屏；这是可选的全局设置。'
+                        '\n\n系统检查不能读取所有厂商开关，请以实际测试为准。'
+                        '\n\n退出账号、手动停止或达到系统后台时限后停止检测。',
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.5,
+                          color: p.muted,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

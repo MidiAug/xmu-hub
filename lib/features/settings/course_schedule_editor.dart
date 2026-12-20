@@ -2,6 +2,7 @@ import 'package:xmu_hub/features/location/place_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/shell_tab_exit_guard.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
@@ -42,13 +43,15 @@ class CourseSchedulesPage extends ConsumerWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 20),
-            for (final course in courses)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: SettingsSection(
-                  children: [
+            if (courses.isNotEmpty)
+              SettingsSection(
+                padTop: false,
+                children: [
+                  for (final course in courses)
                     SettingsRow(
-                      leading: const Icon(AppIcons.calendar),
+                      leading: const AppSettingsGlyph(
+                        AppSettingsGlyphKind.calendar,
+                      ),
                       title: course.title,
                       subtitle: course.needsSchedule
                           ? '尚未设置上课安排'
@@ -153,8 +156,7 @@ class CourseSchedulesPage extends ConsumerWidget {
                         }
                       },
                     ),
-                  ],
-                ),
+                ],
               ),
             if (courses.isEmpty)
               const EmptyHint(
@@ -545,15 +547,14 @@ class _CourseScheduleEditorState extends ConsumerState<CourseScheduleEditor> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _close();
         },
-        child: Dialog(
-          backgroundColor: p.surface,
+        child: AppDialogFrame(
+          maxWidth: 560,
           insetPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 24,
           ),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxWidth: 560,
               maxHeight: MediaQuery.sizeOf(context).height * .85,
             ),
             child: picking != null
@@ -575,9 +576,21 @@ class _CourseScheduleEditorState extends ConsumerState<CourseScheduleEditor> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          widget.course.title,
-                          style: Theme.of(context).textTheme.titleLarge,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                widget.course.title,
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ),
+                            AppSheetCloseButton(
+                              alignWithTitle: true,
+                              enabled: !_saving,
+                              onPressed: _close,
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -604,15 +617,16 @@ class _CourseScheduleEditorState extends ConsumerState<CourseScheduleEditor> {
                                       ).textTheme.bodySmall,
                                     ),
                                   ),
-                                TextButton.icon(
+                                AppButton(
+                                  label: '添加一次上课',
+                                  icon: AppIcons.add,
+                                  kind: AppButtonKind.quiet,
                                   onPressed: _saving
                                       ? null
                                       : () => setState(() {
                                           _drafts.add(_MeetingDraft());
                                           _dirty = true;
                                         }),
-                                  icon: const Icon(AppIcons.add, size: 18),
-                                  label: const Text('添加一次上课'),
                                 ),
                               ],
                             ),
@@ -630,14 +644,16 @@ class _CourseScheduleEditorState extends ConsumerState<CourseScheduleEditor> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            TextButton(
+                            AppButton(
+                              label: '取消',
+                              kind: AppButtonKind.quiet,
                               onPressed: _saving ? null : _close,
-                              child: const Text('取消'),
                             ),
                             const SizedBox(width: 8),
-                            FilledButton(
+                            AppButton(
+                              label: _saving ? '保存中…' : '保存',
+                              busy: _saving,
                               onPressed: _saving ? null : _save,
-                              child: Text(_saving ? '保存中…' : '保存'),
                             ),
                           ],
                         ),

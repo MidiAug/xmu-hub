@@ -139,7 +139,9 @@ class _CampusWebPageState extends ConsumerState<CampusWebPage> {
     try {
       if (await ref.read(websiteExternalLauncherProvider)(uri)) return;
     } catch (_) {}
-    if (mounted && _current) AppToast.show(context, '无法打开系统浏览器');
+    if (mounted && _current) {
+      AppToast.show(context, '无法打开系统浏览器', error: true);
+    }
   }
 
   @override
@@ -229,56 +231,70 @@ class _CampusWebPageState extends ConsumerState<CampusWebPage> {
               },
             ),
           if (!_ready && _error == null)
-            const Center(child: CircularProgressIndicator()),
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox.square(
+                    dimension: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: p.primary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    '正在准备网页…',
+                    style: AppTypography.caption.copyWith(color: p.muted),
+                  ),
+                ],
+              ),
+            ),
           if (_ready && _progress < 1 && _error == null)
             Align(
               alignment: Alignment.topCenter,
               child: LinearProgressIndicator(
                 value: _progress == 0 ? null : _progress,
                 minHeight: 2,
+                color: p.primary,
+                backgroundColor: Colors.transparent,
               ),
             ),
           if (_error != null)
             Positioned.fill(
               child: ColoredBox(
                 color: p.canvas,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_error!, textAlign: TextAlign.center),
-                        const SizedBox(height: 16),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 8,
-                          children: [
-                            AppButton(
-                              label: '重试',
-                              onPressed: () {
-                                setState(() => _error = null);
-                                if (_ready) {
-                                  unawaited(_controller?.reload());
-                                } else {
-                                  ref.invalidate(
-                                    browserEnvironmentProvider(
-                                      browserProfileName(_identity),
-                                    ),
-                                  );
-                                  unawaited(_prepare());
-                                }
-                              },
-                            ),
-                            AppButton(
-                              kind: AppButtonKind.secondary,
-                              label: '系统浏览器打开',
-                              onPressed: () => _external(widget.url),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                child: EmptyHint(
+                  icon: AppIcons.error,
+                  title: '无法加载网页',
+                  detail: _error!,
+                  action: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      AppButton(
+                        label: '重试',
+                        onPressed: () {
+                          setState(() => _error = null);
+                          if (_ready) {
+                            unawaited(_controller?.reload());
+                          } else {
+                            ref.invalidate(
+                              browserEnvironmentProvider(
+                                browserProfileName(_identity),
+                              ),
+                            );
+                            unawaited(_prepare());
+                          }
+                        },
+                      ),
+                      AppButton(
+                        kind: AppButtonKind.secondary,
+                        label: '系统浏览器打开',
+                        onPressed: () => _external(widget.url),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -302,12 +318,16 @@ class CampusWebFrame extends StatelessWidget {
   final VoidCallback onBack;
   final Widget child;
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Column(
+  Widget build(BuildContext context) {
+    final touch = AppMobileUi.useTouchChrome(context);
+    final content = Column(
       children: [
         AppTitleBar(title: title, onBack: onBack),
         Expanded(child: child),
       ],
-    ),
-  );
+    );
+    return Scaffold(
+      body: touch ? SafeArea(child: content) : content,
+    );
+  }
 }

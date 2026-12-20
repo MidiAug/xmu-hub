@@ -153,36 +153,53 @@ class _LogisticsAttachmentsState extends ConsumerState<LogisticsAttachments>
   @override
   Widget build(BuildContext context) {
     watchIdentity();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final file in widget.files)
-          SettingsRow(
-            title: file.name,
-            truncateTitle: true,
-            trailing: AppIconButton(
-              tooltip: '移除附件',
-              icon: const Icon(AppIcons.close),
-              onPressed: widget.enabled && !busy
-                  ? () => widget.onChanged(
-                      widget.files.where((x) => x != file).toList(),
-                    )
-                  : null,
+    final p = AppPalette.of(context);
+    return Panel(
+      outlined: true,
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.files.isNotEmpty) ...[
+            SettingsSection(
+              padTop: false,
+              hasLeading: false,
+              children: [
+                for (final file in widget.files)
+                  SettingsRow(
+                    title: file.name,
+                    truncateTitle: true,
+                    trailing: AppIconButton(
+                      tooltip: '移除附件',
+                      icon: const Icon(AppIcons.close),
+                      onPressed: widget.enabled && !busy
+                          ? () => widget.onChanged(
+                              widget.files.where((x) => x != file).toList(),
+                            )
+                          : null,
+                    ),
+                  ),
+              ],
             ),
-          ),
-        if (widget.files.length < 3)
-          AppButton(
-            label: widget.imagesOnly ? '添加图片' : '添加图片或视频',
-            kind: AppButtonKind.secondary,
-            busy: busy,
-            onPressed: widget.enabled ? pick : null,
-          ),
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpace.sm),
-            child: Text(error!),
-          ),
-      ],
+            if (widget.files.length < 3) const SizedBox(height: AppSpace.md),
+          ],
+          if (widget.files.length < 3)
+            AppButton(
+              label: widget.imagesOnly ? '添加图片' : '添加图片或视频',
+              kind: AppButtonKind.secondary,
+              busy: busy,
+              onPressed: widget.enabled ? pick : null,
+            ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.sm),
+              child: Text(
+                error!,
+                style: AppTypography.caption.copyWith(color: p.danger),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

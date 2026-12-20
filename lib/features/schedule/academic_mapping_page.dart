@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';
@@ -90,90 +91,118 @@ class _AcademicMappingPageState extends ConsumerState<AcademicMappingPage> {
         )
         .toList();
     final matched = courses.where((c) => !pending.contains(c)).toList();
+    final p = AppPalette.of(context);
     return SubpageScaffold(
       title: '关联课程',
       hasUnsavedChanges: () => _dirty,
       isBusy: () => _busy,
       actions: [
-        TextButton(
+        AppButton(
+          label: '保存',
+          kind: AppButtonKind.quiet,
+          compact: true,
+          busy: _busy && _schedule != null,
           onPressed: _busy || _schedule == null || !_dirty ? null : _save,
-          child: const Text('保存'),
         ),
       ],
-      body: _busy
-          ? const Center(child: CircularProgressIndicator())
-          : _schedule == null
-          ? const Center(child: Text('请先同步教务课表'))
-          : ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                Text(pending.isEmpty ? '课程已自动关联' : '请选择对应的教务课程'),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                for (final c in pending)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AppTruncatedText(c.title),
+      body: AppPageViewport(
+        maxWidth: AppLayout.readingMaxWidth,
+        builder: (context, contentInsets) {
+          if (_busy && _schedule == null) {
+            return Padding(
+              padding: contentInsets,
+              child: const AppSkeletonList(),
+            );
+          }
+          if (_schedule == null) {
+            return const EmptyHint(
+              icon: AppIcons.calendar,
+              title: '请先同步教务课表',
+            );
+          }
+          return ListView(
+            padding: contentInsets + const EdgeInsets.all(20),
+            children: [
+              AppSectionHeading(
+                child: Text(
+                  pending.isEmpty ? '课程已自动关联' : '请选择对应的教务课程',
+                ),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(_error!, style: TextStyle(color: p.danger)),
+                ),
+              if (pending.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.sm),
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < pending.length; i++) ...[
+                        if (i > 0) ...[
+                          const SizedBox(height: 16),
+                          Divider(height: 1, color: p.divider),
+                          const SizedBox(height: 16),
+                        ],
+                        AppTruncatedText(pending[i].title),
                         const SizedBox(height: 8),
                         LayoutBuilder(
-                          builder: (context, constraints) => AppShellSelect<String>(
-                            key: ValueKey('academic-binding-${c.id}'),
-                            semanticLabel: '关联教务课程',
-                            width: constraints.maxWidth,
-                            value: groups.containsKey(_bindings[c.id])
-                                ? _bindings[c.id]!
-                                : '',
-                            items: ['', ...groups.keys],
-                            wrapMenuLabels: true,
-                            labelOf: (key) => key.isEmpty
-                                ? '自动关联'
-                                : '${groups[key]!.first.courseName}  ${groups[key]!.first.teachingClassName}  ${groups[key]!.first.instructor}',
-                            onChanged: (value) => setState(() {
-                              _dirty = true;
-                              if (value.isEmpty) {
-                                _bindings.remove(c.id);
-                              } else {
-                                _bindings[c.id] = value;
-                              }
-                            }),
-                          ),
+                          builder: (context, constraints) =>
+                              AppShellSelect<String>(
+                                key: ValueKey(
+                                  'academic-binding-${pending[i].id}',
+                                ),
+                                semanticLabel: '关联教务课程',
+                                width: constraints.maxWidth,
+                                value: groups.containsKey(_bindings[pending[i].id])
+                                    ? _bindings[pending[i].id]!
+                                    : '',
+                                items: ['', ...groups.keys],
+                                wrapMenuLabels: true,
+                                labelOf: (key) => key.isEmpty
+                                    ? '自动关联'
+                                    : '${groups[key]!.first.courseName}  ${groups[key]!.first.teachingClassName}  ${groups[key]!.first.instructor}',
+                                onChanged: (value) => setState(() {
+                                  _dirty = true;
+                                  if (value.isEmpty) {
+                                    _bindings.remove(pending[i].id);
+                                  } else {
+                                    _bindings[pending[i].id] = value;
+                                  }
+                                }),
+                              ),
                         ),
                       ],
-                    ),
+                    ],
                   ),
-                if (matched.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: AppDisclosure(
-                      title: '已关联（${matched.length}）',
-                      contentPadding: EdgeInsets.zero,
-                      children: [
-                        for (final c in matched)
-                          SettingsRow(
-                            title: c.title,
-                            truncateTitle: true,
-                            trailing: TextButton(
-                              onPressed: () =>
-                                  setState(() => _editing.add(c.id)),
-                              child: const Text('修改'),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                ),
               ],
-            ),
+              if (matched.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: AppDisclosure(
+                    title: '已关联（${matched.length}）',
+                    contentPadding: EdgeInsets.zero,
+                    children: [
+                      for (final c in matched)
+                        SettingsRow(
+                          title: c.title,
+                          truncateTitle: true,
+                          trailing: AppButton(
+                            label: '修改',
+                            kind: AppButtonKind.quiet,
+                            compact: true,
+                            onPressed: () => setState(() => _editing.add(c.id)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

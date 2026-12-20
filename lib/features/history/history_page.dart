@@ -1,10 +1,12 @@
-import 'package:xmu_hub/app/app_dialogs.dart';
 import 'dart:async';
-import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/app/app_dialogs.dart';
+import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/pull_to_refresh.dart';
+import 'package:xmu_hub/core/cache/cache_policy.dart';
+import 'package:xmu_hub/core/network/request_failure.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/login_page.dart';
@@ -26,6 +28,8 @@ final _orderedHistoryProvider =
 enum HistorySignedFilter { all, unsigned, signed, other }
 
 enum _HistoryPeriod { all, days7, days30 }
+
+enum _HistoryAction { refreshAll, refreshCurrentCourse, refreshRules }
 
 DateTimeRange? _rangeForPeriod(_HistoryPeriod period, DateTime now) {
   final days = switch (period) {
@@ -197,31 +201,33 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppButton(
-                          label: '重置',
-                          kind: AppButtonKind.secondary,
-                          onPressed: () => update(() {
-                            type = HistoryTypeFilter.all;
-                            period = _HistoryPeriod.all;
-                          }),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: AppButton(
+                            label: '重置',
+                            kind: AppButtonKind.secondary,
+                            onPressed: () => update(() {
+                              type = HistoryTypeFilter.all;
+                              period = _HistoryPeriod.all;
+                            }),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 2,
-                        child: AppButton(
-                          label: '应用筛选',
-                          onPressed: () => Navigator.pop(context, (
-                            type: type,
-                            period: period,
-                          )),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 2,
+                          child: AppButton(
+                            label: '应用筛选',
+                            onPressed: () => Navigator.pop(context, (
+                              type: type,
+                              period: period,
+                            )),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -242,6 +248,73 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
       _period = result.period;
       _range = _rangeForPeriod(_period, DateTime.now());
     });
+  }
+
+  Future<void> _triggerHistoryRefresh({String? courseId}) async {
+    try {
+      if (courseId != null && courseId.isNotEmpty) {
+        await ref.read(currentHistoryControllerProvider).refreshCourse(courseId);
+        if (mounted) AppToast.show(context, '已刷新当前课程签到记录');
+      } else {
+        await ref.read(currentHistoryControllerProvider).refresh();
+        if (mounted) AppToast.show(context, '已获取全部课程签到记录');
+      }
+    } catch (e) {
+      if (mounted) {
+        AppToast.show(context, requestFailureMessage(e), error: true);
+      }
+    }
+  }
+
+  Future<void> _showRefreshRulesModal() {
+    const rules = [
+      (
+        index: '1',
+        title: '15 秒手动冷却防连点',
+        detail: '手动触发刷新后启用 15 秒冷却保护，避免短时间重复请求。',
+      ),
+      (
+        index: '2',
+        title: '上课窗口自适应缓存',
+        detail: '在上课活跃窗口与非活跃时段自动调整缓存有效期，兼顾时效与负载。',
+      ),
+      (
+        index: '3',
+        title: '无变化自动拉长周期',
+        detail: '连续拉取无新签到记录时，自动将缓存周期逐步拉长至 2 小时。',
+      ),
+      (
+        index: '4',
+        title: '异常自动指数退避',
+        detail: '遇到网络或接口异常时，自动按 5 → 15 → 30 分钟阶梯退避重试。',
+      ),
+      (
+        index: '5',
+        title: '默认单课增量优先',
+        detail: '日常优先单课增量更新，全部获取按需触发，保护校园网账号与接口稳定。',
+      ),
+    ];
+    return showAppAdaptiveModal<void>(
+      context: context,
+      title: '刷新规则',
+      subtitle: '缓存与节流保护机制',
+      builder: (context) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        child: SettingsSection(
+          inset: true,
+          padTop: false,
+          hasLeading: false,
+          children: [
+            for (final rule in rules)
+              _RefreshRuleRow(
+                index: rule.index,
+                title: rule.title,
+                detail: rule.detail,
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -400,6 +473,41 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
 
     return SubpageScaffold(
       title: '签到记录',
+      actions: [
+        AppActionMenu<_HistoryAction>(
+          tooltip: '更多',
+          actions: [
+            if (auth.isSignedIn) ...[
+              const AppMenuAction(
+                _HistoryAction.refreshAll,
+                '全部获取',
+                icon: AppIcons.refresh,
+                subtitle: '拉取全部课程的最新签到记录',
+              ),
+              if (courseId.isNotEmpty)
+                const AppMenuAction(
+                  _HistoryAction.refreshCurrentCourse,
+                  '刷新当前课程',
+                  icon: AppIcons.refresh,
+                  subtitle: '仅更新当前筛选课程',
+                ),
+            ],
+            const AppMenuAction(
+              _HistoryAction.refreshRules,
+              '刷新规则',
+              icon: AppIcons.info,
+              subtitle: '查看缓存与节流保护机制',
+            ),
+          ],
+          onSelected: (action) => switch (action) {
+            _HistoryAction.refreshAll => unawaited(_triggerHistoryRefresh()),
+            _HistoryAction.refreshCurrentCourse => unawaited(
+              _triggerHistoryRefresh(courseId: courseId),
+            ),
+            _HistoryAction.refreshRules => unawaited(_showRefreshRulesModal()),
+          },
+        ),
+      ],
       body: AppPageViewport(
         maxWidth: AppLayout.workspaceMaxWidth,
         builder: (context, contentInsets) => PrimaryScrollController(
@@ -664,10 +772,10 @@ class _CourseHistoryBody extends ConsumerWidget {
         icon: AppIcons.lock,
         title: '尚未登录',
         detail: '登录后可查看课程签到历史',
-        action: FilledButton.icon(
+        action: AppButton(
+          label: '登录',
+          icon: AppIcons.login,
           onPressed: () => showLoginDialog(context),
-          icon: const Icon(AppIcons.login, size: 18),
-          label: const Text('登录'),
         ),
       );
     }
@@ -681,29 +789,23 @@ class _CourseHistoryBody extends ConsumerWidget {
       child: async.when(
         skipLoadingOnReload: true,
         skipLoadingOnRefresh: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(
+        loading: () => const AppSkeletonList(),
+        error: (e, _) => CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: contentInsets + const EdgeInsets.all(24),
-          children: [
-            Panel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '拉取失败',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: p.ink),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('$e', style: TextStyle(color: p.muted)),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () => ref
-                        .read(currentHistoryControllerProvider)
-                        .refresh(courseId: courseId.isEmpty ? null : courseId),
-                    child: const Text('重试'),
-                  ),
-                ],
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyHint(
+                icon: AppIcons.error,
+                title: '拉取失败',
+                detail: requestFailureMessage(e),
+                action: AppButton(
+                  label: '重试',
+                  icon: AppIcons.refresh,
+                  onPressed: () => ref
+                      .read(currentHistoryControllerProvider)
+                      .refresh(courseId: courseId.isEmpty ? null : courseId),
+                ),
               ),
             ),
           ],
@@ -920,6 +1022,73 @@ class _CourseTile extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RefreshRuleRow extends StatelessWidget {
+  const _RefreshRuleRow({
+    required this.index,
+    required this.title,
+    required this.detail,
+  });
+
+  final String index;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.sm,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: p.surfaceHigh,
+              borderRadius: BorderRadius.circular(AppRadii.segmentThumb),
+            ),
+            child: Text(
+              index,
+              style: AppTypography.caption.copyWith(
+                fontWeight: FontWeight.w600,
+                color: p.muted,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.body.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: p.ink,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  detail,
+                  style: AppTypography.caption.copyWith(
+                    color: p.muted,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

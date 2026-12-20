@@ -446,16 +446,27 @@ List<AgendaNudge> buildAgendaNudges({
 
   for (final entry in electricity.entries) {
     final reading = entry.value;
+    final estDays = reading.estimatedDays;
+    final lowByDays = estDays != null && estDays <= 3.0;
     if (reading.balance < kAgendaLowElectricityBalance ||
-        reading.kwh < kAgendaLowElectricityKwh) {
+        reading.kwh < kAgendaLowElectricityKwh ||
+        lowByDays) {
+      final daysNote = estDays == null
+          ? ''
+          : (reading.kwh > 0 && estDays < 1.0)
+          ? ' 预计可用不足 1 天'
+          : ' 预计可用 ${reading.estimatedDaysWhole} 天';
       nudges.add(
         AgendaNudge(
           id: 'nudge:electric:${entry.key.name}',
           title: '${entry.key.label}电费偏低',
           detail:
-              '剩余 ${reading.kwh.toStringAsFixed(1)} 度 余额 ${reading.balance.toStringAsFixed(2)} 元',
+              '剩余 ${reading.kwh.toStringAsFixed(1)} 度 余额 ${reading.balance.toStringAsFixed(2)} 元$daysNote',
           kind: AgendaItemKind.alert,
-          urgent: reading.balance < 5.0 || reading.kwh < 5.0,
+          urgent:
+              reading.balance < 5.0 ||
+              reading.kwh < 5.0 ||
+              (estDays != null && estDays <= 1.0),
         ),
       );
     }

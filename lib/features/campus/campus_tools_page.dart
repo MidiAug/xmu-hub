@@ -558,7 +558,15 @@ class _CampusLifeQuickRow extends ConsumerWidget {
             title: '宿舍电费',
             value: personal == null
                 ? '—'
-                : '¥${personal.balance.toStringAsFixed(2)}',
+                : '${personal.kwh.toStringAsFixed(1)} 度',
+            badge: personal?.estimatedDays == null
+                ? null
+                : (personal!.kwh > 0 && personal.estimatedDays! < 1.0)
+                ? '不足 1 天'
+                : '约 ${personal.estimatedDaysWhole} 天',
+            badgeWarn:
+                personal?.estimatedDays != null &&
+                personal!.estimatedDays! <= 3.0,
             hasValue: personal != null,
             onPressed: () =>
                 AppPageRoutes.push(context, const CampusCardPowerPage()),
@@ -578,6 +586,8 @@ class _CampusBalanceCard extends StatelessWidget {
     required this.value,
     required this.hasValue,
     required this.onPressed,
+    this.badge,
+    this.badgeWarn = false,
   });
 
   final IconData icon;
@@ -586,6 +596,8 @@ class _CampusBalanceCard extends StatelessWidget {
   final String value;
   final bool hasValue;
   final VoidCallback onPressed;
+  final String? badge;
+  final bool badgeWarn;
 
   @override
   Widget build(BuildContext context) {
@@ -609,6 +621,33 @@ class _CampusBalanceCard extends StatelessWidget {
                 children: [
                   AppServiceSymbol(icon: icon, size: 34, tone: tone),
                   const Spacer(),
+                  if (badge != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeWarn
+                            ? p.warning.withValues(alpha: p.isDark ? 0.22 : 0.14)
+                            : p.pillMuted,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        badge!,
+                        maxLines: 1,
+                        style: AppTypography.caption.copyWith(
+                          fontSize: 10.5,
+                          fontWeight: badgeWarn
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: badgeWarn ? p.warning : p.muted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                   ExcludeSemantics(
                     child: Icon(AppIcons.right, size: 14, color: p.subtle),
                   ),

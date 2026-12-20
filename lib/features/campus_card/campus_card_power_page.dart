@@ -9,6 +9,7 @@ import 'campus_card_providers.dart';
 import 'campus_card_page_session.dart';
 import 'campus_card_forms.dart';
 import 'campus_card_cashier.dart';
+import 'electricity_dashboard_widgets.dart';
 import 'electricity_provider.dart';
 
 class CampusCardPowerPage extends ConsumerStatefulWidget {
@@ -30,6 +31,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
   bool editingRoom = true;
   CardElectricRoomKind kind = CardElectricRoomKind.personal;
   Map<CardElectricRoomKind, CardElectricRoom> saved = {};
+
   @override
   void initState() {
     super.initState();
@@ -44,12 +46,11 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
   }
 
   Future<void> load() => perform(() async {
-    saved = await ref.read(electricityProvider.notifier).savedElectricRooms();
+    final notifier = ref.read(electricityProvider.notifier);
+    saved = await notifier.savedElectricRooms();
     if (!current) return;
     if (saved.isEmpty) {
-      final detected = await ref
-          .read(electricityProvider.notifier)
-          .autoDetectPersonalRoom();
+      final detected = await notifier.autoDetectPersonalRoom();
       if (!current) return;
       if (detected != null) {
         saved = {CardElectricRoomKind.personal: detected};
@@ -57,12 +58,15 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
     }
     if (saved.isNotEmpty) {
       selectSaved(saved.keys.first);
-    } else {
-      await loadChoices();
-      final hint = ref.read(electricityProvider.notifier).lastDormHint;
-      if (hint != null && hint.roomNumber != null && roomNumber.text.isEmpty) {
-        roomNumber.text = hint.roomNumber!;
+      final cached = ref.read(electricityProvider).valueOrNull;
+      final active = cached?[kind];
+      if (active == null || active.dailyUsage.isEmpty) {
+        unawaited(notifier.refresh());
+      } else {
+        unawaited(notifier.ensureFresh());
       }
+    } else {
+      await _loadChoicesWithProgress(notifier.lastAutoDetect);
     }
     loaded = true;
   }, keepErrorWhileRetrying: true);
@@ -74,21 +78,32 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
     error = null;
   }
 
-  Future<void> loadChoices() async {
+  Future<void> _loadChoicesWithProgress(
+    DormAutoDetectProgress? progress,
+  ) async {
     directory?.close();
     final client = ref.read(electricityClientFactoryProvider)();
     directory = client..identityGuard = () async => current;
-    final choices = await client.areas();
+    final choices = progress != null && progress.areas.isNotEmpty
+        ? progress.areas
+        : await client.areas();
     if (!current) return;
     areas = choices;
-    area = building = null;
-    buildings = [];
-    roomNumber.clear();
+    area = progress?.matchedArea;
+    buildings = progress?.buildings ?? [];
+    building = progress?.matchedBuilding;
+    roomNumber.text = progress?.prefilledRoomNumber ?? '';
     resolved = null;
     editingRoom = true;
   }
 
-  Future<void> beginEditing() => perform(loadChoices);
+  Future<void> loadChoices() => _loadChoicesWithProgress(null);
+
+  Future<void> beginEditing({CardElectricRoomKind? targetKind}) =>
+      perform(() async {
+        if (targetKind != null) kind = targetKind;
+        await loadChoices();
+      });
 
   Future<CardChoice?> choose(
     String title,
@@ -104,6 +119,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
       selected: selected,
     ),
   );
+
   Future<void> selectArea() async {
     final selected = await choose('园区', areas, area, hierarchy: true);
     if (!current || selected == null) return;
@@ -195,12 +211,221 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
     }
   }
 
+  Widget _buildDashboard(
+    BuildContext context,
+    Map<CardElectricRoomKind, ElectricReading>? electricity,
+    bool canPay,
+  ) {
+    final p = AppPalette.of(context);
+    final reading = electricity?[kind];
+    final currentRoom = resolved!;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSegmentedControl<CardElectricRoomKind>(
+          segments: [
+            for (final value in CardElectricRoomKind.values)
+              AppSegment(value: value, label: value.label),
+          ],
+          value: kind,
+          expanded: true,
+          enabled: !busy,
+          onChanged: (target) {
+            if (saved.containsKey(target)) {
+              setState(() => selectSaved(target));
+            } else {
+              unawaited(beginEditing(targetKind: target));
+            }
+          },
+        ),
+        const SizedBox(height: AppSpace.md),
+        Panel(
+          outlined: true,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      kind.label,
+                      style: AppTypography.caption.copyWith(color: p.muted),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      currentRoom.address,
+                      style: AppTypography.body.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: p.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              AppButton(
+                label: '修改宿舍',
+                compact: true,
+                kind: AppButtonKind.secondary,
+                onPressed: busy ? null : () => beginEditing(targetKind: kind),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpace.md),
+        if (reading != null) ...[
+          ElectricityBentoMetrics(reading: reading),
+          const SizedBox(height: AppSpace.md),
+          ElectricityTrendCard(reading: reading),
+          const SizedBox(height: AppSpace.md),
+          ElectricityRechargeCard(recharges: reading.recharges),
+        ] else
+          const AppSkeletonList(count: 2),
+        const SizedBox(height: AppSpace.lg),
+        Row(
+          children: [
+            AppButton(
+              label: '去缴费充值',
+              busy: busy,
+              onPressed: canPay && !busy ? pay : null,
+            ),
+            if (!canPay) ...[
+              const SizedBox(width: AppSpace.md),
+              Text(
+                '请在手机端缴费',
+                style: AppTypography.caption.copyWith(color: p.muted),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEditor(BuildContext context) {
+    final p = AppPalette.of(context);
+    final notifier = ref.read(electricityProvider.notifier);
+    final progress = notifier.lastAutoDetect;
+    final hint = progress?.hint ?? notifier.lastDormHint;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hint != null) ...[
+          Panel(
+            outlined: true,
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '学工住宿参考：${hint.campus} ${hint.area} ${hint.building}',
+                  style: AppTypography.caption.copyWith(
+                    color: p.inkBody,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if (progress?.fallbackReason != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    progress!.fallbackReason!,
+                    style: AppTypography.caption.copyWith(color: p.muted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        AppSegmentedControl<CardElectricRoomKind>(
+          segments: [
+            for (final value in CardElectricRoomKind.values)
+              AppSegment(value: value, label: value.label),
+          ],
+          value: kind,
+          expanded: true,
+          enabled: !busy,
+          onChanged: (value) {
+            if (saved.containsKey(value) && !editingRoom) {
+              setState(() => selectSaved(value));
+              return;
+            }
+            setState(() {
+              kind = value;
+              resolved = null;
+              roomNumber.clear();
+            });
+          },
+        ),
+        const SizedBox(height: AppSpace.lg),
+        SettingsSection(
+          padTop: false,
+          hasLeading: false,
+          children: [
+            SettingsRow(
+              title: '园区',
+              subtitle: area?.name ?? '选择校区与园区',
+              trailing: const Icon(AppIcons.right, size: 14),
+              enabled: !busy,
+              onTap: selectArea,
+            ),
+            SettingsRow(
+              title: '楼栋',
+              subtitle: building?.name ?? '选择楼栋',
+              trailing: const Icon(AppIcons.right, size: 14),
+              enabled: buildings.isNotEmpty && !busy,
+              onTap: selectBuilding,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.lg),
+        Form(
+          key: form,
+          child: TextFormField(
+            controller: roomNumber,
+            enabled: !busy,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: '房间号',
+              hintText: '例如0301',
+            ),
+            onChanged: (_) => setState(() => resolved = null),
+            validator: (v) => RegExp(r'^\d{1,4}$').hasMatch(v?.trim() ?? '')
+                ? null
+                : '请输入房间号，最多四位数字',
+          ),
+        ),
+        const SizedBox(height: AppSpace.lg),
+        Row(
+          children: [
+            AppButton(label: '查询并保存', busy: busy, onPressed: check),
+            if (saved.isNotEmpty) ...[
+              const SizedBox(width: AppSpace.sm),
+              AppButton(
+                label: '返回看板',
+                kind: AppButtonKind.secondary,
+                onPressed: busy
+                    ? null
+                    : () => setState(() => selectSaved(saved.keys.first)),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     watchSession(watchCard: false);
     final readings = ref.watch(electricityProvider);
     final electricity = readings.valueOrNull;
     final canPay = campusCardCanPayOn(Theme.of(context).platform);
+    final notifier = ref.read(electricityProvider.notifier);
+
     if (!loaded && error != null) {
       return SubpageScaffold(
         title: '宿舍电费',
@@ -226,14 +451,14 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
         ),
       );
     }
+
     return SubpageScaffold(
       title: '宿舍电费',
       actions: [
-        // Balance refresh only operates on saved rooms, never the directory.
         if (saved.isNotEmpty)
           AppRefreshButton(
-            busy: ref.read(electricityProvider.notifier).updating,
-            onRefresh: () => ref.read(electricityProvider.notifier).refresh(),
+            busy: notifier.updating,
+            onRefresh: () => notifier.refresh(),
           ),
       ],
       isBusy: () => busy,
@@ -247,159 +472,29 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
             else if (saved.isEmpty && areas.isEmpty)
               const EmptyHint(icon: AppIcons.info, title: '暂无可用的电费服务')
             else ...[
-              if (saved.isNotEmpty)
-                SettingsSection(
-                  header: '上次选择的宿舍',
-                  padTop: false,
-                  hasLeading: false,
-                  children: [
-                    for (final entry in saved.entries)
-                      SettingsRow(
-                        title: entry.key.label,
-                        subtitle:
-                            '${entry.value.address}${electricity?[entry.key] == null ? '' : '\n剩余 ¥${electricity![entry.key]!.balance.toStringAsFixed(2)}    ${electricity[entry.key]!.kwh.toStringAsFixed(2)} 度${electricity[entry.key]!.reportedAt == null ? '' : '\n数据截至 ${electricity[entry.key]!.reportedAt}'}'}',
-                        trailing: const Icon(AppIcons.right, size: 14),
-                        enabled: !busy,
-                        onTap: () => setState(() => selectSaved(entry.key)),
-                      ),
-                  ],
-                ),
               if (saved.isNotEmpty &&
-                  (readings.hasError ||
-                      ref.read(electricityProvider.notifier).warning != null))
+                  !editingRoom &&
+                  (readings.hasError || notifier.warning != null))
                 Padding(
-                  padding: EdgeInsets.only(
-                    top: saved.isNotEmpty ? AppSpace.md : 0,
-                    bottom: AppSpace.md,
-                  ),
+                  padding: const EdgeInsets.only(bottom: AppSpace.md),
                   child: Text(
-                    ref.read(electricityProvider.notifier).warning ??
-                        '电费暂未读到，请检查校园网络后更新',
+                    notifier.warning ?? '电费暂未读到，请检查校园网络后更新',
+                    style: AppTypography.caption.copyWith(
+                      color: AppPalette.of(context).warning,
+                    ),
                   ),
                 ),
               if (!editingRoom && resolved != null)
-                SettingsSection(
-                  padTop:
-                      saved.isNotEmpty &&
-                      !(readings.hasError ||
-                          ref.read(electricityProvider.notifier).warning !=
-                              null),
-                  hasLeading: false,
-                  children: [
-                    SettingsRow(
-                      title: '当前宿舍',
-                      subtitle: '${kind.label}\n${resolved!.address}',
-                      trailing: AppButton(
-                        label: '修改宿舍',
-                        compact: true,
-                        kind: AppButtonKind.secondary,
-                        onPressed: busy ? null : beginEditing,
-                      ),
-                    ),
-                  ],
-                ),
-              if (editingRoom) ...[
-                if (ref.read(electricityProvider.notifier).lastDormHint
-                    case final hint?) ...[
-                  Panel(
-                    outlined: true,
-                    padding: const EdgeInsets.all(AppSpace.md),
-                    child: Text(
-                      '学工住宿参考：${hint.campus} ${hint.area} ${hint.building}（已预填房间号，请确认园区与楼栋）',
-                      style: AppTypography.caption.copyWith(
-                        color: AppPalette.of(context).muted,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                ],
-                AppSegmentedControl<CardElectricRoomKind>(
-                  segments: [
-                    for (final value in CardElectricRoomKind.values)
-                      AppSegment(value: value, label: value.label),
-                  ],
-                  value: kind,
-                  expanded: true,
-                  enabled: !busy,
-                  onChanged: (value) => setState(() {
-                    kind = value;
-                    resolved = null;
-                    roomNumber.clear();
-                  }),
-                ),
-                const SizedBox(height: AppSpace.lg),
-                SettingsSection(
-                  padTop: false,
-                  hasLeading: false,
-                  children: [
-                    SettingsRow(
-                      title: '园区',
-                      subtitle: area?.name ?? '选择校区与园区',
-                      trailing: const Icon(AppIcons.right, size: 14),
-                      enabled: !busy,
-                      onTap: selectArea,
-                    ),
-                    SettingsRow(
-                      title: '楼栋',
-                      subtitle: building?.name ?? '选择楼栋',
-                      trailing: const Icon(AppIcons.right, size: 14),
-                      enabled: buildings.isNotEmpty && !busy,
-                      onTap: selectBuilding,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.lg),
-                Form(
-                  key: form,
-                  child: TextFormField(
-                    controller: roomNumber,
-                    enabled: !busy,
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: '房间号',
-                      hintText: '例如0301',
-                    ),
-                    onChanged: (_) => setState(() => resolved = null),
-                    validator: (v) =>
-                        RegExp(r'^\d{1,4}$').hasMatch(v?.trim() ?? '')
-                        ? null
-                        : '请输入房间号，最多四位数字',
-                  ),
-                ),
-                const SizedBox(height: AppSpace.lg),
-              ],
+                _buildDashboard(context, electricity, canPay)
+              else
+                _buildEditor(context),
               if (error != null)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.md),
-                  child: Text(error!),
-                ),
-              if (resolved != null) ...[
-                const SizedBox(height: AppSpace.md),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: AppButton(
-                    label: '去缴费',
-                    busy: busy,
-                    onPressed: canPay && !busy ? pay : null,
-                  ),
-                ),
-              ] else
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: AppButton(
-                    label: '查询并保存',
-                    busy: busy,
-                    onPressed: check,
-                  ),
-                ),
-              if (!canPay)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.sm),
+                  padding: const EdgeInsets.only(top: AppSpace.md),
                   child: Text(
-                    '请在手机端缴费',
+                    error!,
                     style: AppTypography.caption.copyWith(
-                      color: AppPalette.of(context).muted,
+                      color: AppPalette.of(context).danger,
                     ),
                   ),
                 ),

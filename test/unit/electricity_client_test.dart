@@ -109,4 +109,67 @@ void main() {
       expect(wire.calls, isEmpty);
     },
   );
+  test(
+    'parses full dxgvElec daily usage and dxgvSubInfo recharges with analytics and JSON round-trip',
+    () {
+      const fullHtml = '''
+        <label id="lableft">账户余额：10.50元    剩余电量：17.78度</label>
+        <tr id="dxgvElec_DXDataRow0">
+          <td>0301</td><td>2026-12-20</td><td>笃行1号0301</td><td>4.80</td><td>8.00</td><td>17.78</td>
+        </tr>
+        <tr id="dxgvElec_DXDataRow1">
+          <td>0301</td><td>2026-12-19</td><td>笃行1号0301</td><td>5.40</td><td>9.00</td><td>25.78</td>
+        </tr>
+        <tr id="dxgvElec_DXDataRow2">
+          <td>0301</td><td>2026-11-30</td><td>笃行1号0301</td><td>3.00</td><td>5.00</td><td>34.78</td>
+        </tr>
+        <tr id="dxgvSubInfo_DXDataRow0">
+          <td>0301</td><td>2026-12-10 14:20:00</td><td>20230001</td><td>笃行1号0301</td><td>100.00</td>
+        </tr>
+        <tr id="dxgvSubInfo_DXDataRow1">
+          <td>0301</td><td>2026-12-18 09:05:00</td><td>20230001</td><td>笃行1号0301</td><td>50.00</td>
+        </tr>
+      ''';
+      final reading = parseElectricReading(fullHtml, room('0301'));
+      expect(reading.balance, 10.50);
+      expect(reading.kwh, 17.78);
+      expect(reading.reportedAt, '2026-12-20');
+      expect(reading.dailyUsage, hasLength(3));
+      expect(reading.dailyUsage.first.date, '2026-11-30');
+      expect(reading.dailyUsage.last.date, '2026-12-20');
+      expect(reading.dailyUsage.last.costYuan, 4.80);
+      expect(reading.dailyUsage.last.remainingKwh, 17.78);
+      expect(reading.recent7DayAverageKwh, closeTo((5.0 + 9.0 + 8.0) / 3, 0.01));
+      expect(reading.estimatedDaysWhole, 2);
+      expect(reading.currentMonthKwh, closeTo(17.0, 0.01));
+      expect(reading.currentMonthDayCount, 2);
+      expect(reading.recharges, hasLength(2));
+      expect(reading.recharges.first.time, '2026-12-18 09:05:00');
+      expect(reading.recharges.first.amountYuan, 50.0);
+
+      final roundTripped = ElectricReading.fromJson(reading.toJson());
+      expect(roundTripped.dailyUsage, hasLength(3));
+      expect(roundTripped.recharges, hasLength(2));
+      expect(roundTripped.estimatedDaysWhole, 2);
+    },
+  );
+  test(
+    'matchBuilding disambiguates letter zones and Chinese stems without guessing',
+    () {
+      expect(
+        ElectricityClient.matchBuilding([
+          const CardChoice('1', '三期1A栋'),
+          const CardChoice('2', '三期1B栋'),
+        ], const CardChoice('', '竞丰1B')).id,
+        '2',
+      );
+      expect(
+        ElectricityClient.matchBuilding([
+          const CardChoice('1', '笃行1号'),
+          const CardChoice('2', '芙蓉1号'),
+        ], const CardChoice('', '笃行园区01')).id,
+        '1',
+      );
+    },
+  );
 }

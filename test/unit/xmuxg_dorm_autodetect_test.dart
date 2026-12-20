@@ -265,4 +265,119 @@ void main() {
       );
     },
   );
+
+  test(
+    'matchAreaHint isolates campuses and resolves historical alias + letter zone',
+    () {
+      const areas = [
+        CardChoice('01', '思明校区芙蓉区'),
+        CardChoice('08', '海韵学生公寓'),
+        CardChoice('09', '曾厝安学生公寓'),
+        CardChoice('11', '翔安三期H区'),
+        CardChoice('12', '翔安三期K区'),
+        CardChoice('23', '漳州校区笃行园'),
+        CardChoice('33', '翔安校区芙蓉区'),
+        CardChoice('40', '翔安笃行区'),
+      ];
+      expect(
+        ElectricityClient.matchAreaHint(
+          areas,
+          campus: '翔安校区',
+          area: '竞丰园区',
+          building: '竞丰H1栋',
+        )?.id,
+        '11',
+      );
+      expect(
+        ElectricityClient.matchAreaHint(
+          areas,
+          campus: '翔安校区',
+          area: '竞丰园区',
+          building: '竞丰K2栋',
+        )?.id,
+        '12',
+      );
+      // Without H/K letter zone, 竞丰 ties between H区 and K区 → returns null (never guesses).
+      expect(
+        ElectricityClient.matchAreaHint(
+          areas,
+          campus: '翔安校区',
+          area: '竞丰园区',
+          building: '竞丰1栋',
+        ),
+        isNull,
+      );
+      expect(
+        ElectricityClient.matchAreaHint(
+          areas,
+          campus: '漳州校区',
+          area: '笃行园区',
+        )?.id,
+        '23',
+      );
+      expect(
+        ElectricityClient.matchAreaHint(
+          areas,
+          campus: '思明校区',
+          area: '曾厝安公寓',
+        )?.id,
+        '09',
+      );
+    },
+  );
+
+  test(
+    'autoDetectPersonalRoom preserves matched area and room number on building miss',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final adapter = _StubAdapter((options) async {
+        if (options.method == 'GET') {
+          return _html('''
+              <input name="__VIEWSTATE" value="vs1" />
+              <select name="drxiaoqu">
+                <option value="40">翔安笃行区</option>
+              </select>
+            ''');
+        }
+        return _html('''
+            <input name="__VIEWSTATE" value="vs2" />
+            <select name="drlou">
+              <option value="b1">笃行1号</option>
+              <option value="b2">笃行2号</option>
+            </select>
+          ''');
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          browserIdentityProvider.overrideWithValue(
+            (ownerId: 2, userId: 2, assistId: null),
+          ),
+          electricityClientFactoryProvider.overrideWithValue(
+            () => ElectricityClient(dio: Dio()..httpClientAdapter = adapter),
+          ),
+          xmuxgDormResolverProvider.overrideWithValue(
+            (userId, isCurrent) async => const XmuxgDormInfo(
+              campus: '翔安校区',
+              area: '笃行园区',
+              building: '笃行园区99',
+              roomCode: '12340405',
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(electricityProvider, (_, _) {});
+
+      await container.read(electricityProvider.future);
+      final notifier = container.read(electricityProvider.notifier);
+      final detected = await notifier.autoDetectPersonalRoom();
+      expect(detected, isNull);
+      expect(notifier.lastAutoDetect, isNotNull);
+      expect(notifier.lastAutoDetect!.matchedArea?.id, '40');
+      expect(notifier.lastAutoDetect!.buildings, hasLength(2));
+      expect(notifier.lastAutoDetect!.matchedBuilding, isNull);
+      expect(notifier.lastAutoDetect!.prefilledRoomNumber, '0405');
+    },
+  );
 }

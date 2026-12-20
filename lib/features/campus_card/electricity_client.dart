@@ -11,6 +11,7 @@ String _text(String html) => html
     .replaceAll('&quot;', '"')
     .replaceAll('&#39;', "'")
     .trim();
+
 Map<String, String> _attrs(String tag) => {
   for (final m in RegExp(
     r'''([\w-]+)\s*=\s*(["'])(.*?)\2''',
@@ -18,6 +19,7 @@ Map<String, String> _attrs(String tag) => {
   ).allMatches(tag))
     m[1]!.toLowerCase(): _text(m[3]!),
 };
+
 List<CardChoice> electricOptions(String html, String name) {
   final select = RegExp(
     '<select[^>]*name="$name"[^>]*>(.*?)</select>',
@@ -46,6 +48,67 @@ Map<String, String> _fields(String html) => {
       name: value,
 };
 
+String? _normalizeDate(String raw) {
+  final m = RegExp(r'(\d{4})[-/](\d{1,2})[-/](\d{1,2})').firstMatch(raw);
+  if (m == null) return null;
+  final y = m[1]!;
+  final mo = m[2]!.padLeft(2, '0');
+  final d = m[3]!.padLeft(2, '0');
+  return '$y-$mo-$d';
+}
+
+double? _parseNumber(String raw) {
+  final m = RegExp(r'-?\d+(?:\.\d+)?').firstMatch(raw);
+  return m == null ? null : double.tryParse(m[0]!);
+}
+
+class ElectricDailyUsage {
+  const ElectricDailyUsage({
+    required this.date,
+    required this.costYuan,
+    required this.kwh,
+    this.remainingKwh,
+  });
+
+  /// Normalized ISO date string (`YYYY-MM-DD`).
+  final String date;
+  final double costYuan;
+  final double kwh;
+  final double? remainingKwh;
+
+  Map<String, dynamic> toJson() => {
+    'date': date,
+    'costYuan': costYuan,
+    'kwh': kwh,
+    if (remainingKwh != null) 'remainingKwh': remainingKwh,
+  };
+
+  factory ElectricDailyUsage.fromJson(Map<String, dynamic> v) =>
+      ElectricDailyUsage(
+        date: cardText(v['date']),
+        costYuan: cardNumber(v['costYuan']).toDouble(),
+        kwh: cardNumber(v['kwh']).toDouble(),
+        remainingKwh: v['remainingKwh'] == null
+            ? null
+            : cardNumber(v['remainingKwh']).toDouble(),
+      );
+}
+
+class ElectricRechargeRecord {
+  const ElectricRechargeRecord({required this.time, required this.amountYuan});
+
+  final String time;
+  final double amountYuan;
+
+  Map<String, dynamic> toJson() => {'time': time, 'amountYuan': amountYuan};
+
+  factory ElectricRechargeRecord.fromJson(Map<String, dynamic> v) =>
+      ElectricRechargeRecord(
+        time: cardText(v['time']),
+        amountYuan: cardNumber(v['amountYuan']).toDouble(),
+      );
+}
+
 class ElectricReading {
   const ElectricReading({
     required this.room,
@@ -53,26 +116,118 @@ class ElectricReading {
     required this.kwh,
     required this.checkedAt,
     this.reportedAt,
+    this.dailyUsage = const [],
+    this.recharges = const [],
   });
+
   final CardElectricRoom room;
   final double balance, kwh;
   final DateTime checkedAt;
   final String? reportedAt;
+
+  /// Daily electricity usage rows from `dxgvElec`, sorted ascending by date.
+  final List<ElectricDailyUsage> dailyUsage;
+
+  /// Recent recharge records from `dxgvSubInfo`, sorted newest-first.
+  final List<ElectricRechargeRecord> recharges;
+
+  String? get latestDate =>
+      reportedAt ?? (dailyUsage.isNotEmpty ? dailyUsage.last.date : null);
+
+  /// Average daily kWh over the most recent [days] reported days.
+  double? averageDailyKwh({int days = 7}) {
+    if (dailyUsage.isEmpty) return null;
+    final start = dailyUsage.length > days ? dailyUsage.length - days : 0;
+    final slice = dailyUsage.sublist(start).where((e) => e.kwh >= 0).toList();
+    if (slice.isEmpty) return null;
+    final total = slice.fold<double>(0, (sum, e) => sum + e.kwh);
+    return total / slice.length;
+  }
+
+  double? get recent7DayAverageKwh => averageDailyKwh(days: 7);
+
+  /// Estimated remaining days based on [kwh] and [recent7DayAverageKwh].
+  double? get estimatedDays {
+    if (kwh <= 0) return 0;
+    final avg = recent7DayAverageKwh;
+    if (avg == null || avg <= 0.01) return null;
+    return kwh / avg;
+  }
+
+  int? get estimatedDaysWhole {
+    final days = estimatedDays;
+    if (days == null) return null;
+    return days.floor().clamp(0, 9999);
+  }
+
+  /// Total kWh consumed in the latest reported calendar month (`YYYY-MM`).
+  double? get currentMonthKwh {
+    if (dailyUsage.isEmpty) return null;
+    final lastDate = dailyUsage.last.date;
+    if (lastDate.length < 7) return null;
+    final monthPrefix = lastDate.substring(0, 7);
+    var sum = 0.0;
+    var count = 0;
+    for (final entry in dailyUsage) {
+      if (entry.date.startsWith(monthPrefix) && entry.kwh >= 0) {
+        sum += entry.kwh;
+        count++;
+      }
+    }
+    return count == 0 ? null : sum;
+  }
+
+  int get currentMonthDayCount {
+    if (dailyUsage.isEmpty) return 0;
+    final lastDate = dailyUsage.last.date;
+    if (lastDate.length < 7) return 0;
+    final monthPrefix = lastDate.substring(0, 7);
+    return dailyUsage
+        .where((e) => e.date.startsWith(monthPrefix) && e.kwh >= 0)
+        .length;
+  }
+
   Map<String, dynamic> toJson() => {
     'room': room.toJson(),
     'balance': balance,
     'kwh': kwh,
     'checkedAt': checkedAt.toIso8601String(),
     'reportedAt': reportedAt,
+    if (dailyUsage.isNotEmpty)
+      'dailyUsage': [for (final e in dailyUsage) e.toJson()],
+    if (recharges.isNotEmpty)
+      'recharges': [for (final e in recharges) e.toJson()],
   };
+
   factory ElectricReading.fromJson(Map<String, dynamic> v) => ElectricReading(
     room: CardElectricRoom.fromJson(cardMap(v['room'])),
     balance: cardNumber(v['balance']).toDouble(),
     kwh: cardNumber(v['kwh']).toDouble(),
     checkedAt: DateTime.parse(v['checkedAt'] as String),
     reportedAt: v['reportedAt'] as String?,
+    dailyUsage: v['dailyUsage'] is List
+        ? [
+            for (final item in v['dailyUsage'] as List)
+              ElectricDailyUsage.fromJson(cardMap(item)),
+          ]
+        : const [],
+    recharges: v['recharges'] is List
+        ? [
+            for (final item in v['recharges'] as List)
+              ElectricRechargeRecord.fromJson(cardMap(item)),
+          ]
+        : const [],
   );
 }
+
+List<String> _rowCells(String rowHtml) => [
+  for (final cell in RegExp(
+    r'<td\b[^>]*>(.*?)</td>',
+    dotAll: true,
+    caseSensitive: false,
+  ).allMatches(rowHtml))
+    _text(cell[1]!),
+];
 
 ElectricReading parseElectricReading(String html, CardElectricRoom room) {
   final label = RegExp(
@@ -85,24 +240,85 @@ ElectricReading parseElectricReading(String html, CardElectricRoom room) {
   if (amount == null || energy == null) {
     throw const FormatException('未查询到该宿舍电费，请核对宿舍');
   }
-  final dates = <String>[];
+
+  final fallbackDates = <String>[];
+  final usageByDate = <String, ElectricDailyUsage>{};
   for (final row in RegExp(
     r'<tr[^>]*id="dxgvElec_DXDataRow\d+"[^>]*>(.*?)</tr>',
     dotAll: true,
   ).allMatches(html)) {
-    final date = RegExp(
-      r'\d{4}[-/]\d{1,2}[-/]\d{1,2}',
-    ).firstMatch(_text(row[1]!))?.group(0);
-    if (date != null) dates.add(date.replaceAll('/', '-'));
+    final rowHtml = row[1]!;
+    final cells = _rowCells(rowHtml);
+    final rawDate = cells.length >= 2 ? cells[1] : _text(rowHtml);
+    final date = _normalizeDate(rawDate) ?? _normalizeDate(_text(rowHtml));
+    if (date != null) fallbackDates.add(date);
+    // Real dxgvElec columns:
+    // [0] 房间编号 | [1] 日期 | [2] 房间名称 | [3] 用量(元) | [4] 用电量(度) | [5] 剩余电量(度)
+    if (date != null && cells.length >= 5) {
+      final cost = _parseNumber(cells[3]);
+      final kwh = _parseNumber(cells[4]);
+      final remaining = cells.length >= 6 ? _parseNumber(cells[5]) : null;
+      if (cost != null && kwh != null) {
+        usageByDate[date] = ElectricDailyUsage(
+          date: date,
+          costYuan: cost,
+          kwh: kwh,
+          remainingKwh: remaining,
+        );
+      }
+    }
   }
-  dates.sort((a, b) => DateTime.parse(b).compareTo(DateTime.parse(a)));
+
+  final dailyUsage = usageByDate.values.toList()
+    ..sort((a, b) => a.date.compareTo(b.date));
+  fallbackDates.sort((a, b) => b.compareTo(a));
+  final reportedAt = dailyUsage.isNotEmpty
+      ? dailyUsage.last.date
+      : fallbackDates.firstOrNull;
+
+  // Real dxgvSubInfo columns:
+  // [0] 房间编号 | [1] 时间 | [2] 账号 | [3] 房间名称 | [4] 金额（元）
+  final recharges = <ElectricRechargeRecord>[];
+  for (final row in RegExp(
+    r'<tr[^>]*id="dxgvSubInfo_DXDataRow\d+"[^>]*>(.*?)</tr>',
+    dotAll: true,
+  ).allMatches(html)) {
+    final cells = _rowCells(row[1]!);
+    if (cells.length >= 5) {
+      final time = cells[1].trim();
+      final yuan = _parseNumber(cells[4]);
+      if (time.isNotEmpty && yuan != null) {
+        recharges.add(ElectricRechargeRecord(time: time, amountYuan: yuan));
+      }
+    }
+  }
+  recharges.sort((a, b) => b.time.compareTo(a.time));
+
   return ElectricReading(
     room: room,
     balance: double.parse(amount[1]!),
     kwh: double.parse(energy[1]!),
     checkedAt: DateTime.now(),
-    reportedAt: dates.firstOrNull,
+    reportedAt: reportedAt,
+    dailyUsage: dailyUsage,
+    recharges: recharges,
   );
+}
+
+enum _CampusZone { siming, xiangan, zhangzhou, unknown }
+
+class _BuildingKey {
+  const _BuildingKey({
+    required this.number,
+    required this.letters,
+    required this.stem,
+    required this.normalized,
+  });
+
+  final int? number;
+  final String letters;
+  final String stem;
+  final String normalized;
 }
 
 /// The school's anonymous, read-only form. No WeCom cookies or IDS credentials.
@@ -119,6 +335,7 @@ class ElectricityClient {
   final Dio dio;
   final RateLimiter limiter;
   Future<bool> Function()? identityGuard;
+
   Future<String> _request([Map<String, String>? form]) async {
     final response = await limiter.schedule(() async {
       if (identityGuard != null && !await identityGuard!()) {
@@ -169,92 +386,175 @@ class ElectricityClient {
     return area;
   }
 
-  /// Resolves a unique area choice from student-affairs campus/area hints.
-  /// Returns null when no unique match exists instead of guessing.
+  /// Minimal cross-namespace historical alias table for completely unrelated names.
+  static const Map<String, List<String>> _historicalAreaAliases = {
+    '竞丰': ['三期'],
+  };
+
+  static _CampusZone _inferCampus(String value) {
+    if (value.contains('翔安')) return _CampusZone.xiangan;
+    if (value.contains('漳州') || value.contains('嘉庚')) {
+      return _CampusZone.zhangzhou;
+    }
+    if (value.contains('思明') ||
+        value.contains('海韵') ||
+        value.contains('曾厝安')) {
+      return _CampusZone.siming;
+    }
+    return _CampusZone.unknown;
+  }
+
+  static String _normalizeAreaStem(String value) {
+    var text = value
+        .replaceAll(RegExp(r'[\s\-_/（）()]'), '')
+        .replaceAll('学生公寓', '')
+        .replaceAll('博士后公寓', '博士后')
+        .replaceAll('公寓', '')
+        .replaceAll('校区', '')
+        .replaceAll('生活区', '')
+        .replaceAll('宿舍区', '')
+        .replaceAll('片区', '')
+        .replaceAll('园区', '')
+        .replaceAll('宿舍', '')
+        .replaceAll('新区', '')
+        .replaceAll('思明', '')
+        .replaceAll('翔安', '')
+        .replaceAll('漳州', '');
+    if (text.length > 2 && (text.endsWith('区') || text.endsWith('园'))) {
+      text = text.substring(0, text.length - 1);
+    }
+    return text;
+  }
+
+  static Set<String> _bigrams(String value) {
+    if (value.length < 2) return const {};
+    return {for (var i = 0; i < value.length - 1; i++) value.substring(i, i + 2)};
+  }
+
+  static double _bigramDice(String a, String b) {
+    final sa = _bigrams(a);
+    final sb = _bigrams(b);
+    if (sa.isEmpty || sb.isEmpty) return 0;
+    final overlap = sa.intersection(sb).length;
+    if (overlap == 0) return 0;
+    return (2.0 * overlap) / (sa.length + sb.length);
+  }
+
+  static Set<String> _extractLetterZones(String value) => RegExp(r'[A-Za-z]+')
+      .allMatches(value)
+      .map((m) => m[0]!.toUpperCase())
+      .toSet();
+
+  /// First-principles deterministic area resolver:
+  /// 1) Partition candidates by campus (Siming/Xiangan/Zhangzhou);
+  /// 2) Score within campus using lexical normalization, Bigram Dice overlap,
+  ///    minimal historical cross-name aliases, and explicit letter-zone cues;
+  /// 3) Require a strictly unique highest score above threshold — never guess.
   static CardChoice? matchAreaHint(
     List<CardChoice> choices, {
     required String campus,
     required String area,
     String building = '',
   }) {
-    String clean(String value) {
-      var text = value
-          .replaceAll(RegExp(r'[\s\-_/（）()]'), '')
-          .replaceAll('学生公寓', '')
-          .replaceAll('博士后公寓', '博士后')
-          .replaceAll('公寓', '')
-          .replaceAll('校区', '')
-          .replaceAll('生活区', '')
-          .replaceAll('宿舍区', '')
-          .replaceAll('片区', '')
-          .replaceAll('园区', '')
-          .replaceAll('宿舍', '')
-          .replaceAll('新区', '')
-          .replaceAll(RegExp(r'[一二四]期'), '');
-      if (text.length > 2 && (text.endsWith('区') || text.endsWith('园'))) {
-        text = text.substring(0, text.length - 1);
-      }
-      return text;
+    final areaStem = _normalizeAreaStem(area);
+    final buildingStem = _normalizeAreaStem(
+      building,
+    ).replaceAll(RegExp(r'\d+'), '');
+    if (areaStem.isEmpty && buildingStem.isEmpty) return null;
+
+    // Layer 1: Campus isolation.
+    var targetCampus = _inferCampus(campus);
+    if (targetCampus == _CampusZone.unknown) {
+      targetCampus = _inferCampus(area);
     }
-
-    final targetArea = clean(area);
-    final targetCampus = clean(campus);
-    final cleanBuilding = clean(building).replaceAll(RegExp(r'\d+'), '');
-    if (targetArea.isEmpty) return null;
-
-    List<CardChoice> narrowByCampus(List<CardChoice> list) {
-      if (list.length <= 1 || targetCampus.isEmpty) return list;
-      final narrowed = list
-          .where((v) => clean(v.path.join()).contains(targetCampus))
+    var pool = choices;
+    if (targetCampus != _CampusZone.unknown) {
+      final sameCampus = choices
+          .where((v) => _inferCampus(v.path.join()) == targetCampus)
           .toList();
-      return narrowed.isEmpty ? list : narrowed;
+      if (sameCampus.isNotEmpty) pool = sameCampus;
     }
 
-    CardChoice? resolveByBuildingLetter(List<CardChoice> list) {
-      if (list.length <= 1 || building.isEmpty) return null;
-      final letters = RegExp(r'[A-Za-z]+')
-          .allMatches(building)
-          .map((m) => m[0]!.toUpperCase())
-          .toSet();
-      if (letters.length == 1) {
-        final letter = letters.single;
-        final byLetter = list
-            .where((v) => v.name.toUpperCase().contains(letter))
-            .toList();
-        if (byLetter.length == 1) return byLetter.single;
-      }
-      return null;
-    }
-
-    // Strip leading campus prefix from area when student form includes it (e.g. 翔安笃行).
-    final areaCore =
-        targetCampus.isNotEmpty &&
-            targetArea.startsWith(targetCampus) &&
-            targetArea.length > targetCampus.length
-        ? targetArea.substring(targetCampus.length)
-        : targetArea;
-
-    final searchTokens = <String>[
-      targetArea,
-      if (areaCore != targetArea && areaCore.length >= 2) areaCore,
-      if (areaCore.length >= 2) areaCore.substring(0, 2),
-      if (cleanBuilding.length >= 2) cleanBuilding,
-      if (cleanBuilding.length >= 2) cleanBuilding.substring(0, 2),
-      if (area.contains('竞丰') || building.contains('竞丰')) '三期',
+    // Build normalized query tokens + minimal historical aliases.
+    final queryTokens = <String>[
+      if (areaStem.isNotEmpty) areaStem,
+      if (buildingStem.length >= 2 && buildingStem != areaStem) buildingStem,
     ];
-
-    for (final token in searchTokens) {
-      var candidates = choices.where((v) {
-        final full = clean(v.path.join());
-        final leaf = clean(v.name);
-        return leaf == token || full.endsWith(token) || full.contains(token);
-      }).toList();
-      candidates = narrowByCampus(candidates);
-      if (candidates.length == 1) return candidates.single;
-      final byLetter = resolveByBuildingLetter(candidates);
-      if (byLetter != null) return byLetter;
+    final combinedRaw = '$area$building';
+    for (final entry in _historicalAreaAliases.entries) {
+      if (combinedRaw.contains(entry.key)) {
+        queryTokens.addAll(entry.value);
+      }
     }
-    return null;
+    final queryLetters = _extractLetterZones('$area $building');
+    final singleQueryLetter = queryLetters.length == 1
+        ? queryLetters.single
+        : null;
+
+    // Layer 2: Lexical + Bigram scoring within campus pool.
+    var bestScore = 0.0;
+    var secondScore = 0.0;
+    CardChoice? bestChoice;
+
+    for (final candidate in pool) {
+      final candidateStem = _normalizeAreaStem(candidate.name);
+      final candidateFull = _normalizeAreaStem(candidate.path.join());
+      if (candidateStem.isEmpty && candidateFull.isEmpty) continue;
+
+      var score = 0.0;
+      for (var i = 0; i < queryTokens.length; i++) {
+        final token = queryTokens[i];
+        // Primary area stem carries full weight; secondary building/alias slightly less.
+        final weight = i == 0 ? 1.0 : 0.92;
+        var tokenScore = 0.0;
+
+        if (candidateStem == token || candidateFull == token) {
+          tokenScore = 100.0;
+        } else if (token.length >= 2 &&
+            candidateStem.length >= 2 &&
+            (candidateStem.contains(token) || token.contains(candidateStem))) {
+          final shorter = token.length < candidateStem.length
+              ? token.length
+              : candidateStem.length;
+          final longer = token.length > candidateStem.length
+              ? token.length
+              : candidateStem.length;
+          tokenScore = 70.0 + 15.0 * (shorter / longer);
+        } else {
+          final dice = _bigramDice(token, candidateStem);
+          if (dice > 0) {
+            tokenScore = dice * 60.0;
+          }
+        }
+
+        final weighted = tokenScore * weight;
+        if (weighted > score) score = weighted;
+      }
+
+      if (score > 0 && singleQueryLetter != null) {
+        final candidateLetters = _extractLetterZones(candidate.name);
+        if (candidateLetters.isNotEmpty) {
+          if (candidateLetters.contains(singleQueryLetter)) {
+            score += 25.0;
+          } else {
+            score -= 15.0;
+          }
+        }
+      }
+
+      if (score > bestScore) {
+        secondScore = bestScore;
+        bestScore = score;
+        bestChoice = candidate;
+      } else if (score > secondScore) {
+        secondScore = score;
+      }
+    }
+
+    // Layer 3: Strict uniqueness invariant.
+    if (bestChoice == null || bestScore < 30.0) return null;
+    if ((bestScore - secondScore).abs() < 0.001) return null;
+    return bestChoice;
   }
 
   static int? _extractSingleBuildingNumber(String value) {
@@ -293,35 +593,89 @@ class ElectricityClient {
     return null;
   }
 
+  static _BuildingKey _parseBuildingKey(String value) {
+    final normalized = value
+        .replaceAll('片区', '')
+        .replaceAll('园区', '')
+        .replaceAll(RegExp(r'[\s#号楼幢栋]'), '');
+    final number = _extractSingleBuildingNumber(value);
+    final letterMatches = RegExp(
+      r'[A-Za-z]+',
+    ).allMatches(value).map((m) => m[0]!.toUpperCase()).toList();
+    final letters = letterMatches.join();
+    final stem = normalized
+        .replaceAll(RegExp(r'[A-Za-z0-9一二三四五六七八九十]'), '')
+        .trim();
+    return _BuildingKey(
+      number: number,
+      letters: letters,
+      stem: stem,
+      normalized: normalized,
+    );
+  }
+
+  /// Structured building matcher using `(number, letterZone, stem)` inside an
+  /// already-resolved area. Throws [FormatException] whenever ambiguous.
   static CardChoice matchBuilding(
     List<CardChoice> buildings,
     CardChoice source, {
     bool sameDirectory = false,
   }) {
-    String normal(String value) => value
-        .replaceAll('片区', '')
-        .replaceAll('园区', '')
-        .replaceAll(RegExp(r'[\s#号楼幢栋]'), '');
-    var building = buildings
+    final sourceKey = _parseBuildingKey(source.name);
+    final keyed = [
+      for (final b in buildings) (choice: b, key: _parseBuildingKey(b.name)),
+    ];
+
+    // 1. Exact ID (same directory only) or exact normalized name.
+    final exact = keyed
         .where(
-          (v) =>
-              (sameDirectory && v.id == source.id) ||
-              normal(v.name) == normal(source.name),
+          (e) =>
+              (sameDirectory && e.choice.id == source.id) ||
+              e.key.normalized == sourceKey.normalized,
         )
-        .singleOrNull;
-    // Legacy directories use e.g. DX1 or 芙蓉六, while student forms use 笃行园区01 / 芙蓉园区06.
-    // A single building number is only resolved inside the already matched area.
-    if (building == null) {
-      final number = _extractSingleBuildingNumber(source.name);
-      if (number != null) {
-        final candidates = buildings
-            .where((v) => _extractSingleBuildingNumber(v.name) == number)
-            .toList();
-        if (candidates.length == 1) building = candidates.single;
+        .toList();
+    if (exact.length == 1) return exact.single.choice;
+
+    // 2. Structured (number, letterZone, stem) matching inside the resolved area.
+    if (sourceKey.number != null) {
+      final sameNum = keyed
+          .where((e) => e.key.number == sourceKey.number)
+          .toList();
+      if (sameNum.length == 1) return sameNum.single.choice;
+
+      if (sameNum.length > 1) {
+        // Disambiguate by explicit letter zone if both sides carry letters.
+        if (sourceKey.letters.isNotEmpty) {
+          final sameLetter = sameNum
+              .where((e) => e.key.letters == sourceKey.letters)
+              .toList();
+          if (sameLetter.length == 1) return sameLetter.single.choice;
+        }
+        // Disambiguate by Chinese stem Bigram overlap (must be strictly unique).
+        if (sourceKey.stem.length >= 2) {
+          var best = 0.0;
+          var second = 0.0;
+          CardChoice? winner;
+          for (final e in sameNum) {
+            final s = e.key.stem == sourceKey.stem
+                ? 1.0
+                : _bigramDice(sourceKey.stem, e.key.stem);
+            if (s > best) {
+              second = best;
+              best = s;
+              winner = e.choice;
+            } else if (s > second) {
+              second = s;
+            }
+          }
+          if (winner != null && best > 0 && (best - second).abs() > 0.001) {
+            return winner;
+          }
+        }
       }
     }
-    if (building == null) throw const FormatException('两个查询站的楼栋尚未对应，请核对楼栋');
-    return building;
+
+    throw const FormatException('两个查询站的楼栋尚未对应，请核对楼栋');
   }
 
   Future<ElectricReading> read(CardElectricRoom room) async {

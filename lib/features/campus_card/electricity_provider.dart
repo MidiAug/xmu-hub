@@ -86,6 +86,29 @@ final electricityProvider =
       Map<CardElectricRoomKind, ElectricReading>
     >(ElectricityNotifier.new);
 
+/// Progressive auto-detect state retained in memory for the current session
+/// (never persisted). When full auto-resolution cannot uniquely confirm a room,
+/// the UI uses these resolved layers so the user only fills the missing level.
+class DormAutoDetectProgress {
+  const DormAutoDetectProgress({
+    this.hint,
+    this.areas = const [],
+    this.matchedArea,
+    this.buildings = const [],
+    this.matchedBuilding,
+    this.prefilledRoomNumber,
+    this.fallbackReason,
+  });
+
+  final XmuxgDormInfo? hint;
+  final List<CardChoice> areas;
+  final CardChoice? matchedArea;
+  final List<CardChoice> buildings;
+  final CardChoice? matchedBuilding;
+  final String? prefilledRoomNumber;
+  final String? fallbackReason;
+}
+
 class ElectricityNotifier
     extends ScopedSwrNotifier<Map<CardElectricRoomKind, ElectricReading>> {
   // These are user-confirmed destinations, never claimed as school dorm bindings.
@@ -115,8 +138,12 @@ class ElectricityNotifier
   /// (never persisted; shown on screen only when automatic matching falls back).
   XmuxgDormInfo? lastDormHint;
 
+  /// Progressive partial match state from the most recent auto-detect attempt.
+  DormAutoDetectProgress? lastAutoDetect;
+
   /// Best-effort read-only discovery of the signed-in student's dorm via
   /// xmuxg (IDS) and immediate verification against elec.xmu.edu.cn.
+  /// Preserves every uniquely resolved layer on partial fallback.
   Future<CardElectricRoom?> autoDetectPersonalRoom() async {
     final revision = currentRevision;
     final uid = identity.userId;
@@ -127,6 +154,7 @@ class ElectricityNotifier
       return existing[CardElectricRoomKind.personal];
     }
 
+    lastAutoDetect = null;
     final dorm = await ref.read(xmuxgDormResolverProvider)(
       uid,
       () async => isCurrent(revision),
@@ -141,28 +169,31 @@ class ElectricityNotifier
       return null;
     }
     final doorNumber = dorm.roomNumber;
-    if (doorNumber == null) {
-      AppLog.event(
-        'electricity.dorm.autodetect_skip',
-        fields: {'step': 'room_number_invalid'},
-      );
-      return null;
-    }
 
     final client = ref.read(electricityClientFactoryProvider)();
     client.identityGuard = () async => isCurrent(revision);
     var step = 'areas';
+    var areaChoices = const <CardChoice>[];
+    CardChoice? matchedArea;
+    var buildingChoices = const <CardChoice>[];
+    CardChoice? matchedBuilding;
     try {
-      final areaChoices = await client.areas();
+      areaChoices = await client.areas();
       if (!isCurrent(revision)) return null;
       step = 'match_area';
-      final area = ElectricityClient.matchAreaHint(
+      matchedArea = ElectricityClient.matchAreaHint(
         areaChoices,
         campus: dorm.campus,
         area: dorm.area,
         building: dorm.building,
       );
-      if (area == null) {
+      if (matchedArea == null) {
+        lastAutoDetect = DormAutoDetectProgress(
+          hint: dorm,
+          areas: areaChoices,
+          prefilledRoomNumber: doorNumber,
+          fallbackReason: '未自动对应到园区，请核对园区与楼栋',
+        );
         AppLog.event(
           'electricity.dorm.autodetect_skip',
           fields: {'step': 'area_miss', 'areaCount': areaChoices.length},
@@ -171,13 +202,46 @@ class ElectricityNotifier
       }
 
       step = 'buildings';
-      final buildingChoices = await client.buildings(area);
+      buildingChoices = await client.buildings(matchedArea);
       if (!isCurrent(revision)) return null;
       step = 'match_building';
-      final building = ElectricityClient.matchBuilding(
-        buildingChoices,
-        CardChoice('', dorm.building),
-      );
+      try {
+        matchedBuilding = ElectricityClient.matchBuilding(
+          buildingChoices,
+          CardChoice('', dorm.building),
+        );
+      } on FormatException {
+        lastAutoDetect = DormAutoDetectProgress(
+          hint: dorm,
+          areas: areaChoices,
+          matchedArea: matchedArea,
+          buildings: buildingChoices,
+          prefilledRoomNumber: doorNumber,
+          fallbackReason: '已自动定位园区，请确认具体楼栋',
+        );
+        AppLog.event(
+          'electricity.dorm.autodetect_skip',
+          fields: {'step': 'building_miss'},
+        );
+        return null;
+      }
+
+      if (doorNumber == null) {
+        lastAutoDetect = DormAutoDetectProgress(
+          hint: dorm,
+          areas: areaChoices,
+          matchedArea: matchedArea,
+          buildings: buildingChoices,
+          matchedBuilding: matchedBuilding,
+          fallbackReason: '已定位园区和楼栋，请输入 4 位房间号',
+        );
+        AppLog.event(
+          'electricity.dorm.autodetect_skip',
+          fields: {'step': 'room_number_invalid'},
+        );
+        return null;
+      }
+
       step = 'read';
       final candidateIds = <String>[
         doorNumber,
@@ -190,8 +254,8 @@ class ElectricityNotifier
       for (final candidateId in candidateIds) {
         final candidate = CardElectricRoom(
           application: ElectricityClient.directory,
-          area: area,
-          building: building,
+          area: matchedArea,
+          building: matchedBuilding,
           id: candidateId,
           name: candidateId,
         );
@@ -206,15 +270,33 @@ class ElectricityNotifier
         }
       }
       if (reading == null || resolvedRoom == null) {
+        lastAutoDetect = DormAutoDetectProgress(
+          hint: dorm,
+          areas: areaChoices,
+          matchedArea: matchedArea,
+          buildings: buildingChoices,
+          matchedBuilding: matchedBuilding,
+          prefilledRoomNumber: doorNumber,
+          fallbackReason: '电费站暂未查到该房号，请核对后查询',
+        );
         throw lastReadError ?? const FormatException('未查询到该宿舍电费');
       }
       if (!isCurrent(revision)) return null;
+      lastAutoDetect = null;
       await rememberElectricRoom(CardElectricRoomKind.personal, reading);
       AppLog.event('electricity.dorm.autodetected');
       return resolvedRoom;
     } on StateError {
       rethrow;
     } catch (e) {
+      lastAutoDetect ??= DormAutoDetectProgress(
+        hint: dorm,
+        areas: areaChoices,
+        matchedArea: matchedArea,
+        buildings: buildingChoices,
+        matchedBuilding: matchedBuilding,
+        prefilledRoomNumber: doorNumber,
+      );
       AppLog.event(
         'electricity.dorm.autodetect_match_failed',
         level: 'W',
@@ -354,7 +436,7 @@ class ElectricityNotifier
     return entries
         .map(
           (e) =>
-              '${e.key.name}:${e.value.room.id}:${e.value.balance}:${e.value.kwh}',
+              '${e.key.name}:${e.value.room.id}:${e.value.balance}:${e.value.kwh}:${e.value.dailyUsage.length}:${e.value.recharges.length}',
         )
         .join('|');
   }

@@ -1,0 +1,596 @@
+import 'dart:math' as math;
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'electricity_client.dart';
+
+String _shortMonthDay(String isoDate) {
+  final parts = isoDate.split('-');
+  if (parts.length == 3) {
+    return '${parts[1]}-${parts[2]}';
+  }
+  return isoDate;
+}
+
+String _compactDayLabel(String isoDate) {
+  final parts = isoDate.split('-');
+  if (parts.length == 3) {
+    final day = int.tryParse(parts[2]);
+    return day == null ? parts[2] : '$day';
+  }
+  return isoDate;
+}
+
+class ElectricityBentoMetrics extends StatelessWidget {
+  const ElectricityBentoMetrics({super.key, required this.reading});
+
+  final ElectricReading reading;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final estDays = reading.estimatedDays;
+    final estWhole = reading.estimatedDaysWhole;
+    final isCritical =
+        reading.kwh <= 5 ||
+        reading.balance <= 5 ||
+        (estDays != null && estDays <= 1.0);
+    final isLow =
+        isCritical ||
+        reading.kwh < 15 ||
+        reading.balance < 15 ||
+        (estDays != null && estDays <= 3.0);
+
+    final heroAccent = isCritical
+        ? p.danger
+        : isLow
+        ? p.warning
+        : p.primary;
+    final heroIconBg = isCritical
+        ? p.dangerSoft
+        : isLow
+        ? p.warning.withValues(alpha: p.isDark ? 0.22 : 0.14)
+        : p.accentSoft;
+
+    final daysText = estDays == null
+        ? '—'
+        : (reading.kwh > 0 && estDays < 1.0)
+        ? '< 1 天'
+        : '$estWhole 天';
+
+    final monthKwh = reading.currentMonthKwh;
+    final monthText = monthKwh == null ? '—' : '${monthKwh.toStringAsFixed(2)} 度';
+    final latestDate = reading.latestDate;
+    final dateBadge = latestDate == null
+        ? '已同步最新读数'
+        : '数据截至 ${_shortMonthDay(latestDate)}';
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 11,
+            child: Panel(
+              outlined: true,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        '剩余电量',
+                        style: AppTypography.caption.copyWith(
+                          color: p.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: heroIconBg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          CupertinoIcons.bolt_fill,
+                          size: 16,
+                          color: heroAccent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          reading.kwh.toStringAsFixed(2),
+                          style: TextStyle(
+                            fontSize: 32,
+                            height: 1.1,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.6,
+                            color: isCritical ? p.danger : p.ink,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '度',
+                          style: AppTypography.body.copyWith(
+                            color: p.muted,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '账户余额 ¥${reading.balance.toStringAsFixed(2)}',
+                    style: AppTypography.caption.copyWith(
+                      color: p.muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const Spacer(),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.pillMuted,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      dateBadge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption.copyWith(
+                        fontSize: 11,
+                        color: p.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            flex: 9,
+            child: Column(
+              children: [
+                Expanded(
+                  child: _BentoMiniCard(
+                    label: '预计可用',
+                    value: daysText,
+                    footnote: estDays == null ? '暂无日均数据' : '按近 7 日均量',
+                    highlightColor: isCritical
+                        ? p.danger
+                        : (estDays != null && estDays <= 3.0)
+                        ? p.warning
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: AppSpace.sm),
+                Expanded(
+                  child: _BentoMiniCard(
+                    label: '本月已用',
+                    value: monthText,
+                    footnote: reading.currentMonthDayCount > 0
+                        ? '本月 ${reading.currentMonthDayCount} 日累计'
+                        : '暂无用电明细',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BentoMiniCard extends StatelessWidget {
+  const _BentoMiniCard({
+    required this.label,
+    required this.value,
+    required this.footnote,
+    this.highlightColor,
+  });
+
+  final String label;
+  final String value;
+  final String footnote;
+  final Color? highlightColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final accent = highlightColor;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: accent != null
+            ? accent.withValues(alpha: p.isDark ? 0.14 : 0.08)
+            : p.surface,
+        borderRadius: BorderRadius.circular(AppMobileUi.panelRadius),
+        border: Border.all(
+          color: accent != null
+              ? accent.withValues(alpha: p.isDark ? 0.45 : 0.30)
+              : p.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: AppTypography.caption.copyWith(
+              color: accent ?? p.muted,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 20,
+                height: 1.15,
+                fontWeight: FontWeight.w700,
+                color: accent ?? p.ink,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            footnote,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.caption.copyWith(
+              fontSize: 11,
+              color: p.subtle,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ElectricityTrendCard extends StatefulWidget {
+  const ElectricityTrendCard({super.key, required this.reading});
+
+  final ElectricReading reading;
+
+  @override
+  State<ElectricityTrendCard> createState() => _ElectricityTrendCardState();
+}
+
+class _ElectricityTrendCardState extends State<ElectricityTrendCard> {
+  int? _selectedIndex;
+
+  List<ElectricDailyUsage> get _series {
+    final all = widget.reading.dailyUsage;
+    if (all.length <= 14) return all;
+    return all.sublist(all.length - 14);
+  }
+
+  @override
+  void didUpdateWidget(covariant ElectricityTrendCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reading.room.id != widget.reading.room.id ||
+        oldWidget.reading.dailyUsage.length !=
+            widget.reading.dailyUsage.length) {
+      _selectedIndex = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final entries = _series;
+    final avg7 = widget.reading.recent7DayAverageKwh;
+    final latestDate = widget.reading.latestDate;
+
+    if (entries.isEmpty) {
+      return Panel(
+        outlined: true,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '近期用电趋势',
+              style: AppTypography.body.copyWith(
+                fontWeight: FontWeight.w600,
+                color: p.ink,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '电费站暂未返回近期每日用电明细，刷新后将自动展示趋势图。',
+              style: AppTypography.caption.copyWith(color: p.muted),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final activeIndex = (_selectedIndex ?? (entries.length - 1)).clamp(
+      0,
+      entries.length - 1,
+    );
+    final selected = entries[activeIndex];
+    final maxKwh = entries.fold<double>(
+      0.5,
+      (prev, e) => math.max(prev, e.kwh),
+    );
+
+    return Panel(
+      outlined: true,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Text(
+                  avg7 == null
+                      ? '近 ${entries.length} 日用电趋势'
+                      : '近 7 日均量 ${avg7.toStringAsFixed(2)} 度',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: p.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              if (latestDate != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  '统计至 ${_shortMonthDay(latestDate)}',
+                  style: AppTypography.caption.copyWith(
+                    fontSize: 11.5,
+                    color: p.subtle,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 116,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < entries.length; i++)
+                  Expanded(
+                    child: _TrendBarColumn(
+                      entry: entries[i],
+                      ratio: (entries[i].kwh / maxKwh).clamp(0.06, 1.0),
+                      selected: i == activeIndex,
+                      showLabel:
+                          entries.length <= 7 ||
+                          i == activeIndex ||
+                          i == 0 ||
+                          i == entries.length - 1 ||
+                          i % 3 == 0,
+                      onTap: () => setState(() => _selectedIndex = i),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: p.insetSurface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: p.divider),
+            ),
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  selected.date,
+                  style: AppTypography.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: p.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                Text(
+                  '用电 ${selected.kwh.toStringAsFixed(2)} 度',
+                  style: AppTypography.caption.copyWith(
+                    color: p.primary,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                Text(
+                  '费用 ¥${selected.costYuan.toStringAsFixed(2)}',
+                  style: AppTypography.caption.copyWith(
+                    color: p.muted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                if (selected.remainingKwh != null)
+                  Text(
+                    '余量 ${selected.remainingKwh!.toStringAsFixed(2)} 度',
+                    style: AppTypography.caption.copyWith(
+                      color: p.muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrendBarColumn extends StatelessWidget {
+  const _TrendBarColumn({
+    required this.entry,
+    required this.ratio,
+    required this.selected,
+    required this.showLabel,
+    required this.onTap,
+  });
+
+  final ElectricDailyUsage entry;
+  final double ratio;
+  final bool selected;
+  final bool showLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    const maxBarHeight = 84.0;
+    final barHeight = math.max(8.0, maxBarHeight * ratio);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  width: selected ? 14 : 10,
+                  height: barHeight,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? p.primary
+                        : p.primary.withValues(alpha: p.isDark ? 0.28 : 0.22),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 14,
+              child: showLabel
+                  ? Text(
+                      _compactDayLabel(entry.date),
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        height: 1.1,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                        color: selected ? p.primary : p.subtle,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ElectricityRechargeCard extends StatelessWidget {
+  const ElectricityRechargeCard({super.key, required this.recharges});
+
+  final List<ElectricRechargeRecord> recharges;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final visible = recharges.take(5).toList();
+
+    return Panel(
+      outlined: true,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '近期充值记录',
+            style: AppTypography.body.copyWith(
+              fontWeight: FontWeight.w600,
+              color: p.ink,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (visible.isEmpty)
+            Text(
+              '暂无近期充值记录',
+              style: AppTypography.caption.copyWith(color: p.muted),
+            )
+          else
+            for (var i = 0; i < visible.length; i++) ...[
+              if (i > 0) Divider(height: 16, thickness: 1, color: p.divider),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      visible[i].time,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption.copyWith(
+                        color: p.inkBody,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    '+¥${visible[i].amountYuan.toStringAsFixed(2)}',
+                    style: AppTypography.body.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: p.success,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}

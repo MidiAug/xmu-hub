@@ -251,13 +251,20 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
   }
 
   Future<void> _triggerHistoryRefresh({String? courseId}) async {
+    final controller = ref.read(currentHistoryControllerProvider);
     try {
       if (courseId != null && courseId.isNotEmpty) {
-        await ref.read(currentHistoryControllerProvider).refreshCourse(courseId);
-        if (mounted) AppToast.show(context, '已刷新当前课程签到记录');
+        await controller.refreshCourse(courseId);
+        if (!mounted) return;
+        _showRefreshOutcomeToast(
+          context,
+          controller.lastRefreshSummary,
+          singleCourse: true,
+        );
       } else {
-        await ref.read(currentHistoryControllerProvider).refresh();
-        if (mounted) AppToast.show(context, '已获取全部课程签到记录');
+        final summary = await controller.refreshAll();
+        if (!mounted) return;
+        _showRefreshOutcomeToast(context, summary, allCourses: true);
       }
     } catch (e) {
       if (mounted) {
@@ -291,7 +298,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
       (
         index: '5',
         title: '默认单课增量优先',
-        detail: '日常优先单课增量更新，全部获取按需触发，保护校园网账号与接口稳定。',
+        detail: '日常优先单课增量更新，全部刷新按需触发，保护校园网账号与接口稳定。',
       ),
     ];
     return showAppAdaptiveModal<void>(
@@ -480,23 +487,20 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
             if (auth.isSignedIn) ...[
               const AppMenuAction(
                 _HistoryAction.refreshAll,
-                '全部获取',
+                '全部刷新',
                 icon: AppIcons.refresh,
-                subtitle: '拉取全部课程的最新签到记录',
               ),
               if (courseId.isNotEmpty)
                 const AppMenuAction(
                   _HistoryAction.refreshCurrentCourse,
                   '刷新当前课程',
                   icon: AppIcons.refresh,
-                  subtitle: '仅更新当前筛选课程',
                 ),
             ],
             const AppMenuAction(
               _HistoryAction.refreshRules,
               '刷新规则',
               icon: AppIcons.info,
-              subtitle: '查看缓存与节流保护机制',
             ),
           ],
           onSelected: (action) => switch (action) {
@@ -713,6 +717,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
                   },
                 ),
               ),
+              if (auth.isSignedIn)
+                _HistoryRefreshBanner(contentInsets: contentInsets),
               Expanded(
                 child: _CourseHistoryBody(
                   contentInsets: contentInsets,
@@ -783,9 +789,16 @@ class _CourseHistoryBody extends ConsumerWidget {
     final async = ref.watch(currentCourseHistoryProvider);
     return AppPullToRefresh(
       color: p.primary,
-      onRefresh: () => ref
-          .read(currentHistoryControllerProvider)
-          .refresh(courseId: courseId.isEmpty ? null : courseId),
+      onRefresh: () async {
+        final controller = ref.read(currentHistoryControllerProvider);
+        await controller.refresh(courseId: courseId.isEmpty ? null : courseId);
+        if (!context.mounted) return;
+        _showRefreshOutcomeToast(
+          context,
+          controller.lastRefreshSummary,
+          singleCourse: courseId.isNotEmpty,
+        );
+      },
       child: async.when(
         skipLoadingOnReload: true,
         skipLoadingOnRefresh: true,
@@ -1088,6 +1101,123 @@ class _RefreshRuleRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+void _showRefreshOutcomeToast(
+  BuildContext context,
+  HistoryRefreshSummary? summary, {
+  bool singleCourse = false,
+  bool allCourses = false,
+}) {
+  if (summary == null) {
+    AppToast.show(context, singleCourse ? '已刷新当前课程签到记录' : '已更新');
+    return;
+  }
+  if (summary.total == 0) {
+    if (summary.throttled > 0) {
+      AppToast.show(context, '15 秒内刚刷新过，请稍后再试');
+    } else if (allCourses) {
+      AppToast.show(context, '当前暂无可刷新的课程');
+    } else if (singleCourse) {
+      AppToast.show(context, '当前课程暂无可刷新内容');
+    } else {
+      AppToast.show(context, '当前暂无新课段，可在右上角点「全部刷新」');
+    }
+    return;
+  }
+  if (summary.failed == 0) {
+    if (singleCourse) {
+      AppToast.show(context, '已刷新当前课程签到记录');
+    } else {
+      AppToast.show(context, '已刷新 ${summary.succeeded} 门课程签到记录');
+    }
+    return;
+  }
+  if (summary.succeeded > 0) {
+    AppToast.show(
+      context,
+      '已刷新 ${summary.succeeded} 门，${summary.failed} 门失败',
+      error: true,
+    );
+    return;
+  }
+  AppToast.show(
+    context,
+    singleCourse
+        ? '刷新失败，请稍后重试'
+        : '刷新失败（${summary.failed} 门课程请求异常）',
+    error: true,
+  );
+}
+
+class _HistoryRefreshBanner extends ConsumerWidget {
+  const _HistoryRefreshBanner({required this.contentInsets});
+
+  final EdgeInsets contentInsets;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final progress = ref.watch(currentHistoryRefreshProgressProvider);
+    if (progress == null || progress.total <= 0) {
+      return const SizedBox.shrink();
+    }
+    final p = AppPalette.of(context);
+    final pageX = AppSpace.pageXOf(context);
+    final ratio = (progress.completed / progress.total).clamp(0.0, 1.0);
+    return Padding(
+      padding:
+          contentInsets +
+          EdgeInsets.fromLTRB(pageX, AppSpace.xxs, pageX, AppSpace.xs),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.sm,
+          vertical: AppSpace.xs,
+        ),
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          border: Border.all(color: p.surfaceBorder),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Text(
+                  '正在刷新 ${progress.completed}/${progress.total}',
+                  style: AppTypography.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: p.ink,
+                  ),
+                ),
+                if (progress.currentCourseTitle.isNotEmpty) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  Expanded(
+                    child: AppTruncatedText(
+                      progress.currentCourseTitle,
+                      style: AppTypography.caption.copyWith(color: p.muted),
+                      textAlign: TextAlign.end,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: progress.completed == 0 ? null : ratio,
+                minHeight: 3,
+                backgroundColor: p.surfaceHigh,
+                color: p.primary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

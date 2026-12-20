@@ -151,6 +151,7 @@ List<HistoryCandidate> selectHistoryCandidates({
   required DateTime now,
   bool includeNeverChecked = true,
   bool manualRefresh = false,
+  bool includeAll = false,
   String? requestedCourseId,
 }) {
   final ranked = <({HistoryCandidate candidate, int priority})>[];
@@ -190,8 +191,10 @@ List<HistoryCandidate> selectHistoryCandidates({
           local,
         )) {
           add(id, 'scheduled_final', 1);
+        } else if (includeAll) {
+          add(id, 'manual_all', 4);
         }
-      } else if (includeNeverChecked) {
+      } else if (includeNeverChecked || includeAll) {
         add(id, 'never_checked', 4);
       }
       continue;
@@ -217,6 +220,8 @@ List<HistoryCandidate> selectHistoryCandidates({
       }
     } else if (!reliable && windows.isEmpty && manualRefresh) {
       add(id, 'unknown_probe', 3);
+    } else if (includeAll) {
+      add(id, 'manual_all', 4);
     }
   }
   // Stable buckets retain catalog order within each tier.

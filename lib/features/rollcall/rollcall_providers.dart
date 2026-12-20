@@ -720,6 +720,48 @@ final currentHistoryControllerProvider = Provider<CourseHistoryNotifier>((ref) {
   final scope = ref.watch(selectedRollcallAccountProvider);
   return ref.read(ref.watch(scopedCourseHistoryProvider(scope)).notifier);
 });
+
+class HistoryRefreshProgress {
+  const HistoryRefreshProgress({
+    required this.completed,
+    required this.total,
+    required this.succeeded,
+    required this.failed,
+    this.currentCourseTitle = '',
+  });
+
+  final int completed;
+  final int total;
+  final int succeeded;
+  final int failed;
+  final String currentCourseTitle;
+}
+
+class HistoryRefreshSummary {
+  const HistoryRefreshSummary({
+    required this.reason,
+    required this.total,
+    required this.succeeded,
+    required this.failed,
+    required this.throttled,
+  });
+
+  final EnsureFreshReason reason;
+  final int total;
+  final int succeeded;
+  final int failed;
+  final int throttled;
+}
+
+final scopedHistoryRefreshProgressProvider =
+    StateProvider.family<HistoryRefreshProgress?, int?>((ref, id) => null);
+
+final currentHistoryRefreshProgressProvider = Provider<HistoryRefreshProgress?>(
+  (ref) {
+    final scope = ref.watch(selectedRollcallAccountProvider);
+    return ref.watch(scopedHistoryRefreshProgressProvider(scope));
+  },
+);
 final localHistoryForProvider =
     Provider.family<
       StateNotifierProvider<HistoryController, List<RollcallHistoryEntry>>,
@@ -754,6 +796,9 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
   final _lastCourseAttempts = <String, DateTime>{};
   final _courseSnaps = <String, CourseRollcallsSnapshot>{};
   Set<String> _attendanceCourseIds = {};
+  HistoryRefreshSummary? _lastRefreshSummary;
+
+  HistoryRefreshSummary? get lastRefreshSummary => _lastRefreshSummary;
 
   @override
   Future<List<CourseRollcallRecord>> build() async {
@@ -935,9 +980,11 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
     }
 
     // General pulls use the same incremental signals as appearance. Only an
-    // explicitly selected course bypasses those signals, keeping the short gate.
+    // explicitly selected course or explicit "refresh all" bypasses those
+    // window signals, while still respecting the per-course 15s cooldown.
     final cold = historyNeedsFullScan(_courseSnaps.values);
     final manual = reason != EnsureFreshReason.appear;
+    final includeAll = reason == EnsureFreshReason.manualAll;
     final planned = selectHistoryCandidates(
       courseTitles: titles,
       disks: Map<String, CourseRollcallsSnapshot?>.from(_courseSnaps),
@@ -945,9 +992,10 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
       timetablesByCourse: catalog?.timetablesByCourse ?? const {},
       now: ref.read(courseHistoryClockProvider)(),
       manualRefresh: manual,
+      includeAll: includeAll,
       requestedCourseId: courseId,
     );
-    final candidates = cold
+    final candidates = (cold || includeAll)
         ? planned.take(CachePolicy.updateAllMaxCourses).toList()
         : planned;
 
@@ -963,6 +1011,9 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
       return attempted == null ||
           now.difference(attempted) >= CachePolicy.historyRequestGap;
     }).toList();
+    final throttledCount =
+        candidates.where((c) => !coveredCourses.contains(c.courseId)).length -
+        eligible.length;
 
     AppLog.event(
       'history.ensureFresh',
@@ -972,11 +1023,7 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
         'scope': 'enrolled_student_courses',
         'cold': cold,
         'candidates': eligible.length,
-        'throttled':
-            candidates
-                .where((c) => !coveredCourses.contains(c.courseId))
-                .length -
-            eligible.length,
+        'throttled': throttledCount,
         'coalesced': candidates
             .where((c) => coveredCourses.contains(c.courseId))
             .length,
@@ -985,25 +1032,66 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
       },
     );
 
-    for (var i = 0; i < eligible.length; i++) {
-      final c = eligible[i];
-      if (revision != _revision) return;
-      await _fetchOne(uid, c.courseId, c.courseTitle, revision);
-      handled.add(c.courseId);
-      if (revision != _revision) return;
-      // A later course can wait in the rate-limit queue for a long time. Publish
-      // each completed course so it cannot hold back already confirmed results.
-      state = AsyncData(_flatten());
-      if (i + 1 < eligible.length) {
-        await Future<void>.delayed(CachePolicy.courseFetchGap);
+    final progressNotifier = ref.read(
+      scopedHistoryRefreshProgressProvider(assistUserId).notifier,
+    );
+    var succeeded = 0;
+    var failed = 0;
+    try {
+      for (var i = 0; i < eligible.length; i++) {
+        final c = eligible[i];
+        if (revision != _revision) return;
+        if (manual) {
+          progressNotifier.state = HistoryRefreshProgress(
+            completed: i,
+            total: eligible.length,
+            succeeded: succeeded,
+            failed: failed,
+            currentCourseTitle: c.courseTitle,
+          );
+        }
+        final ok = await _fetchOne(uid, c.courseId, c.courseTitle, revision);
+        if (ok) {
+          succeeded++;
+        } else {
+          failed++;
+        }
+        handled.add(c.courseId);
+        if (revision != _revision) return;
+        if (manual) {
+          progressNotifier.state = HistoryRefreshProgress(
+            completed: i + 1,
+            total: eligible.length,
+            succeeded: succeeded,
+            failed: failed,
+            currentCourseTitle: c.courseTitle,
+          );
+        }
+        // A later course can wait in the rate-limit queue for a long time. Publish
+        // each completed course so it cannot hold back already confirmed results.
+        state = AsyncData(_flatten());
+        if (i + 1 < eligible.length) {
+          await Future<void>.delayed(CachePolicy.courseFetchGap);
+        }
       }
-    }
-    if (revision == _revision) {
-      state = AsyncData(_flatten());
+      if (revision == _revision) {
+        _lastRefreshSummary = HistoryRefreshSummary(
+          reason: reason,
+          total: eligible.length,
+          succeeded: succeeded,
+          failed: failed,
+          throttled: throttledCount,
+        );
+        state = AsyncData(_flatten());
+      }
+    } finally {
+      if (manual && revision == _revision) {
+        progressNotifier.state = null;
+      }
     }
   }
 
-  Future<void> _fetchOne(
+  Future<bool> _fetchOne(
     int userId,
     String courseId,
     String title,
@@ -1036,7 +1124,7 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
             studentId: userId,
             courseTitle: title,
           );
-      if (revision != _revision) return;
+      if (revision != _revision) return false;
       final truncated = data.length >= 100;
       final snap = await CourseRollcallsStore.writeSuccess(
         userId: userId,
@@ -1047,10 +1135,10 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
         at: ref.read(courseHistoryClockProvider)(),
         checkedThrough: checkedThrough,
       );
-      if (revision != _revision) return;
+      if (revision != _revision) return false;
       // Drop legacy prior key if present.
       await JsonDiskCache.remove('course_rollcalls_${userId}_$courseId');
-      if (revision != _revision) return;
+      if (revision != _revision) return false;
       _courseSnaps[courseId] = snap;
       AppLog.event(
         'history.course.complete',
@@ -1061,8 +1149,9 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
           'durationMs': DateTime.now().difference(started).inMilliseconds,
         },
       );
+      return true;
     } catch (e) {
-      if (revision != _revision) return;
+      if (revision != _revision) return false;
       if (wasPending) {
         final pending = ref.read(_seenProvider);
         ref.read(_seenProvider.notifier).state = {...pending, courseId};
@@ -1074,7 +1163,7 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
         error: e,
         previous: previous,
       );
-      if (revision != _revision) return;
+      if (revision != _revision) return false;
       _courseSnaps[courseId] = snap;
       AppLog.event(
         'history.course.failed',
@@ -1086,11 +1175,24 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
           'errorType': e.runtimeType.toString(),
         },
       );
+      return false;
     }
   }
 
   Future<void> refresh({String? courseId}) =>
       ensureFresh(reason: EnsureFreshReason.pullToRefresh, courseId: courseId);
+
+  Future<HistoryRefreshSummary> refreshAll() async {
+    await ensureFresh(reason: EnsureFreshReason.manualAll);
+    return _lastRefreshSummary ??
+        const HistoryRefreshSummary(
+          reason: EnsureFreshReason.manualAll,
+          total: 0,
+          succeeded: 0,
+          failed: 0,
+          throttled: 0,
+        );
+  }
 
   Future<void> refreshCourse(String courseId) async {
     await ensureFresh(

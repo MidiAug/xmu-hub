@@ -112,4 +112,4 @@ abstract final class CachePolicy {
       : const Duration(minutes: 20);
 }
 
-enum EnsureFreshReason { appear, pullToRefresh, manualCourse }
+enum EnsureFreshReason { appear, pullToRefresh, manualCourse, manualAll }

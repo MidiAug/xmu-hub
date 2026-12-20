@@ -220,12 +220,7 @@ void main() {
           find.text('本周没有课程安排'),
           mode == 'empty' ? findsOneWidget : findsNothing,
         );
-        expect(
-          find.text('本周课程已全部结束'),
-          mode == 'exact-end' || mode == 'finished'
-              ? findsOneWidget
-              : findsNothing,
-        );
+        expect(find.text('本周课程已全部结束'), findsNothing);
         if (mode != 'empty') {
           expect(find.byType(TimetableGridView), findsOneWidget);
         }

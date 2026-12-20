@@ -6,8 +6,13 @@ import 'teaching_catalog.dart';
 /// 厦门大学翔安校区（高德 GCJ-02，约 24.6084, 118.3097）。
 const LatLng kDefaultMapCenter = LatLng(24.608429, 118.309669);
 
+/// Standard AMap basemap with roads and buildings only (labels drawn by app).
 const String kAmapTileUrlTemplate =
     'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&ltype=11&x={x}&y={y}&z={z}';
+
+/// Standard AMap basemap including built-in road, building, and POI labels.
+const String kAmapLabeledTileUrlTemplate =
+    'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}';
 
 // This source returns solid-color placeholders beyond z18; overzoom locally.
 const int kAmapMaxNativeZoom = 18;

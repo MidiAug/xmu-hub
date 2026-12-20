@@ -34,6 +34,7 @@ class CampusMap extends StatefulWidget {
     this.avoidLabelOverlap = false,
     this.bounds,
     this.minZoom,
+    this.showTileLabels = false,
   });
   final LatLng center;
   final List<SavedLocation> places;
@@ -55,6 +56,7 @@ class CampusMap extends StatefulWidget {
   final bool avoidLabelOverlap;
   final LatLngBounds? bounds;
   final double? minZoom;
+  final bool showTileLabels;
   @override
   State<CampusMap> createState() => _CampusMapState();
 }
@@ -318,7 +320,9 @@ class _CampusMapState extends State<CampusMap> {
                       }
                     });
                   },
-                  urlTemplate: kAmapTileUrlTemplate,
+                  urlTemplate: widget.showTileLabels
+                      ? kAmapLabeledTileUrlTemplate
+                      : kAmapTileUrlTemplate,
                   subdomains: kAmapTileSubdomains,
                   userAgentPackageName: 'com.xmu.rollcall',
                 ),

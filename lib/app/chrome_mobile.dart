@@ -91,17 +91,17 @@ Future<_ChoiceResult<T>?> _showChoiceSheet<T>(
             child: Listener(
               onPointerDown: (_) => onPointerMode(true),
               child: AppSheetFrame(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                padding: EdgeInsets.zero,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     maxHeight: MediaQuery.sizeOf(sheetContext).height * .75,
                   ),
-                  child: Padding(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 14, 14, 8),
+                        child: Row(
                           children: [
                             Expanded(
                               child: Text(
@@ -114,10 +114,11 @@ Future<_ChoiceResult<T>?> _showChoiceSheet<T>(
                             const AppSheetCloseButton(),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        Flexible(
-                          child: SingleChildScrollView(
-                            child: Column(
+                      ),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 for (var i = 0; i < items.length; i++)
@@ -147,12 +148,11 @@ Future<_ChoiceResult<T>?> _showChoiceSheet<T>(
                                       ),
                                     ),
                                   ),
-                              ],
-                            ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),

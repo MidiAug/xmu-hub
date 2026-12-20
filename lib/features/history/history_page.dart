@@ -118,21 +118,25 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
           backgroundColor: Colors.transparent,
           builder: (context) => StatefulBuilder(
             builder: (context, update) => AppSheetFrame(
+              padding: EdgeInsets.zero,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('类型与时间', style: AppTypography.cardTitle),
-                      ),
-                      const AppSheetCloseButton(),
-                    ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 14, 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text('类型与时间', style: AppTypography.cardTitle),
+                        ),
+                        const AppSheetCloseButton(),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 24),
                   Flexible(
                     child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [

@@ -28,6 +28,43 @@ abstract final class AppControlStyle {
   }
 }
 
+/// Circular tinted icon pill used inside sheet headers (close / back) so the
+/// visible circle stays refined while preserving a full 44px touch target.
+class AppSheetCircleGlyph extends StatelessWidget {
+  const AppSheetCircleGlyph({
+    super.key,
+    required this.icon,
+    this.size,
+  });
+  final IconData icon;
+  final double? size;
+
+  @override
+  Widget build(BuildContext context) {
+    final touch = AppMobileUi.useTouchChrome(context);
+    if (!touch) {
+      return Icon(icon, size: size ?? 18);
+    }
+    final p = AppPalette.of(context);
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: p.isDark
+            ? Colors.white.withValues(alpha: .10)
+            : p.ink.withValues(alpha: .06),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        icon,
+        size: size ?? 18,
+        color: p.ink,
+      ),
+    );
+  }
+}
+
 /// Strong, consistently aligned dismissal action with a full touch target.
 class AppSheetCloseButton extends StatelessWidget {
   const AppSheetCloseButton({
@@ -49,7 +86,7 @@ class AppSheetCloseButton extends StatelessWidget {
       padding: EdgeInsets.zero,
       extent: touch ? 44 : 34,
       onPressed: enabled ? onPressed ?? () => Navigator.of(context).pop() : null,
-      icon: Icon(AppIcons.closeStrong, size: touch ? 22 : 18),
+      icon: const AppSheetCircleGlyph(icon: AppIcons.closeStrong),
     );
   }
 }

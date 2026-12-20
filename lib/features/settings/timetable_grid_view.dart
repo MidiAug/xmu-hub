@@ -130,7 +130,7 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
     final hasStack = _hasStack;
     final columns = _columns;
     final maxColumns = _maxColumns;
-    final axisW = (touch ? 56.0 : 60.0) * scale;
+    final axisW = (touch ? 38.0 : 54.0) * scale;
     // Switching the displayed range must not shift the timetable's first row.
     // Reserve the date line even when semester mode omits specific dates.
     final headerH = (touch ? 48.0 : 52.0) * scale;
@@ -162,11 +162,11 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
         }
         final gridW = math.max(
           innerW,
-          // A stacked cell must fit the 44px touch action and a readable title.
-          // Keep horizontal scrolling rather than shrinking either target.
+          // Keep semester stacks compact on mobile while still leaving room
+          // for a readable title beside the corner swap icon.
           axisW +
               days.length *
-                  (touch && !hasStack ? 56 : 108) *
+                  (touch ? (hasStack ? 72.0 : 56.0) : 108.0) *
                   scale *
                   maxColumns,
         );
@@ -479,7 +479,7 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
         showDragHandle: false,
         backgroundColor: Colors.transparent,
         builder: (sheetContext) => AppSheetFrame(
-          padding: const EdgeInsets.only(top: 12),
+          padding: EdgeInsets.zero,
           child: Padding(
             padding: EdgeInsets.only(
               bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
@@ -562,18 +562,29 @@ class _CourseDetailFlowState extends ConsumerState<_CourseDetailFlow> {
     final point = match == null
         ? null
         : LatLng(match.latitude, match.longitude);
+    final touch = AppMobileUi.useTouchChrome(context);
     final mapView = SizedBox(
       height: MediaQuery.sizeOf(context).height * .65,
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+            padding: EdgeInsets.fromLTRB(
+              touch ? 14 : 16,
+              touch ? 12 : 14,
+              touch ? 14 : 16,
+              8,
+            ),
             child: Row(
               children: [
                 AppIconButton(
                   tooltip: '返回课程',
+                  padding: EdgeInsets.zero,
+                  extent: touch ? 44 : 34,
                   onPressed: () => setState(() => _map = false),
-                  icon: const Icon(AppIcons.back, size: 18),
+                  icon: const AppSheetCircleGlyph(
+                    icon: AppIcons.back,
+                    size: 17,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -604,7 +615,7 @@ class _CourseDetailFlowState extends ConsumerState<_CourseDetailFlow> {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
               child: _map
                   ? CampusMap(
                       zoom: 17,
@@ -613,6 +624,7 @@ class _CourseDetailFlowState extends ConsumerState<_CourseDetailFlow> {
                           (campusInName(room) ?? Campus.xiangan).center,
                       point: point,
                       places: const [],
+                      showTileLabels: true,
                     )
                   : const SizedBox.shrink(),
             ),
@@ -716,15 +728,18 @@ class _CourseDetail extends StatelessWidget {
               ),
       ),
     );
-    return Padding(
-      padding: touch
-          ? const EdgeInsets.fromLTRB(16, 4, 16, 16)
-          : const EdgeInsets.fromLTRB(20, 16, 20, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            touch ? 14 : 16,
+            touch ? 14 : 16,
+            12,
+          ),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
@@ -757,8 +772,14 @@ class _CourseDetail extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          SettingsSection(
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SettingsSection(
             inset: true,
             padTop: false,
             hasLeading: true,
@@ -806,22 +827,24 @@ class _CourseDetail extends StatelessWidget {
                 value('教学周', block.weekLabel!, glyph: AppSettingsGlyphKind.calendar),
             ],
           ),
-          if (!c.id.startsWith('academic:')) ...[
-            const SizedBox(height: 20),
-            Text('签到地点', style: AppTypography.caption.copyWith(color: p.muted)),
-            const SizedBox(height: 6),
-            CourseLocationSetting(
-              courseId: c.id,
-              courseTitle: c.title,
-              displayLocation: c.location,
-              pickLocation: pickLocation,
-              assistUserId: assistUserId,
-              meetingKey: courseMeetingKey(block.weekday, block.block),
-              meetings: courseMeetingLabels(c),
-            ),
-          ],
-        ],
-      ),
+              if (!c.id.startsWith('academic:')) ...[
+                const SizedBox(height: 20),
+                Text('签到地点', style: AppTypography.caption.copyWith(color: p.muted)),
+                const SizedBox(height: 6),
+                CourseLocationSetting(
+                  courseId: c.id,
+                  courseTitle: c.title,
+                  displayLocation: c.location,
+                  pickLocation: pickLocation,
+                  assistUserId: assistUserId,
+                  meetingKey: courseMeetingKey(block.weekday, block.block),
+                  meetings: courseMeetingLabels(c),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -868,28 +891,49 @@ class _TimetableStackState extends State<_TimetableStack> {
     final all = widget.variants;
     final heading =
         '${weekdayLabel(all.first.weekday)} ${all.first.block.sectionLabel}';
-    Widget contents(BuildContext sheetContext) => Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
+    Widget contents(BuildContext sheetContext) {
+      final touchSheet = AppMobileUi.useTouchChrome(sheetContext);
+      return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text('同一时段的课程', style: AppTypography.cardTitle)),
-              const AppSheetCloseButton(),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            heading,
-            style: AppTypography.body.copyWith(
-              color: AppPalette.of(sheetContext).muted,
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              touchSheet ? 14 : 16,
+              touchSheet ? 14 : 16,
+              8,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: touchSheet ? 4 : 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('同一时段的课程', style: AppTypography.cardTitle),
+                        const SizedBox(height: 2),
+                        Text(
+                          heading,
+                          style: AppTypography.body.copyWith(
+                            color: AppPalette.of(sheetContext).muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const AppSheetCloseButton(),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
           Flexible(
             child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
               child: SettingsSection(
                 inset: true,
                 padTop: false,
@@ -922,8 +966,8 @@ class _TimetableStackState extends State<_TimetableStack> {
             ),
           ),
         ],
-      ),
-    );
+      );
+    }
     final TimetablePlacedBlock? chosen;
     if (AppDensity.isTouch(context)) {
       chosen = await showModalBottomSheet<TimetablePlacedBlock>(
@@ -932,7 +976,7 @@ class _TimetableStackState extends State<_TimetableStack> {
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (sheetContext) => AppSheetFrame(
-          padding: const EdgeInsets.only(top: 12),
+          padding: EdgeInsets.zero,
           child: contents(sheetContext),
         ),
       );
@@ -988,7 +1032,9 @@ class _TimetableStackState extends State<_TimetableStack> {
               'course-${block.course.id}-${block.weekday}-${block.block.id}${block.weekLabel == null ? '' : '-${block.weekLabel}-$index'}',
             ),
             block: block,
-            controlInset: multiple ? controlExtent : 0,
+            controlInset: multiple
+                ? (AppDensity.isTouch(context) ? 20.0 : 28.0)
+                : 0,
             tint: timetableTintForCourseId(
               block.course.id,
               brightness: Theme.of(context).brightness,

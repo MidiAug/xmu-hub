@@ -382,24 +382,6 @@ class _TimetableBody extends StatelessWidget {
                         .toList(),
               }),
           ].where((c) => c.timetables.isNotEmpty).toList();
-    final weekFinished =
-        !semester &&
-        withSlots.isNotEmpty &&
-        !withSlots.any(
-          (course) => course.timetables.entries.any(
-            (day) => day.value.any((slot) {
-              final date = monday.add(Duration(days: day.key - 1));
-              final end = DateTime(
-                date.year,
-                date.month,
-                date.day,
-                slot.end.hour,
-                slot.end.minute,
-              );
-              return end.isAfter(now);
-            }),
-          ),
-        );
     if (withSlots.isEmpty) {
       return EmptyHint(
         icon: AppIcons.week,
@@ -415,30 +397,11 @@ class _TimetableBody extends StatelessWidget {
         AppSpace.pageXOf(context),
         AppSpace.md,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (weekFinished)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.sm),
-              child: Text(
-                '本周课程已全部结束',
-                key: const ValueKey('timetable-week-finished'),
-                textAlign: TextAlign.center,
-                style: AppTypography.body.copyWith(
-                  color: AppPalette.of(context).muted,
-                ),
-              ),
-            ),
-          Expanded(
-            child: TimetableGridView(
-              courses: withSlots,
-              assistUserId: assistUserId,
-              referenceDate: now,
-              showDates: !semester,
-            ),
-          ),
-        ],
+      child: TimetableGridView(
+        courses: withSlots,
+        assistUserId: assistUserId,
+        referenceDate: now,
+        showDates: !semester,
       ),
     );
   }

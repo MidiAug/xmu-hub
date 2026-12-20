@@ -296,7 +296,7 @@ Future<T?> _showAdaptiveSheet<T>({
           subtitle: subtitle,
           headerActions: headerActions,
           expandBody: expandBody,
-          showDragHandle: true,
+          showDragHandle: false,
           dragHandleColor: p.subtle.withValues(alpha: 0.45),
           borderRadius: const BorderRadius.vertical(
             top: Radius.circular(AppRadii.dialog),
@@ -363,7 +363,7 @@ class _FrostedModalFrame extends StatelessWidget {
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 14, 12),
+              padding: const EdgeInsets.fromLTRB(20, 14, 14, 10),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [

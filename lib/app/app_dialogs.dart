@@ -404,23 +404,7 @@ class AppSheetFrame extends StatelessWidget {
           ),
           child: Padding(
             padding: padding,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppPalette.of(context).controlRim,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Flexible(child: child),
-              ],
-            ),
+            child: child,
           ),
         ),
       ),

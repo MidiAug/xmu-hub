@@ -59,6 +59,16 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
         saved = {CardElectricRoomKind.personal: detected};
       }
     }
+    if (saved.containsKey(CardElectricRoomKind.personal) &&
+        !saved.containsKey(CardElectricRoomKind.shared)) {
+      final shared = await ref
+          .read(electricityProvider.notifier)
+          .autoDetectSharedRoom(saved[CardElectricRoomKind.personal]!);
+      if (!current) return;
+      if (shared != null) {
+        saved[CardElectricRoomKind.shared] = shared;
+      }
+    }
     if (saved.isNotEmpty) {
       selectSaved(saved.keys.first);
       final cached = ref.read(electricityProvider).valueOrNull;

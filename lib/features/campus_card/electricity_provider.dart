@@ -114,6 +114,8 @@ class ElectricityNotifier
   // These are user-confirmed destinations, never claimed as school dorm bindings.
   String get _roomsKey =>
       'campus_card_rooms_v1_${identity.ownerId}_${identity.userId}';
+  String get _sharedProbeKey =>
+      'campus_card_shared_probe_v1_${identity.ownerId}_${identity.userId}';
 
   Future<Map<CardElectricRoomKind, CardElectricRoom>>
   savedElectricRooms() async {
@@ -302,6 +304,54 @@ class ElectricityNotifier
         level: 'W',
         fields: {'step': step, 'errorType': e.runtimeType.toString()},
       );
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// One-time read-only discovery of a suite's shared living room (e.g. `3021`
+  /// -> `0302`) verified directly against `elec.xmu.edu.cn`.
+  Future<CardElectricRoom?> autoDetectSharedRoom(
+    CardElectricRoom personal,
+  ) async {
+    final revision = currentRevision;
+    final sharedId = ElectricityClient.deriveSharedLivingRoomId(personal.id);
+    if (sharedId == null) return null;
+
+    final existing = await savedElectricRooms();
+    if (!isCurrent(revision)) return null;
+    if (existing.containsKey(CardElectricRoomKind.shared)) {
+      return existing[CardElectricRoomKind.shared];
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    if (!isCurrent(revision)) return null;
+    final probeToken = '${personal.area.id}:${personal.building.id}:${personal.id}';
+    if (prefs.getString(_sharedProbeKey) == probeToken) return null;
+
+    final client = ref.read(electricityClientFactoryProvider)();
+    client.identityGuard = () async => isCurrent(revision);
+    try {
+      final candidate = CardElectricRoom(
+        application: ElectricityClient.directory,
+        area: personal.area,
+        building: personal.building,
+        id: sharedId,
+        name: sharedId,
+      );
+      final reading = await client.read(candidate);
+      if (!isCurrent(revision)) return null;
+      await prefs.setString(_sharedProbeKey, probeToken);
+      await rememberElectricRoom(CardElectricRoomKind.shared, reading);
+      AppLog.event('electricity.dorm.shared_autodetected');
+      return candidate;
+    } on StateError {
+      rethrow;
+    } catch (_) {
+      if (isCurrent(revision)) {
+        await prefs.setString(_sharedProbeKey, probeToken);
+      }
       return null;
     } finally {
       client.close();

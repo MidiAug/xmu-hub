@@ -380,4 +380,72 @@ void main() {
       expect(notifier.lastAutoDetect!.prefilledRoomNumber, '0405');
     },
   );
+
+  test(
+    'autoDetectSharedRoom discovers 0302 for suite 3021 and skips re-probing when absent',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      var readCount = 0;
+      final adapter = _StubAdapter((options) async {
+        if (options.method == 'GET') {
+          return _html('''
+              <input name="__VIEWSTATE" value="vs1" />
+              <select name="drxiaoqu">
+                <option value="40">翔安笃行区</option>
+              </select>
+            ''');
+        }
+        final body = options.data as Map<String, dynamic>;
+        if ((body['drlou'] ?? '').toString().isEmpty) {
+          return _html('''
+              <input name="__VIEWSTATE" value="vs2" />
+              <select name="drlou">
+                <option value="DX10">DX10</option>
+              </select>
+            ''');
+        }
+        readCount++;
+        expect(body['txtRoomid'], '0302');
+        return _html('''
+            <label id="lableft">账户余额：3.07元 剩余电量：5.80度</label>
+            <tr id="dxgvElec_DXDataRow0"><td>2026-12-20</td></tr>
+          ''');
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          browserIdentityProvider.overrideWithValue(
+            (ownerId: 3, userId: 3, assistId: null),
+          ),
+          electricityClientFactoryProvider.overrideWithValue(
+            () => ElectricityClient(dio: Dio()..httpClientAdapter = adapter),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(electricityProvider, (_, _) {});
+      await container.read(electricityProvider.future);
+
+      final personal = const CardElectricRoom(
+        application: ElectricityClient.directory,
+        area: CardChoice('40', '翔安笃行区'),
+        building: CardChoice('DX10', 'DX10'),
+        id: '3021',
+        name: '3021',
+      );
+      final shared = await container
+          .read(electricityProvider.notifier)
+          .autoDetectSharedRoom(personal);
+      expect(shared?.id, '0302');
+      expect(readCount, 1);
+
+      // Subsequent call on fresh notifier returns already-saved room with 0 extra reads.
+      await container.read(electricityProvider.future);
+      final again = await container
+          .read(electricityProvider.notifier)
+          .autoDetectSharedRoom(personal);
+      expect(again?.id, '0302');
+      expect(readCount, 1);
+    },
+  );
 }

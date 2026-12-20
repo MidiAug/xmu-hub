@@ -547,6 +547,18 @@ class ElectricityClient {
     return area;
   }
 
+  /// Derives the deterministic shared living-room ID for a suite bedroom ID.
+  ///
+  /// XMU suite bedrooms on floors 2..9 use 4-digit `F SS B` (e.g. `3021` =
+  /// floor 3, suite 02, bedroom 1), whose shared living room is `0 F SS`
+  /// (`0302`). Returns `null` for standard non-suite rooms (`0301`, `1205`) or
+  /// floor-1 rooms (`1021`) where `0102` could collide with a non-suite room.
+  static String? deriveSharedLivingRoomId(String personalRoomId) {
+    final trimmed = personalRoomId.trim();
+    if (!RegExp(r'^[2-9]\d{2}[1-6]$').hasMatch(trimmed)) return null;
+    return '0${trimmed.substring(0, 3)}';
+  }
+
   /// Formats a [CardElectricRoom] into a human-friendly campus address,
   /// e.g. `(翔安笃行区, DX10, 3021)` -> `翔安校区 笃行10 3021`.
   static String formatDormDisplayAddress(CardElectricRoom room) {

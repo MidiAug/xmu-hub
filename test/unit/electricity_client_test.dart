@@ -256,4 +256,11 @@ void main() {
       '翔安校区 三期H1 0401',
     );
   });
+  test('deriveSharedLivingRoomId derives suite living room without false positives', () {
+    expect(ElectricityClient.deriveSharedLivingRoomId('3021'), '0302');
+    expect(ElectricityClient.deriveSharedLivingRoomId('5042'), '0504');
+    expect(ElectricityClient.deriveSharedLivingRoomId('0301'), isNull);
+    expect(ElectricityClient.deriveSharedLivingRoomId('1205'), isNull);
+    expect(ElectricityClient.deriveSharedLivingRoomId('1021'), isNull);
+  });
 }

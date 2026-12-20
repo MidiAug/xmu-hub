@@ -5,9 +5,9 @@ import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:pointycastle/export.dart';
 import 'package:uuid/uuid.dart';
+import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
-import 'package:xmu_hub/features/auth/ids_auth.dart';
 
 /// Public web-client wire codec, not an account credential. Matches the
 /// school's account/js app and znbx/js/dencrypt.js (2026-11-25).
@@ -94,7 +94,7 @@ class LogisticsClient {
     }
     return limiter.schedule(() async {
       if (identityGuard != null && !await identityGuard!()) {
-        throw StateError('账号已切换');
+        throw AccountSwitchedException();
       }
       return dio.requestUri<dynamic>(
         uri,
@@ -128,64 +128,50 @@ class LogisticsClient {
     CookieJar? sso,
   }) async {
     if (_token != null) return;
-    if (sso != null) {
-      await jar.saveFromResponse(login, await sso.loadForRequest(login));
-    }
-    var uri = login;
-    var submitted = false;
-    for (var i = 0; i < 16; i++) {
-      if (uri.host == origin.host &&
+    await CampusSsoCookiePool.seedFromSso(
+      jar,
+      username: username,
+      sso: sso,
+    );
+    final landing = await runCampusCasRedirectLoop(
+      initialUri: login,
+      hop: _hop,
+      username: username,
+      password: password,
+      tooManyRedirectsMessage: '后勤登录跳转过多',
+      onLoginRequired: () => const FormatException('请重新登录所选账号以连接后勤'),
+      isTargetUri: (uri) =>
+          uri.host == origin.host &&
           const {'/account/login', '/appAccount/login'}.contains(uri.path) &&
-          uri.queryParameters.containsKey('userinfo')) {
-        final result = await _api('/auth/login/auto', {
-          'userInfo': uri.queryParameters['userinfo']!,
-          'clientId': _clientId,
-          'timestamp': logisticsEncrypt(
-            '${DateTime.now().millisecondsSinceEpoch}',
-          ),
-          'schoolCode': '10384',
-          'schoolName': '厦门大学',
-        });
-        if (result is! String || result.isEmpty) {
-          throw const FormatException('后勤登录未完成');
-        }
-        _token = result;
-        try {
-          final user = await _api('/auth/user/info', null);
-          if (user is! Map ||
-              ![user['account'], user['unifiedAccount']].contains(username)) {
-            throw const FormatException('后勤登录身份不匹配，请重新登录');
-          }
-          userName = user['name'] as String?;
-          userId = user['id'] as String?;
-          phone = user['mobile'] as String?;
-        } catch (_) {
-          _token = null;
-          rethrow;
-        }
-        return;
-      }
-      final response = await _hop('GET', uri);
-      final html = '${response.data ?? ''}';
-      if (uri.host == login.host && html.contains('pwdEncryptSalt')) {
-        if (submitted || password == null) {
-          throw const FormatException('请重新登录所选账号以连接后勤');
-        }
-        submitted = true;
-        uri = await IdsAuth(
-          _hop,
-        ).submit(url: uri, html: html, username: username, password: password);
-        continue;
-      }
-      final location = response.headers.value('location');
-      if (location != null &&
-          {301, 302, 303, 307, 308}.contains(response.statusCode)) {
-        uri = uri.resolve(location);
-        continue;
-      }
-      throw const FormatException('后勤登录暂不可用，请重新登录所选账号');
+          uri.queryParameters.containsKey('userinfo'),
+      onNonRedirect: (_, _, _) =>
+          throw const FormatException('后勤登录暂不可用，请重新登录所选账号'),
+    );
+    final result = await _api('/auth/login/auto', {
+      'userInfo': landing.queryParameters['userinfo']!,
+      'clientId': _clientId,
+      'timestamp': logisticsEncrypt('${DateTime.now().millisecondsSinceEpoch}'),
+      'schoolCode': '10384',
+      'schoolName': '厦门大学',
+    });
+    if (result is! String || result.isEmpty) {
+      throw const FormatException('后勤登录未完成');
     }
-    throw const FormatException('后勤登录跳转过多');
+    _token = result;
+    try {
+      final user = await _api('/auth/user/info', null);
+      if (user is! Map ||
+          ![user['account'], user['unifiedAccount']].contains(username)) {
+        throw const FormatException('后勤登录身份不匹配，请重新登录');
+      }
+      userName = user['name'] as String?;
+      userId = user['id'] as String?;
+      phone = user['mobile'] as String?;
+      await CampusSsoCookiePool.captureFromJar(jar, username: username);
+    } catch (_) {
+      _token = null;
+      rethrow;
+    }
   }
 
   Future<Object?> _api(

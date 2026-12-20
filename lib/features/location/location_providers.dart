@@ -130,7 +130,9 @@ class SavedLocationsController extends StateNotifier<List<SavedLocation>> {
       try {
         final saved = await readScopedSavedLocations(prefs, ownerId!, userId!);
         if (mounted) state = saved;
-      } catch (_) {}
+      } catch (e) {
+        AppLog.w('Failed to load scoped saved locations: $e', tag: 'location');
+      }
       return;
     }
     final raw = prefs.getString(_key);
@@ -141,7 +143,9 @@ class SavedLocationsController extends StateNotifier<List<SavedLocation>> {
           .whereType<Map>()
           .map((e) => SavedLocation.fromJson(Map<String, dynamic>.from(e)))
           .toList();
-    } catch (_) {}
+    } catch (e) {
+      AppLog.w('Failed to decode saved locations: $e', tag: 'location');
+    }
   }
 
   Future<void> _persist() {

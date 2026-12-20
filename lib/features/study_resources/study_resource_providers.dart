@@ -8,6 +8,7 @@ import 'package:xmu_hub/core/cache/cache_invalidation.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:xmu_hub/core/cache/feature_session_cache.dart';
+import 'package:xmu_hub/core/logging/app_log.dart';
 import 'package:xmu_hub/features/github_auth/github_auth_controller.dart';
 
 import 'study_resource_catalog.dart';
@@ -247,7 +248,12 @@ class StudyRepoMetaController extends StateNotifier<StudyRepoMetaState> {
           );
           if (meta != null) loaded[item.id] = meta;
         }
-      } catch (_) {}
+      } catch (e) {
+        AppLog.w(
+          'Failed to decode cached study repo meta for ${item.id}: $e',
+          tag: 'study_resources',
+        );
+      }
     }
     if (!_current(revision) || loaded.isEmpty) return;
     state = state.copyWith(items: {...loaded, ...state.items});
@@ -504,6 +510,11 @@ Future<StudyDirectoryListing?> _readDirectoryDisk(String key) async {
     if (decoded is Map) {
       return StudyDirectoryListing.fromJson(Map<String, dynamic>.from(decoded));
     }
-  } catch (_) {}
+  } catch (e) {
+    AppLog.w(
+      'Failed to decode cached study directory ($key): $e',
+      tag: 'study_resources',
+    );
+  }
   return null;
 }

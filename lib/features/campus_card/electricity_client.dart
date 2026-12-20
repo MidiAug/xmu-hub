@@ -582,15 +582,10 @@ class ElectricityClient {
         buildingName,
       );
       if (codeMatch != null) {
-        final code = codeMatch[1]!.toUpperCase();
         final rest = codeMatch[2]!;
-        // If areaStem already ends with this letter zone (e.g. 三期H + H1 -> 三期H1),
-        // don't duplicate the letter.
-        if (areaStem.toUpperCase().endsWith(code)) {
-          displayBuilding = '$areaStem$rest';
-        } else {
-          displayBuilding = '$areaStem$rest';
-        }
+        // Replace the leading Pinyin/zone code with the normalized area stem
+        // (e.g. 笃行 + DX10 -> 笃行10, 三期H + H1 -> 三期H1).
+        displayBuilding = '$areaStem$rest';
       } else if (!buildingName.contains(areaStem)) {
         // Pure number / suffix like `1#` or `01` -> prepend area stem.
         if (RegExp(r'^[0-9#号楼栋幢一二三四五六七八九十]+$').hasMatch(buildingName)) {

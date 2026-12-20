@@ -19,8 +19,8 @@ class CampusCardClient {
     : _dio = dio,
       limiter = limiter ?? RateLimiter() {
     _dio.interceptors.add(CookieManager(_cookies));
-    _dio.options.connectTimeout = const Duration(seconds: 20);
-    _dio.options.receiveTimeout = const Duration(seconds: 25);
+    _dio.options.connectTimeout = const Duration(seconds: 12);
+    _dio.options.receiveTimeout = const Duration(seconds: 12);
     attachCampusHttpGuards(_dio);
   }
   static const baseUrl = 'https://ecardpay.xmu.edu.cn';

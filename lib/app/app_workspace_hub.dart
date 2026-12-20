@@ -20,9 +20,6 @@ class AppTabBarItem<T> {
   final Key? key;
 }
 
-/// Backwards-compatible alias for hub section tab items.
-typedef AppHubSectionTab<T> = AppTabBarItem<T>;
-
 /// Borderless text-first underline tab bar (Fluent Pivot / Linear style).
 ///
 /// Use [AppTabBar.page] for full-bleed sticky top strips aligned to

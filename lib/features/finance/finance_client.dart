@@ -1,9 +1,9 @@
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
-import 'package:xmu_hub/features/auth/ids_auth.dart';
 import 'finance_models.dart';
 export 'finance_models.dart';
 
@@ -347,7 +347,7 @@ class FinanceClient {
 
   Future<void> _guard() async {
     if (identityGuard != null && !await identityGuard!()) {
-      throw StateError('账号已切换');
+      throw AccountSwitchedException();
     }
   }
 
@@ -433,69 +433,52 @@ class FinanceClient {
     CookieJar? sso,
   ) async {
     if (_connected) return;
-    final ids = Uri.parse('https://ids.xmu.edu.cn/authserver/login');
-    if (sso != null) {
-      await jar.saveFromResponse(ids, await sso.loadForRequest(ids));
-    }
+    await CampusSsoCookiePool.seedFromSso(
+      jar,
+      username: username,
+      sso: sso,
+    );
 
-    var uri = casLoginUrl;
-    var submitted = false;
     var verifiedMain = false;
+    await runCampusCasRedirectLoop(
+      initialUri: casLoginUrl,
+      hop: _hop,
+      username: username,
+      password: password,
+      normalizeUri: _normalizeAllowedFinanceUri,
+      tooManyRedirectsMessage: '财务缴费平台登录跳转过多',
+      onLoginRequired: () => const FormatException('请重新登录所选账号以连接财务缴费平台'),
+      onNonRedirect: (uri, response, html) {
+        if (uri.host == origin.host && response.statusCode == 200) {
+          final jsMatch = _jsRedirectPattern.firstMatch(html);
+          if (jsMatch != null) {
+            final target = jsMatch.group(1)?.trim();
+            if (target != null && target.isNotEmpty) {
+              return CasLoopContinue(
+                _normalizeAllowedFinanceUri(uri.resolve(target)),
+              );
+            }
+          }
 
-    for (var i = 0; i < 16; i++) {
-      uri = _normalizeAllowedFinanceUri(uri);
-      final response = await _hop('GET', uri);
-      final html = '${response.data ?? ''}';
+          final lowerPath = uri.path.toLowerCase();
+          final isLoggedInLanding =
+              lowerPath.endsWith('/main.aspx') ||
+              lowerPath.endsWith('/aapppage/index.aspx');
+          if (isLoggedInLanding && !_looksLikeLoginBounce(uri, response, html)) {
+            return CasLoopDone(uri);
+          }
 
-      if (uri.host == ids.host && html.contains('pwdEncryptSalt')) {
-        if (submitted || password == null) {
-          throw const FormatException('请重新登录所选账号以连接财务缴费平台');
-        }
-        submitted = true;
-        final next = await IdsAuth(
-          _hop,
-        ).submit(url: uri, html: html, username: username, password: password);
-        uri = _normalizeAllowedFinanceUri(next);
-        continue;
-      }
-
-      final location = response.headers.value('location');
-      if (location != null &&
-          {301, 302, 303, 307, 308}.contains(response.statusCode)) {
-        uri = _normalizeAllowedFinanceUri(uri.resolve(location));
-        continue;
-      }
-
-      if (uri.host == origin.host && response.statusCode == 200) {
-        final jsMatch = _jsRedirectPattern.firstMatch(html);
-        if (jsMatch != null) {
-          final target = jsMatch.group(1)?.trim();
-          if (target != null && target.isNotEmpty) {
-            uri = _normalizeAllowedFinanceUri(uri.resolve(target));
-            continue;
+          if (!verifiedMain) {
+            verifiedMain = true;
+            return CasLoopContinue(mainUrl);
           }
         }
-
-        final lowerPath = uri.path.toLowerCase();
-        final isLoggedInLanding =
-            lowerPath.endsWith('/main.aspx') ||
-            lowerPath.endsWith('/aapppage/index.aspx');
-        if (isLoggedInLanding && !_looksLikeLoginBounce(uri, response, html)) {
-          _connected = true;
-          _username = username;
-          return;
-        }
-
-        if (!verifiedMain) {
-          verifiedMain = true;
-          uri = mainUrl;
-          continue;
-        }
-      }
-
-      throw const FormatException('财务缴费平台登录未完成，请更新后重试');
-    }
-    throw const FormatException('财务缴费平台登录跳转过多');
+        throw const FormatException('财务缴费平台登录未完成，请更新后重试');
+      },
+    );
+    _connected = true;
+    _username = username;
+    await CampusSsoCookiePool.captureFromJar(jar, username: username);
   }
 
   Future<String> _fetchReadOnlyPage(Uri uri) async {

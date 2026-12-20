@@ -144,9 +144,6 @@ class CourseRadarPref {
     'userConfigured': userConfigured,
     'meetingKey': meetingKey,
     'updatedAtMicros': updatedAtMicros,
-    // Legacy keys still written so older builds can read something useful.
-    'note': labelSnapshot,
-    'source': obtainedVia == 'place' ? 'preset' : obtainedVia,
   };
 
   factory CourseRadarPref.fromJson(Map<String, dynamic> j) {
@@ -169,9 +166,6 @@ class CourseRadarPref {
     );
   }
 }
-
-/// @Deprecated — use [CourseRadarPref].
-typedef CourseRadarDefault = CourseRadarPref;
 
 /// In-session selection before radar submit.
 class RadarGeoSelection {
@@ -354,12 +348,6 @@ RadarGeoSelection selectionFromCoursePref(
     filledFrom: filledFrom,
   );
 }
-
-/// @Deprecated — use [selectionFromCoursePref].
-RadarGeoSelection selectionFromCourseDefault(
-  CourseRadarPref pref,
-  List<SavedLocation> places,
-) => selectionFromCoursePref(pref, places);
 
 RadarObtainedVia _resolveVia(CourseRadarPref pref, List<SavedLocation> places) {
   final parsed = RadarObtainedVia.tryParse(pref.obtainedVia);

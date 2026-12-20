@@ -1,9 +1,9 @@
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
-import 'package:xmu_hub/features/auth/ids_auth.dart';
 import 'classroom_models.dart';
 export 'classroom_models.dart';
 
@@ -52,7 +52,7 @@ class ClassroomClient {
   bool _writing = false;
   Future<void> _guard() async {
     if (identityGuard != null && !await identityGuard!()) {
-      throw StateError('账号已切换');
+      throw AccountSwitchedException();
     }
   }
 
@@ -91,6 +91,20 @@ class ClassroomClient {
     return result;
   }
 
+  static String? _extractAccessToken(Uri uri) {
+    var query = uri.queryParameters;
+    if (uri.fragment.contains('?')) {
+      query = {
+        ...query,
+        ...Uri.splitQueryString(
+          uri.fragment.substring(uri.fragment.indexOf('?') + 1),
+        ),
+      };
+    }
+    final token = query['access_token'];
+    return token != null && token.isNotEmpty ? token : null;
+  }
+
   Future<void> connect({
     required String username,
     String? password,
@@ -112,59 +126,37 @@ class ClassroomClient {
     CookieJar? sso,
   ) async {
     if (_token != null) return;
-    final ids = Uri.parse('https://ids.xmu.edu.cn/authserver/login');
-    if (sso != null) {
-      await jar.saveFromResponse(ids, await sso.loadForRequest(ids));
+    await CampusSsoCookiePool.seedFromSso(
+      jar,
+      username: username,
+      sso: sso,
+    );
+    final landing = await runCampusCasRedirectLoop(
+      initialUri: origin.resolve('/cas/login'),
+      hop: _hop,
+      username: username,
+      password: password,
+      tooManyRedirectsMessage: '教室登录跳转过多',
+      onLoginRequired: () => const FormatException('请重新登录所选账号以连接厦大教室'),
+      isTargetUri: (uri) =>
+          uri.host == origin.host && _extractAccessToken(uri) != null,
+      onNonRedirect: (_, _, _) =>
+          throw const FormatException('厦大教室登录未完成，请更新后重试'),
+    );
+    _token = _extractAccessToken(landing);
+    try {
+      final v = classroomMap(await _api('/currentUser'));
+      user = ClassroomUser.fromJson(v);
+      if (user!.code != username) {
+        throw const FormatException('教室登录身份不匹配，请重新登录');
+      }
+      _username = username;
+      await CampusSsoCookiePool.captureFromJar(jar, username: username);
+    } catch (_) {
+      _token = null;
+      user = null;
+      rethrow;
     }
-    var uri = origin.resolve('/cas/login');
-    bool submitted = false;
-    for (var i = 0; i < 16; i++) {
-      var query = uri.queryParameters;
-      if (uri.fragment.contains('?')) {
-        query = {
-          ...query,
-          ...Uri.splitQueryString(
-            uri.fragment.substring(uri.fragment.indexOf('?') + 1),
-          ),
-        };
-      }
-      final token = query['access_token'];
-      if (uri.host == origin.host && token != null && token.isNotEmpty) {
-        _token = token;
-        try {
-          final v = classroomMap(await _api('/currentUser'));
-          user = ClassroomUser.fromJson(v);
-          if (user!.code != username) {
-            throw const FormatException('教室登录身份不匹配，请重新登录');
-          }
-          _username = username;
-          return;
-        } catch (_) {
-          _token = null;
-          user = null;
-          rethrow;
-        }
-      }
-      final response = await _hop('GET', uri);
-      final html = '${response.data ?? ''}';
-      if (uri.host == ids.host && html.contains('pwdEncryptSalt')) {
-        if (submitted || password == null) {
-          throw const FormatException('请重新登录所选账号以连接厦大教室');
-        }
-        submitted = true;
-        uri = await IdsAuth(
-          _hop,
-        ).submit(url: uri, html: html, username: username, password: password);
-        continue;
-      }
-      final location = response.headers.value('location');
-      if (location == null ||
-          !{301, 302, 303, 307, 308}.contains(response.statusCode)) {
-        throw const FormatException('厦大教室登录未完成，请更新后重试');
-      }
-      uri = uri.resolve(location);
-    }
-    throw const FormatException('教室登录跳转过多');
   }
 
   Future<Object?> _api(

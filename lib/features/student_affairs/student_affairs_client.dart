@@ -1,9 +1,9 @@
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
-import 'package:xmu_hub/features/auth/ids_auth.dart';
 import 'student_affairs_models.dart';
 export 'student_affairs_models.dart';
 
@@ -217,7 +217,7 @@ class StudentAffairsClient {
 
   Future<void> _guard() async {
     if (identityGuard != null && !await identityGuard!()) {
-      throw StateError('账号已切换');
+      throw AccountSwitchedException();
     }
   }
 
@@ -275,45 +275,36 @@ class StudentAffairsClient {
     CookieJar? sso,
   ) async {
     if (_authenticated) return;
-    final ids = Uri.parse('https://ids.xmu.edu.cn/authserver/login');
-    if (sso != null) {
-      await jar.saveFromResponse(ids, await sso.loadForRequest(ids));
-    }
-    var uri = ids.replace(queryParameters: {'service': casLoginUrl.toString()});
-    var submitted = false;
-    for (var i = 0; i < 16; i++) {
-      final response = await _hop('GET', uri);
-      final html = '${response.data ?? ''}';
-      if (uri.host == ids.host && html.contains('pwdEncryptSalt')) {
-        if (submitted || password == null) {
-          throw const FormatException('请重新登录所选账号以连接学工平台');
+    await CampusSsoCookiePool.seedFromSso(
+      jar,
+      username: username,
+      sso: sso,
+    );
+    await runCampusCasRedirectLoop(
+      initialUri: CampusSsoCookiePool.idsLoginUri.replace(
+        queryParameters: {'service': casLoginUrl.toString()},
+      ),
+      hop: _hop,
+      username: username,
+      password: password,
+      normalizeUri: (next) =>
+          next.scheme == 'http' && _allowedHosts.contains(next.host)
+          ? next.replace(scheme: 'https')
+          : next,
+      tooManyRedirectsMessage: '学工平台登录跳转过多',
+      onLoginRequired: () => const FormatException('请重新登录所选账号以连接学工平台'),
+      onNonRedirect: (uri, response, _) {
+        if (uri.host == origin.host &&
+            response.statusCode == 200 &&
+            !uri.path.toLowerCase().endsWith('/login')) {
+          return CasLoopDone(uri);
         }
-        submitted = true;
-        uri = await IdsAuth(
-          _hop,
-        ).submit(url: uri, html: html, username: username, password: password);
-        continue;
-      }
-      final location = response.headers.value('location');
-      if (location != null &&
-          {301, 302, 303, 307, 308}.contains(response.statusCode)) {
-        var next = uri.resolve(location);
-        if (next.scheme == 'http' && _allowedHosts.contains(next.host)) {
-          next = next.replace(scheme: 'https');
-        }
-        uri = next;
-        continue;
-      }
-      if (uri.host == origin.host &&
-          response.statusCode == 200 &&
-          !uri.path.toLowerCase().endsWith('/login')) {
-        _authenticated = true;
-        _username = username;
-        return;
-      }
-      throw const FormatException('学工平台登录未完成，请更新后重试');
-    }
-    throw const FormatException('学工平台登录跳转过多');
+        throw const FormatException('学工平台登录未完成，请更新后重试');
+      },
+    );
+    _authenticated = true;
+    _username = username;
+    await CampusSsoCookiePool.captureFromJar(jar, username: username);
   }
 
   Future<Object?> _getJson(String path, {Map<String, String>? query}) async {

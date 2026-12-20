@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/features/location/location_models.dart';
-import 'package:xmu_hub/features/rollcall/number_code.dart';
 
 void main() {
   test('SavedLocation round-trip', () {
@@ -148,9 +147,5 @@ void main() {
       'id:111857',
     );
     expect(courseRadarStorageKey(courseTitle: '工程伦理'), 't:工程伦理');
-  });
-
-  test('findNumberCode still works alongside location models', () {
-    expect(findNumberCode({'number_code': '0001'}), '0001');
   });
 }

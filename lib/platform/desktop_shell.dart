@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:local_notifier/local_notifier.dart';
@@ -188,8 +189,12 @@ class DesktopShell with WindowListener, TrayListener {
   /// Restore window and land on the rollcall hub list.
   Future<void> showRollcallFromNotification() async {
     await showMainWindow();
-    // Wait a frame so AdaptiveShell is mounted after show.
-    await Future<void>.delayed(Duration.zero);
+    // Wait for any in-flight/scheduled frame so AdaptiveShell is mounted after show.
+    final binding = WidgetsBinding.instance;
+    if (binding.hasScheduledFrame ||
+        binding.schedulerPhase != SchedulerPhase.idle) {
+      await binding.endOfFrame;
+    }
     ShellNavigation.instance.openRollcall(popToRoot: true);
   }
 

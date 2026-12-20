@@ -4,11 +4,11 @@ import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
 import 'package:xmu_hub/core/logging/log_redactor.dart';
+import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
 import 'package:xmu_hub/core/session/cookie_codec.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
-import 'package:xmu_hub/features/auth/ids_auth.dart';
 
 class AcademicApplicationDenied extends FormatException {
   const AcademicApplicationDenied() : super('当前账号无该成绩应用权限');
@@ -61,7 +61,7 @@ class AcademicSession {
     return limiter
         .schedule(() async {
           if (_boundUid != null && !await _identityCurrent(_boundUid!)) {
-            throw StateError('账号已切换');
+            throw AccountSwitchedException();
           }
           return dio.requestUri<dynamic>(
             uri,
@@ -107,62 +107,47 @@ class AcademicSession {
         );
   }
 
-  Future<Uri> open(Uri uri, {String? username, String? password}) async {
-    var submitted = false;
-    for (var i = 0; i < 16; i++) {
-      final response = await hop('GET', uri);
-      // Anonymous appShow currently returns 404. Only this entry permits CAS bootstrap.
-      if (response.statusCode == 404 &&
-          uri.host == jw.host &&
-          uri.path == '/appShow') {
-        throw const AcademicSessionRequired();
-      }
-      if (response.statusCode == 429 || response.statusCode == 403) {
-        throw const FormatException('教务暂时拒绝访问，请稍后重试');
-      }
-      final html = '${response.data ?? ''}';
-      if (html.contains('pwdEncryptSalt')) {
-        if (submitted || username == null || password == null) {
-          throw const AcademicLoginRequired();
-        }
-        submitted = true;
-        try {
-          uri = await IdsAuth(hop).submit(
-            url: uri,
-            html: html,
-            username: username,
-            password: password,
-          );
-        } on FormatException catch (error) {
-          if (error.source == null &&
-              const {
-                '需要验证码，请在统一认证中完成登录',
-                '统一认证未通过，请检查账号密码',
-              }.contains(error.message)) {
-            throw AcademicLoginRequired(error.message);
+  Future<Uri> open(Uri uri, {String? username, String? password}) =>
+      runCampusCasRedirectLoop(
+        initialUri: uri,
+        hop: hop,
+        username: username,
+        password: password,
+        requireIdsHostForLoginForm: false,
+        tooManyRedirectsMessage: '教务登录跳转过多',
+        onLoginRequired: () => const AcademicLoginRequired(),
+        onAuthError: (error) =>
+            error.source == null &&
+                const {
+                  '需要验证码，请在统一认证中完成登录',
+                  '统一认证未通过，请检查账号密码',
+                }.contains(error.message)
+            ? AcademicLoginRequired(error.message)
+            : null,
+        onResponse: (current, response) {
+          // Anonymous appShow currently returns 404. Only this entry permits CAS bootstrap.
+          if (response.statusCode == 404 &&
+              current.host == jw.host &&
+              current.path == '/appShow') {
+            throw const AcademicSessionRequired();
           }
-          rethrow;
-        }
-        continue;
-      }
-      final location = response.headers.value('location');
-      if (location != null &&
-          location.isNotEmpty &&
-          {301, 302, 303, 307, 308}.contains(response.statusCode)) {
-        uri = uri.resolve(location);
-        if (uri.host == jw.host && uri.path == '/resources/html/403.html') {
-          // A denied application is not an expired CAS session; never fetch its HTTP error page.
-          throw const AcademicApplicationDenied();
-        }
-        continue;
-      }
-      if (response.statusCode != 200 || uri.host == ids.host) {
-        throw const FormatException('教务会话未建立');
-      }
-      return uri;
-    }
-    throw const FormatException('教务登录跳转过多');
-  }
+          if (response.statusCode == 429 || response.statusCode == 403) {
+            throw const FormatException('教务暂时拒绝访问，请稍后重试');
+          }
+        },
+        onRedirect: (next) {
+          if (next.host == jw.host && next.path == '/resources/html/403.html') {
+            // A denied application is not an expired CAS session; never fetch its HTTP error page.
+            throw const AcademicApplicationDenied();
+          }
+        },
+        onNonRedirect: (current, response, _) {
+          if (response.statusCode != 200 || current.host == ids.host) {
+            throw const FormatException('教务会话未建立');
+          }
+          return CasLoopDone(current);
+        },
+      );
 
   Future<Map<String, dynamic>> json(
     String path, {
@@ -214,12 +199,12 @@ class AcademicSession {
         }
       }
     }
-    if (sso != null) {
-      await jar.saveFromResponse(
-        ids,
-        await sso.loadForRequest(ids.resolve('/authserver/login')),
-      );
-    }
+    await CampusSsoCookiePool.seedFromSso(
+      jar,
+      uid: uid,
+      username: username,
+      sso: sso,
+    );
     final app = jw
         .resolve('/appShow')
         .replace(queryParameters: {'appId': applicationId});
@@ -241,10 +226,11 @@ class AcademicSession {
       );
       await open(app);
     }
+    await CampusSsoCookiePool.captureFromJar(jar, uid: uid, username: username);
   }
 
   Future<void> persist(int uid) async {
-    if (!await _identityCurrent(uid)) throw StateError('账号已切换');
+    if (!await _identityCurrent(uid)) throw AccountSwitchedException();
     final raw = await store.read(credentialKey(uid));
     final saved = raw == null ? <String, dynamic>{} : jsonDecode(raw) as Map;
     final now = DateTime.now().toUtc();

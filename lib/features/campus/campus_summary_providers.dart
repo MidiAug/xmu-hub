@@ -97,6 +97,7 @@ class CampusCachedData {
 final campusCachedDataProvider = FutureProvider.autoDispose<CampusCachedData>((
   ref,
 ) async {
+  ref.keepAlive();
   ref.watch(academicRevisionProvider);
   ref.watch(homeworkCacheRevisionProvider);
   ref.watch(homeworkSubmissionRevisionProvider);
@@ -104,8 +105,10 @@ final campusCachedDataProvider = FutureProvider.autoDispose<CampusCachedData>((
   final scope = ref.watch(selectedRollcallAccountProvider);
   final uid = scope ?? auth.profile?.id;
   if (!auth.isSignedIn || uid == null) return const CampusCachedData();
-  final schedule = await ref.watch(academicCachedScheduleProvider(uid).future);
-  final rawCatalog = await CourseCatalogStore.read(uid);
+  final scheduleFuture = ref.watch(academicCachedScheduleProvider(uid).future);
+  final rawCatalogFuture = CourseCatalogStore.read(uid);
+  final schedule = await scheduleFuture;
+  final rawCatalog = await rawCatalogFuture;
   final catalog = rawCatalog == null
       ? null
       : projectAcademicCatalog(rawCatalog, schedule);

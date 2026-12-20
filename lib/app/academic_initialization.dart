@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/app/startup_prewarm.dart';
 import 'package:xmu_hub/features/academic/academic_progress_provider.dart';
 import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
@@ -45,6 +46,7 @@ class AcademicInitializationCoordinator {
   }) {
     final ref = appRef;
     if (ref == null) throw StateError('Coordinator has no application Ref');
+    unawaited(ref.read(startupPrewarmProvider).scheduleForCurrentSession());
     return initialize(
       ownerId: ownerId,
       syncSchedule: (uid, {sso, username, password}) async {

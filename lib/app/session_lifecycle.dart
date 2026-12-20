@@ -1,3 +1,4 @@
+import 'package:xmu_hub/app/startup_prewarm.dart';
 import 'package:xmu_hub/features/study_resources/study_resource_providers.dart';
 import 'package:xmu_hub/features/finance/finance_providers.dart';
 import 'package:xmu_hub/features/student_affairs/student_affairs_providers.dart';
@@ -41,6 +42,7 @@ void invalidateOwnerRemoteMemory(Ref ref) {
           reason: 'auth_transition',
         ),
       );
+  ref.read(startupPrewarmProvider).cancel(reason: 'auth_transition');
   ref.read(studyRepoMetaProvider.notifier).clearRemoteMemory();
   ref.read(academicRevisionProvider.notifier).state++;
   ref.read(homeworkCacheRevisionProvider.notifier).state++;

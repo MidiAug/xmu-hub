@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/app/app_hierarchy_choice_page.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_toast.dart';
@@ -204,9 +206,30 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
     final cache = ref.read(featureSessionCacheProvider);
     final roomCacheKey =
         'card:elec_pay_room:${room.area.id}:${room.building.id}:${room.id}';
-    final cachedRoom = cache.isFresh(roomCacheKey, _payCacheTtl)
+    final diskKey =
+        'campus_card_pay_room_v1_${identity.ownerId}_${identity.userId}_'
+        '${room.area.id}_${room.building.id}_${room.id}';
+    CardElectricRoom? cachedRoom = cache.isFresh(roomCacheKey, _payCacheTtl)
         ? cache.get<CardElectricRoom>(roomCacheKey)?.data
         : null;
+    if (cachedRoom == null) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString(diskKey);
+        if (raw != null) {
+          final map = jsonDecode(raw) as Map<String, dynamic>;
+          final savedAt = DateTime.tryParse('${map['savedAt'] ?? ''}');
+          if (savedAt != null &&
+              DateTime.now().difference(savedAt) < const Duration(days: 7)) {
+            cachedRoom = CardElectricRoom.fromJson(
+              map['room'] as Map<String, dynamic>,
+            );
+            cache.put(roomCacheKey, cachedRoom);
+          }
+        }
+      } catch (_) {}
+    }
+    if (!mounted || !current) return;
     if (cachedRoom != null) {
       await AppPageRoutes.push<void>(
         context,
@@ -260,6 +283,16 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
           final result = await c.electricRoom(app, target, block, room.id);
           if (result.id != room.id) throw const FormatException('房间不一致');
           cache.put(roomCacheKey, result);
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString(
+              diskKey,
+              jsonEncode({
+                'savedAt': DateTime.now().toIso8601String(),
+                'room': result.toJson(),
+              }),
+            );
+          } catch (_) {}
           return result;
         });
       } catch (_) {

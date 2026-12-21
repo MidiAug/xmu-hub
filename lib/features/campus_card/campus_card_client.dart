@@ -134,6 +134,9 @@ class CampusCardClient {
             validateStatus: (s) => s != null && s < 400,
             headers: {
               'User-Agent': TronEndpoints.userAgent,
+              'Origin': baseUrl,
+              'Referer': '$baseUrl/PPage/Account',
+              'X-Requested-With': 'XMLHttpRequest',
               'X_REQUESTED_WITH': pageToken,
             },
           ),
@@ -181,7 +184,7 @@ class CampusCardClient {
     var uri = Uri.parse('$baseUrl$path');
     var currentMethod = method;
     for (var hop = 0; hop < 5; hop++) {
-      final response = await limiter.schedule(() async {
+      Future<Response<dynamic>> sendHop() async {
         await _guard();
         return _dio.requestUri<dynamic>(
           uri,
@@ -204,7 +207,13 @@ class CampusCardClient {
             message: '校园卡连接超时',
           ),
         );
-      });
+      }
+
+      // Only rate-limit the initial navigation; 302 redirect hops are part of
+      // the same page load and should not incur artificial 300ms stalls each.
+      final response = hop == 0
+          ? await limiter.schedule(sendHop)
+          : await sendHop();
       await _guard();
       if (response.statusCode == 401 || response.statusCode == 403) {
         if (path == '/cassyno/index') throw _SessionRejected();
@@ -707,7 +716,7 @@ class CampusCardClient {
       tag: 'campus_card',
     );
   }
-  Future<({String key, String signature, String time})>
+  Future<({String key, String signature, String time, String elecSpec})>
   _electricOrderContext() async {
     final html = await _formDocument('/Page/Page', {
       'flowID': '31',
@@ -741,20 +750,33 @@ class CampusCardClient {
         account != _info!.account) {
       throw const CampusCardException('电费缴费配置与当前账户不一致，请重新打开');
     }
-    return (key: key, signature: signature, time: time);
+    final gwIdx = html.indexOf('Elec_Pay_Gateway');
+    final elecSpec = gwIdx < 0
+        ? ''
+        : html
+              .substring(
+                (gwIdx - 120).clamp(0, html.length),
+                (gwIdx + 600).clamp(0, html.length),
+              )
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .replaceAll(RegExp(r'\d{5,}'), '<num>');
+    return (key: key, signature: signature, time: time, elecSpec: elecSpec);
   }
 
   Future<CardPaymentOrder> payElectricity(
     CardElectricRoom room,
-    int cents,
-  ) => _exclusive(() async {
+    int cents, {
+    bool verifyRoom = true,
+  }) => _exclusive(() async {
     _checkAmount(cents);
-    final checked = await electricRoom(
-      room.application,
-      room.area,
-      room.building,
-      room.id,
-    );
+    final checked = verifyRoom
+        ? await electricRoom(
+            room.application,
+            room.area,
+            room.building,
+            room.id,
+          )
+        : room;
     if (checked.id != room.id) throw const CampusCardException('缴费房间不一致，请重新核对');
     final context = await _electricOrderContext();
     final result = cardMap(
@@ -774,6 +796,9 @@ class CampusCardClient {
         ...checked.paymentFields,
       }, write: true),
     );
+    if (result['IsSucceed'] != true && context.elecSpec.isNotEmpty) {
+      AppLog.w('elec.page.diag spec=${context.elecSpec}', tag: 'campus_card');
+    }
     _success(result, endpoint: '/Tsm/Elec_Pay_Gateway');
     late Map<String, dynamic> payment;
     try {

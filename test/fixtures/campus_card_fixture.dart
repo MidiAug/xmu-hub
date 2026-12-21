@@ -119,8 +119,9 @@ class CampusCardFixtureClient extends CampusCardClient {
   @override
   Future<CardPaymentOrder> payElectricity(
     CardElectricRoom room,
-    int amount,
-  ) async {
+    int amount, {
+    bool verifyRoom = true,
+  }) async {
     writes.add('electricity');
     cents = amount;
     return CardPaymentOrder(

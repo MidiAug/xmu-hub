@@ -48,7 +48,7 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
               .run(
                 (c) => room == null
                     ? c.recharge(cents!)
-                    : c.payElectricity(room, cents!),
+                    : c.payElectricity(room, cents!, verifyRoom: false),
               );
           if (!mounted || !current) return;
           order = created;

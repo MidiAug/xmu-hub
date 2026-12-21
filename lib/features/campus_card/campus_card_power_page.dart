@@ -219,7 +219,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
           final map = jsonDecode(raw) as Map<String, dynamic>;
           final savedAt = DateTime.tryParse('${map['savedAt'] ?? ''}');
           if (savedAt != null &&
-              DateTime.now().difference(savedAt) < const Duration(days: 7)) {
+              DateTime.now().difference(savedAt) < const Duration(days: 180)) {
             cachedRoom = CardElectricRoom.fromJson(
               map['room'] as Map<String, dynamic>,
             );

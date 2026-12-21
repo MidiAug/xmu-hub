@@ -559,44 +559,51 @@ class FinanceClient {
     var successes = 0;
     Object? lastError;
 
-    try {
-      final html = await _fetchReadOnlyPage(currentFeesUrl);
-      currentFees = parseFinanceCurrentFeesHtml(html);
-      sectionSuccess['currentFees'] = true;
-      successes += 1;
-    } on StateError {
-      rethrow;
-    } catch (error) {
-      lastError = error;
-      warnings.add('待缴费用读取失败');
-    }
-
-    try {
-      final html = await _fetchReadOnlyPage(receiptsUrl);
-      receipts = parseFinanceReceiptsHtml(html, baseUri: receiptsUrl);
-      sectionSuccess['receipts'] = true;
-      successes += 1;
-    } on StateError {
-      rethrow;
-    } catch (error) {
-      lastError = error;
-      warnings.add('已缴记录读取失败');
-    }
-
-    try {
-      final html = await _fetchReadOnlyPage(bankOrdersUrl);
-      bankOrders = parseFinanceOrdersHtml(html);
-      sectionSuccess['bankOrders'] = true;
-      successes += 1;
-    } on StateError {
-      rethrow;
-    } catch (error) {
-      lastError = error;
-      warnings.add('交易流水读取失败');
-    }
+    await Future.wait([
+      () async {
+        try {
+          final html = await _fetchReadOnlyPage(currentFeesUrl);
+          currentFees = parseFinanceCurrentFeesHtml(html);
+          sectionSuccess['currentFees'] = true;
+          successes += 1;
+        } on StateError {
+          rethrow;
+        } catch (error) {
+          lastError = error;
+          warnings.add('待缴费用读取失败');
+        }
+      }(),
+      () async {
+        try {
+          final html = await _fetchReadOnlyPage(receiptsUrl);
+          receipts = parseFinanceReceiptsHtml(html, baseUri: receiptsUrl);
+          sectionSuccess['receipts'] = true;
+          successes += 1;
+        } on StateError {
+          rethrow;
+        } catch (error) {
+          lastError = error;
+          warnings.add('已缴记录读取失败');
+        }
+      }(),
+      () async {
+        try {
+          final html = await _fetchReadOnlyPage(bankOrdersUrl);
+          bankOrders = parseFinanceOrdersHtml(html);
+          sectionSuccess['bankOrders'] = true;
+          successes += 1;
+        } on StateError {
+          rethrow;
+        } catch (error) {
+          lastError = error;
+          warnings.add('交易流水读取失败');
+        }
+      }(),
+    ]);
 
     if (successes == 0) {
-      if (lastError is FormatException) throw lastError;
+      final err = lastError;
+      if (err is FormatException) throw err;
       throw const FormatException('财务缴费信息读取失败，请稍后重试');
     }
 

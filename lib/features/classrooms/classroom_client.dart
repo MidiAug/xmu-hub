@@ -224,8 +224,9 @@ class ClassroomClient {
   }
 
   Future<ClassroomHome> home() async {
-    final campus = classroomMap(
-      await _api(
+    final now = DateTime.now();
+    final responses = await Future.wait([
+      _api(
         '/basic/campus',
         query: {
           'page': 1,
@@ -235,9 +236,7 @@ class ClassroomClient {
           'orderby': '[["created_at","desc"]]',
         },
       ),
-    );
-    final buildings = classroomMap(
-      await _api(
+      _api(
         '/basic/buildings',
         query: {
           'page': 1,
@@ -246,17 +245,17 @@ class ClassroomClient {
           'orderby': '[["created_at","desc"]]',
         },
       ),
-    );
-    final now = DateTime.now();
-    final agendas = classroomRows(
-      await _api(
+      _api(
         '/agendasList',
         query: {
           'start_date': classroomDate(now),
           'end_date': classroomDate(now.add(const Duration(days: 7))),
         },
       ),
-    );
+    ]);
+    final campus = classroomMap(responses[0]);
+    final buildings = classroomMap(responses[1]);
+    final agendas = classroomRows(responses[2]);
     return ClassroomHome(
       user: user!,
       campuses: classroomRows(

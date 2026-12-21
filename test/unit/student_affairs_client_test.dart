@@ -603,7 +603,10 @@ void main() {
         expect(saved.todos, hasLength(20));
         expect(saved.partialWarnings, isNotEmpty);
       await notifier.ensureFresh();
-      expect(client.fetchCalls, 2); // Partial results never acquire the idle 20m TTL.
+      expect(
+        client.fetchCalls,
+        1,
+      ); // Partial results respect short cooldown instead of storming on resume.
       },
     );
 

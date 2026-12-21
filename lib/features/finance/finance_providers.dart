@@ -78,7 +78,7 @@ class FinanceNotifier extends ScopedSwrNotifier<FinanceSnapshot> {
   Duration freshFor(FinanceSnapshot value, DateTime now) =>
       value.partialWarnings.isEmpty
       ? CachePolicy.financeFreshFor
-      : Duration.zero;
+      : const Duration(minutes: 3);
 
   @override
   String? computeContentHash(FinanceSnapshot value) =>

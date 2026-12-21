@@ -70,8 +70,21 @@ class AnnouncementController extends StateNotifier<AnnouncementState> {
     return 'unknown';
   }
 
+  Future<AppAnnouncement?>? _inFlight;
+
   /// Checks for new unread announcements respecting the cooldown window.
-  Future<AppAnnouncement?> check({bool force = false}) async {
+  Future<AppAnnouncement?> check({bool force = false}) {
+    final existing = _inFlight;
+    if (existing != null) return existing;
+    final flight = _runCheck(force: force);
+    _inFlight = flight;
+    flight.whenComplete(() {
+      if (identical(_inFlight, flight)) _inFlight = null;
+    });
+    return flight;
+  }
+
+  Future<AppAnnouncement?> _runCheck({bool force = false}) async {
     if (state.checking) return state.pending;
     final clock = _ref.read(cacheClockProvider);
     final now = clock();

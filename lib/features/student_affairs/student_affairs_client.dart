@@ -359,46 +359,53 @@ class StudentAffairsClient {
     Object? firstError;
     var succeeded = 0;
 
-    try {
-      final parsed = await fetchApplicationsPage();
-      processes = parsed.items;
-      processTotal = parsed.total;
-      sectionSuccess['processes'] = true;
-      succeeded += 1;
-    } on StateError {
-      rethrow;
-    } catch (e) {
-      firstError ??= e;
-      warnings.add('我的申请暂未获取成功');
-    }
+    await Future.wait([
+      () async {
+        try {
+          final parsed = await fetchApplicationsPage();
+          processes = parsed.items;
+          processTotal = parsed.total;
+          sectionSuccess['processes'] = true;
+          succeeded += 1;
+        } on StateError {
+          rethrow;
+        } catch (e) {
+          firstError ??= e;
+          warnings.add('我的申请暂未获取成功');
+        }
+      }(),
+      () async {
+        try {
+          final parsed = await fetchTodosPage();
+          todos = parsed.items;
+          todoTotal = parsed.total;
+          sectionSuccess['todos'] = true;
+          succeeded += 1;
+        } on StateError {
+          rethrow;
+        } catch (e) {
+          firstError ??= e;
+          warnings.add('待办事项暂未获取成功');
+        }
+      }(),
+      () async {
+        try {
+          final raw = await _getJson('/api/currentUser/menus');
+          menus = parseXmuxgMenus(raw);
+          sectionSuccess['menus'] = true;
+          succeeded += 1;
+        } on StateError {
+          rethrow;
+        } catch (e) {
+          firstError ??= e;
+          warnings.add('快捷服务菜单暂未获取成功');
+        }
+      }(),
+    ]);
 
-    try {
-      final parsed = await fetchTodosPage();
-      todos = parsed.items;
-      todoTotal = parsed.total;
-      sectionSuccess['todos'] = true;
-      succeeded += 1;
-    } on StateError {
-      rethrow;
-    } catch (e) {
-      firstError ??= e;
-      warnings.add('待办事项暂未获取成功');
-    }
-
-    try {
-      final raw = await _getJson('/api/currentUser/menus');
-      menus = parseXmuxgMenus(raw);
-      sectionSuccess['menus'] = true;
-      succeeded += 1;
-    } on StateError {
-      rethrow;
-    } catch (e) {
-      firstError ??= e;
-      warnings.add('快捷服务菜单暂未获取成功');
-    }
-
-    if (succeeded == 0 && firstError != null) {
-      throw firstError;
+    final err = firstError;
+    if (succeeded == 0 && err != null) {
+      throw err;
     }
 
     return StudentAffairsFetchResult(

@@ -504,6 +504,7 @@ class ElectricityNotifier
       return {};
     }
     final existing = state.valueOrNull ?? const {};
+    final prefs = await SharedPreferences.getInstance();
     final c = ref.read(electricityClientFactoryProvider)();
     c.identityGuard = () async => isCurrent(revision);
     final result = <CardElectricRoomKind, ElectricReading>{};
@@ -514,12 +515,25 @@ class ElectricityNotifier
             prior != null &&
             prior.room.id == entry.value.id &&
             prior.room.building.id == entry.value.building.id;
-        final hasCachedHistory = sameRoom && prior.recharges.isNotEmpty;
+        final backfillKey =
+            'electricity_backfill_v1_${identity.ownerId}_${identity.userId}_'
+            '${entry.value.building.id}_${entry.value.id}';
+        final lastBackfill = DateTime.tryParse(
+          prefs.getString(backfillKey) ?? '',
+        );
+        final backfilledRecently =
+            lastBackfill != null &&
+            DateTime.now().difference(lastBackfill) < const Duration(days: 30);
+        final hasCachedHistory =
+            (sameRoom && prior.recharges.isNotEmpty) || backfilledRecently;
         final fresh = await c.read(
           entry.value,
           backfillHistory: !hasCachedHistory,
         );
-        if (hasCachedHistory) {
+        if (!hasCachedHistory) {
+          await prefs.setString(backfillKey, DateTime.now().toIso8601String());
+        }
+        if (sameRoom && prior.recharges.isNotEmpty) {
           final merged = mergeElectricRecharges(
             fresh.recharges,
             prior.recharges,

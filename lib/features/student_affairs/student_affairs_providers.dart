@@ -199,7 +199,7 @@ class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
   @override
   Duration freshFor(StudentAffairsSnapshot value, DateTime now) =>
       value.partialWarnings.isNotEmpty
-      ? Duration.zero
+      ? const Duration(minutes: 3)
       : CachePolicy.studentAffairsFreshFor(
           hasActiveItems: value.hasActiveItems,
         );

@@ -1,6 +1,10 @@
+import 'package:xmu_hub/features/academic/academic_progress_page.dart';
+import 'package:xmu_hub/features/academic/academic_progress_provider.dart';
 import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_hub/features/campus/today_shortcuts_editor_sheet.dart';
 import 'package:xmu_hub/features/campus_card/campus_card_providers.dart';
+import 'package:xmu_hub/features/grades/gpa_page.dart';
+import 'package:xmu_hub/features/history/history_page.dart';
 import 'package:xmu_hub/features/homework/homework_badge.dart';
 import 'package:xmu_hub/features/homework/homework_hub_page.dart';
 import 'package:xmu_hub/features/lifestyle/life_services_page.dart';
@@ -17,11 +21,13 @@ import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/features/auth/auth_models.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/app/shell_tab_scope.dart';
+import 'package:xmu_hub/app/theme_reveal.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/assist/assist_controller.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/login_page.dart';
 import 'package:xmu_hub/features/location/saved_locations_page.dart';
+import 'package:xmu_hub/features/settings/appearance_sheet.dart';
 import 'package:xmu_hub/features/settings/close_prefs_controller.dart';
 import 'package:xmu_hub/features/settings/courses_page.dart';
 import 'package:xmu_hub/features/settings/notification_settings_page.dart';
@@ -186,7 +192,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                     ],
                     value: themePref,
                     onChanged: (value) =>
-                        ref.read(themePreferenceProvider.notifier).set(value),
+                        ThemeRevealScope.switchTheme(context, ref, value),
                   )
                 : AppShellSelect<ThemePreference>(
                     semanticLabel: '外观模式',
@@ -361,6 +367,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     final card = auth.isSignedIn
         ? ref.watch(campusCardCachedInfoProvider).valueOrNull
         : null;
+    final progressCredit = auth.isSignedIn
+        ? ref
+              .watch(academicProgressCachedSummaryProvider)
+              .valueOrNull
+              ?.primaryCredit
+        : null;
+
+    void openSignedInPage(Widget page) {
+      if (!auth.isSignedIn) {
+        showLoginDialog(context);
+        return;
+      }
+      AppPageRoutes.push(context, page);
+    }
 
     Widget row(
       IconData icon,
@@ -378,48 +398,29 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: SettingsSection(padTop: false, children: rows),
     );
-    final appearance = AppShellSelect<ThemePreference>(
-      semanticLabel: '外观模式',
-      menuTitle: '外观',
-      highlightSelection: true,
-      value: preference,
-      items: const [
-        ThemePreference.light,
-        ThemePreference.dark,
-        ThemePreference.system,
-      ],
-      labelOf: (value) => switch (value) {
-        ThemePreference.light => '浅色',
-        ThemePreference.dark => '暗色',
-        ThemePreference.system => '跟随系统',
-      },
-      width: double.infinity,
-      triggerBuilder: (context, open, toggle, focus) => SettingsRow(
-        focusNode: focus,
-        leading: const AppServiceSymbol(
-          icon: CupertinoIcons.sun_max_fill,
-          size: 30,
-          tone: AppServiceTone.amber,
-        ),
-        title: '外观',
-        onTap: toggle,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(switch (preference) {
-              ThemePreference.light => '浅色',
-              ThemePreference.dark => '暗色',
-              ThemePreference.system => '跟随系统',
-            }, style: AppTypography.body.copyWith(color: p.muted)),
-            const SizedBox(width: 8),
-            Icon(AppIcons.right, size: 18, color: p.muted),
-          ],
-        ),
+    final appearance = SettingsRow(
+      key: const ValueKey('appearance-row'),
+      leading: const AppServiceSymbol(
+        icon: CupertinoIcons.sun_max_fill,
+        size: 30,
+        tone: AppServiceTone.amber,
       ),
-      onChanged: (value) =>
-          ref.read(themePreferenceProvider.notifier).set(value),
+      title: '外观',
+      onTap: () => showAppearanceSheet(context),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(switch (preference) {
+            ThemePreference.light => '浅色',
+            ThemePreference.dark => '暗色',
+            ThemePreference.system => '跟随系统',
+          }, style: AppTypography.body.copyWith(color: p.muted)),
+          const SizedBox(width: 8),
+          Icon(AppIcons.right, size: 18, color: p.muted),
+        ],
+      ),
     );
-    final canPop = Navigator.maybeOf(context)?.canPop() ?? false;
+    final isSubpage = !(ModalRoute.of(context)?.isFirst ?? true);
     final radius = BorderRadius.circular(AppMobileUi.panelRadius);
     final body = AppContentColumn(
       child: ColoredBox(
@@ -549,8 +550,47 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 AppIcons.serviceCalendar,
                 AppServiceTone.primary,
                 '本学期课表',
-                () => AppPageRoutes.push(context, const CoursesPage()),
+                () => openSignedInPage(const CoursesPage()),
               ),
+              row(
+                AppIcons.serviceGpa,
+                AppServiceTone.indigo,
+                '成绩与 GPA',
+                () => openSignedInPage(const GpaPage()),
+              ),
+              row(
+                AppIcons.serviceProgress,
+                AppServiceTone.teal,
+                '培养进度',
+                () => openSignedInPage(const AcademicProgressPage()),
+                trailing: progressCredit == null
+                    ? null
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${formatAcademicCredit(progressCredit.completedCredits)}/${formatAcademicCredit(progressCredit.requiredCredits)} 学分',
+                            style: AppTypography.body.copyWith(
+                              color: p.muted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(AppIcons.right, size: 18, color: p.muted),
+                        ],
+                      ),
+              ),
+              row(
+                CupertinoIcons.checkmark_seal_fill,
+                AppServiceTone.emerald,
+                '签到记录',
+                () => openSignedInPage(const HistoryPage()),
+              ),
+            ]),
+            group([
+              appearance,
               row(
                 CupertinoIcons.square_grid_2x2_fill,
                 AppServiceTone.indigo,
@@ -595,7 +635,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 child: StartupSettings(),
               ),
             group([
-              appearance,
               if (android && capabilities.backgroundMonitor)
                 row(
                   AppIcons.serviceNotices,
@@ -630,7 +669,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
         ),
       ),
     );
-    if (canPop) {
+    if (isSubpage) {
       return SubpageScaffold(title: '设置', body: body);
     }
     return PageScaffold(title: '我的', showHeader: false, child: body);
@@ -708,7 +747,6 @@ class _AccountManagementPage extends ConsumerWidget {
                 'refresh',
                 profile?.isLoading == true ? '正在更新学籍资料…' : '更新学籍资料',
                 icon: AppIcons.refresh,
-                subtitle: details == null ? '尚无已缓存的学籍资料' : '从教务系统重新同步学籍信息',
               ),
             ],
             onSelected: (action) {

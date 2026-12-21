@@ -13,6 +13,7 @@ import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/app/session_lifecycle.dart';
+import 'package:xmu_hub/app/theme_reveal.dart';
 import 'package:xmu_hub/core/logging/route_log_observer.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
@@ -134,6 +135,7 @@ class _XmuHubAppState extends ConsumerState<XmuHubApp>
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
+      themeAnimationDuration: Duration.zero,
       home: bootstrap.when(
         loading: () =>
             const Scaffold(body: Center(child: CircularProgressIndicator())),
@@ -141,6 +143,8 @@ class _XmuHubAppState extends ConsumerState<XmuHubApp>
         data: (_) => const _BootstrapAuth(),
       ),
     );
+
+    app = ThemeRevealScope(child: app);
 
     app = AppUpdateForegroundPrompt(
       navigatorKey: _rootNavigatorKey,

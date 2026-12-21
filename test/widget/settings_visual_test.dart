@@ -478,20 +478,20 @@ void main() {
         expect(find.text('关闭窗口时'), desktop ? findsOneWidget : findsNothing);
         final appearance = desktop
             ? find.byType(AppSegmentedControl<ThemePreference>)
-            : find.byType(AppShellSelect<ThemePreference>);
+            : find.byKey(const ValueKey('appearance-row'));
         if (desktop) {
           final group = find.ancestor(
             of: appearance,
             matching: find.byType(SettingsSection),
           );
           expect(tester.widget<SettingsSection>(group).header, isNull);
+          expect(
+            tester.getCenter(appearance).dx,
+            greaterThan(tester.getCenter(find.text('外观')).dx),
+          );
         } else {
           expect(find.byType(SettingsSection), findsWidgets);
         }
-        expect(
-          tester.getCenter(appearance).dx,
-          greaterThan(tester.getCenter(find.text('外观')).dx),
-        );
         if (desktop) {
           final close = find.byType(AppShellSelect<CloseMode>);
           expect(tester.getRect(appearance).right, tester.getRect(close).right);
@@ -626,7 +626,7 @@ void main() {
       expect(find.text('退出'), findsNothing);
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(SettingsPage)),
+        tester.element(find.byType(SettingsPage, skipOffstage: false)),
       );
       container.read(selectedRollcallAccountProvider.notifier).state = 2;
       await tester.pumpAndSettle();
@@ -841,13 +841,13 @@ void main() {
         await tester.pumpWidget(_app(platform: platform));
         await tester.pumpAndSettle();
         final desktop = platform == TargetPlatform.windows;
-        final menu = find.byType(AppShellSelect<ThemePreference>);
+        final appearanceRow = find.byKey(const ValueKey('appearance-row'));
         if (!desktop) {
-          await tester.tap(menu);
+          await tester.tap(appearanceRow);
           await tester.pumpAndSettle();
         }
         expect(find.text('跟随系统'), findsOneWidget);
-        await tester.tap(find.text('暗色'));
+        await tester.tap(find.text('暗色').last);
         await tester.pumpAndSettle();
         final page = tester.element(find.byType(SettingsPage));
         expect(Theme.of(page).brightness, Brightness.dark);
@@ -856,31 +856,19 @@ void main() {
           await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
           await tester.pumpAndSettle();
         } else {
-          tester
-              .widget<SettingsRow>(
-                find
-                    .descendant(of: menu, matching: find.byType(SettingsRow))
-                    .first,
-              )
-              .focusNode!
-              .requestFocus();
-          await tester.pumpAndSettle();
-          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-          await tester.pumpAndSettle();
-          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.tap(find.text('跟随系统').last);
           await tester.pumpAndSettle();
         }
         expect(
           ProviderScope.containerOf(page).read(themePreferenceProvider),
           ThemePreference.system,
         );
+        await tester.tap(find.text('暗色').last);
+        await tester.pumpAndSettle();
         if (!desktop) {
-          await tester.tap(menu);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
           await tester.pumpAndSettle();
         }
-        await tester.tap(find.text('暗色'));
-        await tester.pumpAndSettle();
         expect(
           (await SharedPreferences.getInstance()).getInt('theme_preference'),
           ThemePreference.dark.index,
@@ -956,6 +944,57 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets(
+    'mobile Me root tab does not show extra 设置 header after returning from a subpage',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        _app(platform: TargetPlatform.android, needsSchedule: true),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('设置'), findsNothing);
+      expect(find.byType(SubpageScaffold), findsNothing);
+      expect(find.text('本学期课表'), findsOneWidget);
+      expect(find.text('成绩与 GPA'), findsOneWidget);
+      expect(find.text('培养进度'), findsOneWidget);
+      expect(find.text('签到记录'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('android-profile-summary')));
+      await tester.pumpAndSettle();
+      expect(find.text('账号管理'), findsOneWidget);
+
+      // Verify top-right account menu has no small subtitle under 更新学籍资料.
+      await tester.tap(find.byTooltip('更多账号操作'));
+      await tester.pumpAndSettle();
+      expect(find.text('更新学籍资料'), findsOneWidget);
+      expect(find.text('尚无已缓存的学籍资料'), findsNothing);
+      expect(find.text('从教务系统重新同步学籍信息'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      // Trigger a provider update while the subpage is pushed, then return.
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(SettingsPage, skipOffstage: false)),
+      );
+      await container
+          .read(themePreferenceProvider.notifier)
+          .set(ThemePreference.light);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('返回'));
+      await tester.pumpAndSettle();
+      expect(find.text('设置'), findsNothing);
+      expect(find.byType(SubpageScaffold), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   test('primary button text retains readable contrast in both themes', () {
     for (final theme in [AppTheme.dark(), AppTheme.light()]) {

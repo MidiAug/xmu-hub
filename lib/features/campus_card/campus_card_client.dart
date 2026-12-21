@@ -117,8 +117,9 @@ class CampusCardClient {
                 ?.value ??
             '';
         if (write) {
+          final cookieNames = cookies.map((c) => c.name).join(',');
           AppLog.i(
-            'write.request endpoint=$path hasPageToken=${pageToken.isNotEmpty} cookieCount=${cookies.length}',
+            'write.request endpoint=$path hasPageHdr=${pageToken.isNotEmpty} cookies=[$cookieNames]',
             tag: 'campus_card',
           );
         }
@@ -175,18 +176,19 @@ class CampusCardClient {
     String path,
     Map<String, dynamic> fields, {
     CancelToken? cancelToken,
+    String method = 'POST',
   }) async {
     var uri = Uri.parse('$baseUrl$path');
-    var method = 'POST';
+    var currentMethod = method;
     for (var hop = 0; hop < 5; hop++) {
       final response = await limiter.schedule(() async {
         await _guard();
         return _dio.requestUri<dynamic>(
           uri,
-          data: method == 'POST' ? fields : null,
+          data: currentMethod == 'POST' ? fields : null,
           cancelToken: cancelToken,
           options: Options(
-            method: method,
+            method: currentMethod,
             contentType: Headers.formUrlEncodedContentType,
             followRedirects: false,
             responseType: ResponseType.plain,
@@ -221,7 +223,7 @@ class CampusCardClient {
         throw const CampusCardException('校园卡登录跳转异常');
       }
       if (response.statusCode != 307 && response.statusCode != 308) {
-        method = 'GET';
+        currentMethod = 'GET';
       }
     }
     throw const CampusCardException('校园卡连接失败，请稍后重试');
@@ -603,10 +605,15 @@ class CampusCardClient {
       final objPreview = objText.length > 200
           ? '${objText.substring(0, 200)}...'
           : objText;
+      final extraFlags = <String>[
+        for (final k in const ['Flag', 'Flag7', 'PayFlag', 'NO', 'DisNet'])
+          if (cardText(result[k]).isNotEmpty) '$k=${cardText(result[k])}',
+      ].join(' ');
       AppLog.w(
         'api.rejected endpoint=$endpoint keys=${result.keys.join(',')} '
         'msg=${msg.isEmpty ? '<empty>' : msg}'
         '${rmsg.isEmpty ? '' : ' rmsg=$rmsg'}'
+        '${extraFlags.isEmpty ? '' : ' $extraFlags'}'
         '${objPreview.isEmpty ? '' : ' obj=$objPreview'}',
         tag: 'campus_card',
       );
@@ -627,6 +634,17 @@ class CampusCardClient {
 
   Future<CardPaymentOrder> recharge(int cents) => _exclusive(() async {
     _checkAmount(cents);
+    final preCookies = await _cookies.loadForRequest(
+      Uri.parse('$baseUrl/User/Account_Pay'),
+    );
+    final hasPageHdr = preCookies.any(
+      (c) => c.name.toLowerCase() == 'pagetoken' && c.value.isNotEmpty,
+    );
+    if (!hasPageHdr) {
+      try {
+        await _formDocument('/PPage/Account', const {}, method: 'GET');
+      } catch (_) {}
+    }
     final result = await _post('/User/Account_Pay', {
       'account': _info!.account,
       'acctype': '###',

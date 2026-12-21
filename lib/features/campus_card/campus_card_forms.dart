@@ -38,24 +38,6 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
     if (order == null) {
       if (!form.currentState!.validate()) return;
       cents = cardAmountCents(amount.text)!;
-      CampusCardInfo? prepared;
-      await perform(() async {
-        prepared = await ref.read(campusCardInfoProvider.notifier).account();
-      });
-      if (!mounted || !current || prepared == null) return;
-      final info = prepared!;
-      final room = widget.room;
-      final confirmed = await showAppConfirmDialog(
-        context,
-        title: room == null
-            ? '充值 ¥${(cents / 100).toStringAsFixed(2)}？'
-            : '缴纳电费 ¥${(cents / 100).toStringAsFixed(2)}？',
-        message: room == null
-            ? '校园卡 ${info.account}\n将在支付宝完成付款。'
-            : '${widget.roomKind?.label ?? '宿舍'}\n${room.area.name}\n${room.building.name}\n房间 ${room.name}\n将在支付宝完成付款。',
-        confirmLabel: '前往支付宝',
-      );
-      if (!mounted || !current || !confirmed) return;
     }
     await perform(() async {
       try {

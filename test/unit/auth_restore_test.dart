@@ -18,6 +18,9 @@ class Repo extends Fake implements AuthRepository {
   String? savedUser;
   String? savedPass;
   int signInCalls = 0;
+  int restoreCalls = 0;
+  int failRestoreTimes = 0;
+  int failSignInTimes = 0;
 
   @override
   Future<bool> hasStoredCookies() async => storedCookies;
@@ -29,6 +32,14 @@ class Repo extends Fake implements AuthRepository {
   Future<String?> savedPassword() async => savedPass;
   @override
   Future<UserProfile?> tryRestoreSession() async {
+    restoreCalls++;
+    if (failRestoreTimes > 0) {
+      failRestoreTimes--;
+      throw DioException(
+        requestOptions: RequestOptions(path: '/profile'),
+        type: DioExceptionType.connectionTimeout,
+      );
+    }
     if (failure != null) throw failure!;
     return pending?.future ?? result;
   }
@@ -42,6 +53,13 @@ class Repo extends Fake implements AuthRepository {
     bool rememberPassword = false,
   }) async {
     signInCalls++;
+    if (failSignInTimes > 0) {
+      failSignInTimes--;
+      throw DioException(
+        requestOptions: RequestOptions(path: '/login'),
+        type: DioExceptionType.receiveTimeout,
+      );
+    }
     if (signInFailure != null) throw signInFailure!;
     if (pendingSignIn != null) return pendingSignIn!.future;
     return (signInResult ?? result)!;
@@ -267,6 +285,42 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(auth.state.isSignedIn, isTrue);
       expect(auth.state.profile?.name, 'Refreshed');
+      auth.dispose();
+    },
+  );
+  test(
+    'single transient restore failure auto-retries without showing banner',
+    () async {
+      final repo = Repo()
+        ..cached = const UserProfile(id: 1, name: 'Cached')
+        ..result = const UserProfile(id: 1, name: 'Fresh')
+        ..failRestoreTimes = 1;
+      final auth = AuthController(repo, retryDelay: Duration.zero);
+      await auth.bootstrap();
+      expect(repo.restoreCalls, 2);
+      expect(auth.state.isSignedIn, isTrue);
+      expect(auth.state.profile?.name, 'Fresh');
+      expect(auth.state.errorMessage, isNull);
+      auth.dispose();
+    },
+  );
+  test(
+    'single transient silent re-login failure auto-retries and stays signed in',
+    () async {
+      final repo = Repo()
+        ..cached = const UserProfile(id: 1, name: 'Cached')
+        ..result = null
+        ..signInResult = const UserProfile(id: 1, name: 'Recovered')
+        ..remembered = true
+        ..savedUser = '20260001'
+        ..savedPass = 'secret'
+        ..failSignInTimes = 1;
+      final auth = AuthController(repo, retryDelay: Duration.zero);
+      await auth.bootstrap();
+      expect(repo.signInCalls, 2);
+      expect(auth.state.isSignedIn, isTrue);
+      expect(auth.state.profile?.name, 'Recovered');
+      expect(auth.state.errorMessage, isNull);
       auth.dispose();
     },
   );

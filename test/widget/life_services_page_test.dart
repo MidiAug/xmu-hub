@@ -231,11 +231,6 @@ void main() {
       await fill(tester, '金额（元）', '50.25');
       await captureDesktopUi(tester, 'native-card-topup-$width');
       await press(tester, find.widgetWithText(AppButton, '前往支付宝'));
-      expect(client.writes, isEmpty);
-      await press(tester, find.text('取消'));
-      expect(client.writes, isEmpty);
-      await press(tester, find.widgetWithText(AppButton, '前往支付宝'));
-      await press(tester, confirm('前往支付宝'));
       expect(client.writes, ['recharge']);
       expect(client.cents, 5025);
       expect(launched, hasLength(1));
@@ -322,7 +317,6 @@ void main() {
     await press(tester, find.text('充值'));
     await fill(tester, '金额（元）', '10');
     await press(tester, find.widgetWithText(AppButton, '前往支付宝'));
-    await press(tester, confirm('前往支付宝'));
     expect(client.writes, ['recharge']);
     expect(launched, isEmpty);
     expect(find.text('核对账户'), findsOneWidget);
@@ -360,7 +354,6 @@ void main() {
         await press(tester, find.text('充值'));
         await fill(tester, '金额（元）', '20');
         await press(tester, find.widgetWithText(AppButton, '前往支付宝'));
-        await press(tester, confirm('前往支付宝'));
         expect(client.writes, ['electricity']);
         expect(client.cents, 2000);
         await tester.pump(const Duration(seconds: 3));
@@ -398,10 +391,11 @@ void main() {
     expect(find.byType(CampusCardPaymentPage), findsOneWidget);
     expect(find.textContaining('0300'), findsOneWidget);
     await fill(tester, '金额（元）', '20');
-    await press(tester, find.widgetWithText(AppButton, '前往支付宝'));
     expect(find.textContaining('公共客厅'), findsWidgets);
-    expect(client.writes, isEmpty);
-    await press(tester, find.text('取消'));
+    await press(tester, find.widgetWithText(AppButton, '前往支付宝'));
+    expect(client.writes, ['electricity']);
+    expect(client.cents, 2000);
+    await tester.pump(const Duration(seconds: 3));
   });
   testWidgets('desktop direct payment route cannot create an order', (
     tester,

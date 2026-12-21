@@ -83,6 +83,10 @@ class _XmuHubAppState extends ConsumerState<XmuHubApp>
     if (state == AppLifecycleState.resumed && mounted) {
       ref.invalidate(locationIssuesProvider);
       unawaited(ref.read(appUpdateControllerProvider).check());
+      final auth = ref.read(authControllerProvider);
+      if (auth.isSignedIn && auth.errorMessage != null) {
+        unawaited(ref.read(authControllerProvider.notifier).bootstrap());
+      }
     }
   }
 

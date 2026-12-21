@@ -21,6 +21,8 @@ class AuthController extends StateNotifier<AuthState> {
     this.afterRestore,
     DateTime Function()? clock,
     this.silentReloginCooldown = const Duration(minutes: 5),
+    this.retryDelay = const Duration(milliseconds: 800),
+    this.maxAutoAttempts = 2,
   }) : _clock = clock ?? DateTime.now,
        super(const AuthState(status: AuthStatus.unknown));
 
@@ -30,6 +32,8 @@ class AuthController extends StateNotifier<AuthState> {
   final Future<void> Function(UserProfile, String, String)? afterSignIn;
   final DateTime Function() _clock;
   final Duration silentReloginCooldown;
+  final Duration retryDelay;
+  final int maxAutoAttempts;
   int _generation = 0;
   bool _canAutoRelogin = false;
   bool _silentReloginInFlight = false;
@@ -102,43 +106,68 @@ class AuthController extends StateNotifier<AuthState> {
     }
     _silentReloginInFlight = true;
     AppLog.event('auth.relogin.start', fields: {'source': source});
+    final attempts = maxAutoAttempts < 1 ? 1 : maxAutoAttempts;
     try {
-      final profile = await _repo.signIn(
-        username: creds.username,
-        password: creds.password,
-        rememberPassword: true,
-      );
-      if (!mounted || generation != _generation) return true;
-      _canAutoRelogin = true;
-      _lastSilentReloginFailureAt = null;
-      AppLog.event(
-        'auth.relogin.ok',
-        fields: {
-          'source': source,
-          'userId': profile.id,
-          if (watch != null) 'elapsedMs': watch.elapsedMilliseconds,
-        },
-      );
-      state = AuthState(status: AuthStatus.signedIn, profile: profile);
-      _notifyReloginSuccess(
-        profile,
-        username: creds.username,
-        password: creds.password,
-      );
-      return true;
-    } catch (error, stack) {
-      _lastSilentReloginFailureAt = _clock();
-      AppLog.logAppError(
-        error: error,
-        stackTrace: stack,
-        source: 'auth_relogin_$source',
-      );
-      if (!mounted || generation != _generation) return true;
-      state = AuthState(
-        status: AuthStatus.signedOut,
-        errorMessage:
-            error is AuthException ? error.message : '登录已失效，请重新登录',
-      );
+      for (var attempt = 1; attempt <= attempts; attempt++) {
+        try {
+          final profile = await _repo.signIn(
+            username: creds.username,
+            password: creds.password,
+            rememberPassword: true,
+          );
+          if (!mounted || generation != _generation) return true;
+          _canAutoRelogin = true;
+          _lastSilentReloginFailureAt = null;
+          AppLog.event(
+            'auth.relogin.ok',
+            fields: {
+              'source': source,
+              'userId': profile.id,
+              'attempt': attempt,
+              if (watch != null) 'elapsedMs': watch.elapsedMilliseconds,
+            },
+          );
+          state = AuthState(status: AuthStatus.signedIn, profile: profile);
+          _notifyReloginSuccess(
+            profile,
+            username: creds.username,
+            password: creds.password,
+          );
+          return true;
+        } catch (error, stack) {
+          final retryable = error is! AuthException && attempt < attempts;
+          if (retryable) {
+            AppLog.event(
+              'auth.relogin.retry',
+              level: 'W',
+              fields: {
+                'source': source,
+                'attempt': attempt,
+                'errorType': error.runtimeType.toString(),
+              },
+            );
+            if (retryDelay > Duration.zero) {
+              await Future<void>.delayed(retryDelay);
+            }
+            if (!mounted || generation != _generation) return true;
+            continue;
+          }
+          _lastSilentReloginFailureAt = _clock();
+          AppLog.logAppError(
+            error: error,
+            stackTrace: stack,
+            source: 'auth_relogin_$source',
+          );
+          if (!mounted || generation != _generation) return true;
+          state = AuthState(
+            status: AuthStatus.signedOut,
+            errorMessage: error is AuthException
+                ? error.message
+                : '登录已失效，请重新登录',
+          );
+          return true;
+        }
+      }
       return true;
     } finally {
       _silentReloginInFlight = false;
@@ -199,7 +228,28 @@ class AuthController extends StateNotifier<AuthState> {
           fields: {'elapsedMs': watch.elapsedMilliseconds},
         );
       }
-      final profile = await _repo.tryRestoreSession();
+      final attempts = maxAutoAttempts < 1 ? 1 : maxAutoAttempts;
+      UserProfile? profile;
+      for (var attempt = 1; ; attempt++) {
+        try {
+          profile = await _repo.tryRestoreSession();
+          break;
+        } catch (error) {
+          if (attempt >= attempts || !current()) rethrow;
+          AppLog.event(
+            'auth.restore.retry',
+            level: 'W',
+            fields: {
+              'attempt': attempt,
+              'errorType': error.runtimeType.toString(),
+            },
+          );
+          if (retryDelay > Duration.zero) {
+            await Future<void>.delayed(retryDelay);
+          }
+          if (!current()) return;
+        }
+      }
       if (!current()) return;
       if (profile != null) {
         _canAutoRelogin = (await _savedCredentials()) != null;

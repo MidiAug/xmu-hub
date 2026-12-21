@@ -158,7 +158,10 @@ CardElectricRoom electricRoomFixture(String room) => CardElectricRoom(
 class ElectricityFixtureClient extends ElectricityClient {
   final calls = <String>[];
   @override
-  Future<ElectricReading> read(CardElectricRoom room) async {
+  Future<ElectricReading> read(
+    CardElectricRoom room, {
+    bool backfillHistory = true,
+  }) async {
     calls.add(room.id);
     return ElectricReading(
       room: room,

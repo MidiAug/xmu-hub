@@ -37,6 +37,7 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
   CardElectricRoom? _resolvedPayRoom;
   Future<CardElectricRoom?>? _roomResolveFuture;
   bool uncertain = false;
+  bool _verifying = false;
   bool _awaitingCashierReturn = false;
 
   @override
@@ -92,33 +93,41 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
     }
   }
 
-  Future<void> _verifyAfterPayment({bool auto = false}) => perform(() async {
-    final isElectricity = widget.room != null;
-    if (isElectricity) {
-      await Future.wait([
-        ref
-            .read(electricityProvider.notifier)
-            .refresh(afterMutation: true)
-            .catchError((Object _) {}),
-        ref
-            .read(campusCardInfoProvider.notifier)
-            .refresh(afterMutation: true)
-            .catchError((Object _) {}),
-      ]);
-    } else {
-      await ref
-          .read(campusCardInfoProvider.notifier)
-          .refresh(afterMutation: true);
+  Future<void> _verifyAfterPayment({bool auto = false}) async {
+    if (busy || !current) return;
+    setState(() => _verifying = true);
+    try {
+      await perform(() async {
+        final isElectricity = widget.room != null;
+        if (isElectricity) {
+          await Future.wait([
+            ref
+                .read(electricityProvider.notifier)
+                .refresh(afterMutation: true)
+                .catchError((Object _) {}),
+            ref
+                .read(campusCardInfoProvider.notifier)
+                .refresh(afterMutation: true)
+                .catchError((Object _) {}),
+          ]);
+        } else {
+          await ref
+              .read(campusCardInfoProvider.notifier)
+              .refresh(afterMutation: true);
+        }
+        if (!mounted || !context.mounted || !current) return;
+        if (auto) {
+          AppToast.show(
+            context,
+            isElectricity ? '已刷新，电表同步略有延迟' : '已更新校园卡余额',
+          );
+        }
+        Navigator.of(context).pop();
+      });
+    } finally {
+      if (mounted && _verifying) setState(() => _verifying = false);
     }
-    if (!mounted || !context.mounted || !current) return;
-    if (auto) {
-      AppToast.show(
-        context,
-        isElectricity ? '已更新电费记录，电表余额通常 1–3 分钟同步' : '已更新校园卡余额',
-      );
-    }
-    Navigator.of(context).pop();
-  });
+  }
 
   Future<void> pay() async {
     if (!campusCardCanPayOn(Theme.of(context).platform)) return;
@@ -382,8 +391,10 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
                     : order == null
                     ? '前往支付宝'
                     : '继续支付',
-                busy: busy,
-                onPressed: uncertain
+                busy: busy && !_verifying,
+                onPressed: _verifying
+                    ? null
+                    : uncertain
                     ? () => perform(() async {
                         await ref
                             .read(campusCardInfoProvider.notifier)
@@ -412,10 +423,10 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
                 child: SizedBox(
                   width: double.infinity,
                   child: AppButton(
-                    label: '付款后核对余额',
+                    label: _verifying ? '正在核对…' : '付款后核对余额',
                     kind: AppButtonKind.secondary,
-                    busy: busy,
-                    onPressed: () => _verifyAfterPayment(),
+                    busy: _verifying,
+                    onPressed: busy ? null : () => _verifyAfterPayment(),
                   ),
                 ),
               ),

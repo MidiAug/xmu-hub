@@ -122,6 +122,21 @@ List<ElectricRechargeRecord> sortElectricRechargesDescending(
   Iterable<ElectricRechargeRecord> records,
 ) => records.toList()..sort(compareElectricRechargeTimeDesc);
 
+List<ElectricRechargeRecord> mergeElectricRecharges(
+  Iterable<ElectricRechargeRecord> primary,
+  Iterable<ElectricRechargeRecord> fallback,
+) {
+  final seen = <String>{};
+  final merged = <ElectricRechargeRecord>[];
+  for (final rec in [...primary, ...fallback]) {
+    final key =
+        '${rec.time}|${rec.amountYuan.toStringAsFixed(2)}|${rec.channel}';
+    if (seen.add(key)) merged.add(rec);
+  }
+  merged.sort(compareElectricRechargeTimeDesc);
+  return merged;
+}
+
 class ElectricRechargeRecord {
   const ElectricRechargeRecord({
     required this.time,
@@ -930,7 +945,10 @@ class ElectricityClient {
   static String _formatQueryDate(DateTime d) =>
       '${d.year}年${d.month.toString().padLeft(2, '0')}月${d.day.toString().padLeft(2, '0')}日';
 
-  Future<ElectricReading> read(CardElectricRoom room) async {
+  Future<ElectricReading> read(
+    CardElectricRoom room, {
+    bool backfillHistory = true,
+  }) async {
     final area = matchArea(await areas(), room.area);
     final building = matchBuilding(
       await buildings(area),
@@ -947,10 +965,11 @@ class ElectricityClient {
     });
     final reading = parseElectricReading(html, room);
     // SMSMain.aspx defaults dxdateStart to the 1st of the current month.
-    // When few/no recharges exist in the current month, issue one extra query
-    // spanning the past 365 days to backfill historical recharge records while
+    // When backfillHistory is requested and few/no recharges exist in the
+    // current month, issue one extra query spanning the past 365 days while
     // preserving the primary recent dailyUsage window.
-    if (reading.recharges.length < 5 &&
+    if (backfillHistory &&
+        reading.recharges.length < 5 &&
         (baseFields.containsKey('dxdateStart_Raw') ||
             baseFields.containsKey('dxdateStart'))) {
       try {
@@ -967,14 +986,10 @@ class ElectricityClient {
         });
         final history = parseElectricReading(historyHtml, room);
         if (history.recharges.length > reading.recharges.length) {
-          final seen = <String>{};
-          final merged = <ElectricRechargeRecord>[];
-          for (final rec in [...reading.recharges, ...history.recharges]) {
-            final key =
-                '${rec.time}|${rec.amountYuan.toStringAsFixed(2)}|${rec.channel}';
-            if (seen.add(key)) merged.add(rec);
-          }
-          merged.sort(compareElectricRechargeTimeDesc);
+          final merged = mergeElectricRecharges(
+            reading.recharges,
+            history.recharges,
+          );
           return ElectricReading(
             room: reading.room,
             balance: reading.balance,

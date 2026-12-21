@@ -503,12 +503,39 @@ class ElectricityNotifier
       AppLog.event('electricity.rooms.missing');
       return {};
     }
+    final existing = state.valueOrNull ?? const {};
     final c = ref.read(electricityClientFactoryProvider)();
     c.identityGuard = () async => isCurrent(revision);
     final result = <CardElectricRoomKind, ElectricReading>{};
     try {
       for (final entry in rooms.entries) {
-        result[entry.key] = await c.read(entry.value);
+        final prior = existing[entry.key];
+        final sameRoom =
+            prior != null &&
+            prior.room.id == entry.value.id &&
+            prior.room.building.id == entry.value.building.id;
+        final hasCachedHistory = sameRoom && prior.recharges.isNotEmpty;
+        final fresh = await c.read(
+          entry.value,
+          backfillHistory: !hasCachedHistory,
+        );
+        if (hasCachedHistory) {
+          final merged = mergeElectricRecharges(
+            fresh.recharges,
+            prior.recharges,
+          );
+          result[entry.key] = ElectricReading(
+            room: fresh.room,
+            balance: fresh.balance,
+            kwh: fresh.kwh,
+            checkedAt: fresh.checkedAt,
+            reportedAt: fresh.reportedAt,
+            dailyUsage: fresh.dailyUsage,
+            recharges: merged,
+          );
+        } else {
+          result[entry.key] = fresh;
+        }
       }
       if (!isCurrent(revision)) throw StateError('账号已切换');
       AppLog.event(

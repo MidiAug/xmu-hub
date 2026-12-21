@@ -12,7 +12,10 @@ class _Client extends ElectricityClient {
   _Client(this.query);
   final Future<ElectricReading> Function(CardElectricRoom) query;
   @override
-  Future<ElectricReading> read(CardElectricRoom room) => query(room);
+  Future<ElectricReading> read(
+    CardElectricRoom room, {
+    bool backfillHistory = true,
+  }) => query(room);
 }
 
 void main() {

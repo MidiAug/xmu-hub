@@ -249,6 +249,11 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 
+  void dismissError() {
+    if (state.errorMessage == null) return;
+    state = state.copyWith(clearError: true);
+  }
+
   void expireSession() {
     if (!state.isSignedIn || _silentReloginInFlight) return;
     if (!_canAutoRelogin || _inSilentReloginCooldown()) {

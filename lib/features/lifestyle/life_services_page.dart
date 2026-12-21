@@ -206,7 +206,7 @@ class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
                   loading: () => const AppSkeletonList(),
                   error: (e, _) => AppErrorState(
                     title: '暂时无法读取校园卡',
-                    message: campusFailureMessage(e),
+                    message: campusFailureMessage(e, campusNetworkHint: false),
                     onRetry: () => notifier!.refresh(),
                   ),
                   data: buildCardHero,

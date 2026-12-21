@@ -57,8 +57,11 @@ class CampusCardNotifier extends ScopedSwrNotifier<CampusCardInfo> {
   Object unauthenticatedError() => const CampusCardException('请先登录');
 
   @override
-  String formatError(Object error) =>
-      campusFailureMessage(error, source: runtimeType);
+  String formatError(Object error) => campusFailureMessage(
+    error,
+    source: runtimeType,
+    campusNetworkHint: false,
+  );
 
   @override
   void watchExtraDependencies() {

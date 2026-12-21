@@ -46,7 +46,11 @@ mixin CampusCardPageSession<T extends ConsumerStatefulWidget>
     } catch (e) {
       if (current) {
         setState(
-          () => error = campusFailureMessage(e, source: widget.runtimeType),
+          () => error = campusFailureMessage(
+            e,
+            source: widget.runtimeType,
+            campusNetworkHint: false,
+          ),
         );
       }
     } finally {

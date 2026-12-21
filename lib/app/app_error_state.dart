@@ -9,7 +9,11 @@ import 'app_form_controls.dart';
 import 'chrome.dart' show Panel;
 
 // Only log types and protocol metadata. Dio payloads may contain credentials.
-String campusFailureMessage(Object error, {Type? source}) {
+String campusFailureMessage(
+  Object error, {
+  Type? source,
+  bool campusNetworkHint = true,
+}) {
   final dio = error is DioException ? error : null;
   final status = dio?.response?.statusCode;
   if (source != null) {
@@ -42,14 +46,18 @@ String campusFailureMessage(Object error, {Type? source}) {
         DioExceptionType.receiveTimeout,
         DioExceptionType.sendTimeout,
       }.contains(dio?.type)) {
-    return '连接超时，如在校外请确认网络或校园网环境后重试';
+    return campusNetworkHint
+        ? '连接超时，如在校外请确认网络或校园网环境后重试'
+        : '连接超时，请检查当前网络后重试';
   }
   final cause = dio?.error ?? error;
   if (cause is SocketException ||
       cause is TlsException ||
       dio?.type == DioExceptionType.connectionError ||
       dio?.type == DioExceptionType.badCertificate) {
-    return '无法连接到校园服务，请检查网络或校园网连接后重试';
+    return campusNetworkHint
+        ? '无法连接到校园服务，请检查网络或校园网连接后重试'
+        : '无法连接到校园服务，请检查当前网络后重试';
   }
   return requestFailureMessage(error);
 }

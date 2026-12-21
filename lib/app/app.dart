@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/adaptive_shell.dart';
 import 'package:xmu_hub/app/app_brand.dart';
 import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/app/session_lifecycle.dart';
 import 'package:xmu_hub/core/logging/route_log_observer.dart';
@@ -295,23 +296,72 @@ class _BootstrapAuthState extends ConsumerState<_BootstrapAuth> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (auth.status == AuthStatus.restoreFailed) {
+      final p = AppPalette.of(context);
       return Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(auth.errorMessage ?? '暂时无法恢复登录'),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () =>
-                    ref.read(authControllerProvider.notifier).bootstrap(),
-                child: const Text('重新连接'),
+        backgroundColor: p.pageBackground(context),
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(AppSpace.pageXOf(context)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: Panel(
+                  outlined: true,
+                  padding: const EdgeInsets.all(AppSpace.xl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: p.warning.withValues(alpha: p.isDark ? 0.16 : 0.10),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: p.warning.withValues(alpha: p.isDark ? 0.34 : 0.24),
+                          ),
+                        ),
+                        child: Icon(AppIcons.info, size: 22, color: p.warning),
+                      ),
+                      const SizedBox(height: AppSpace.md),
+                      Text(
+                        '暂时无法恢复登录',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.cardTitle.copyWith(color: p.ink),
+                      ),
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        auth.errorMessage ?? '请检查网络连接后重试，或重新登录账号',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.body.copyWith(
+                          color: p.muted,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.lg),
+                      SizedBox(
+                        width: double.infinity,
+                        child: AppButton(
+                          label: '重新连接',
+                          onPressed: () => ref
+                              .read(authControllerProvider.notifier)
+                              .bootstrap(),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.sm),
+                      SizedBox(
+                        width: double.infinity,
+                        child: AppButton(
+                          label: '重新登录',
+                          kind: AppButtonKind.secondary,
+                          onPressed: () => showLoginDialog(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              TextButton(
-                onPressed: () => showLoginDialog(context),
-                child: const Text('重新登录'),
-              ),
-            ],
+            ),
           ),
         ),
       );
@@ -319,23 +369,124 @@ class _BootstrapAuthState extends ConsumerState<_BootstrapAuth> {
     if (auth.isSignedIn && auth.errorMessage != null) {
       return Column(
         children: [
-          Material(
-            child: SafeArea(
-              bottom: false,
-              child: ListTile(
-                title: Text(auth.errorMessage!),
-                trailing: TextButton(
-                  onPressed: () =>
-                      ref.read(authControllerProvider.notifier).bootstrap(),
-                  child: const Text('重试'),
-                ),
-              ),
+          AuthSessionNoticeBanner(
+            message: auth.errorMessage!,
+            onRetry: () =>
+                ref.read(authControllerProvider.notifier).bootstrap(),
+            onRelogin: () => showLoginDialog(context),
+            onDismiss: () =>
+                ref.read(authControllerProvider.notifier).dismissError(),
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: const AdaptiveShell(),
             ),
           ),
-          const Expanded(child: AdaptiveShell()),
         ],
       );
     }
     return const AdaptiveShell();
+  }
+}
+
+/// Top session-verification warning banner shown above [AdaptiveShell] when
+/// a cached login is active but background session verification failed.
+class AuthSessionNoticeBanner extends StatelessWidget {
+  const AuthSessionNoticeBanner({
+    super.key,
+    required this.message,
+    required this.onRetry,
+    required this.onRelogin,
+    required this.onDismiss,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+  final VoidCallback onRelogin;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final isExpired = message.contains('重新登录') || message.contains('失效');
+    final accent = isExpired ? p.danger : p.warning;
+    final cardBg = isExpired
+        ? p.dangerSoft
+        : Color.alphaBlend(
+            p.warning.withValues(alpha: p.isDark ? 0.14 : 0.08),
+            p.surface,
+          );
+    final cardBorder = isExpired
+        ? p.dangerRim
+        : p.warning.withValues(alpha: p.isDark ? 0.34 : 0.24);
+    final px = AppSpace.pageXOf(context);
+
+    return Material(
+      color: p.pageBackground(context),
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppLayout.workspaceMaxWidth,
+            ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(px, AppSpace.sm, px, AppSpace.xs),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: cardBorder),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(
+                          alpha: p.isDark ? 0.18 : 0.12,
+                        ),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Icon(AppIcons.info, size: 16, color: accent),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        message,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption.copyWith(
+                          color: p.ink,
+                          fontWeight: FontWeight.w500,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AppButton(
+                      label: isExpired ? '重新登录' : '重试',
+                      kind: AppButtonKind.secondary,
+                      compact: true,
+                      onPressed: isExpired ? onRelogin : onRetry,
+                    ),
+                    const SizedBox(width: 2),
+                    AppIconButton(
+                      tooltip: '收起提示',
+                      icon: Icon(AppIcons.close, size: 15, color: p.muted),
+                      onPressed: onDismiss,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

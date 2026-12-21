@@ -33,12 +33,20 @@ void main() {
       DioExceptionType.receiveTimeout,
     ]) {
       expect(campusFailureMessage(failure(t)), startsWith('连接超时'));
+      expect(
+        campusFailureMessage(failure(t), campusNetworkHint: false),
+        isNot(contains('校园网')),
+      );
     }
     for (final t in [
       DioExceptionType.connectionError,
       DioExceptionType.badCertificate,
     ]) {
       expect(campusFailureMessage(failure(t)), startsWith('无法连接到校园服务'));
+      expect(
+        campusFailureMessage(failure(t), campusNetworkHint: false),
+        isNot(contains('校园网')),
+      );
     }
     for (final cause in [
       const SocketException('DNS'),

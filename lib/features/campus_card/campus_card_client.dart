@@ -182,9 +182,11 @@ class CampusCardClient {
     Map<String, dynamic> fields, {
     CancelToken? cancelToken,
     String method = 'POST',
+    Duration? timeout,
   }) async {
     var uri = Uri.parse('$baseUrl$path');
     var currentMethod = method;
+    final effectiveTimeout = timeout ?? _hardRequestTimeout;
     for (var hop = 0; hop < 5; hop++) {
       Future<Response<dynamic>> sendHop() async {
         await _guard();
@@ -197,12 +199,13 @@ class CampusCardClient {
             contentType: Headers.formUrlEncodedContentType,
             followRedirects: false,
             responseType: ResponseType.plain,
+            receiveTimeout: effectiveTimeout,
             validateStatus: (s) =>
                 s != null && (s < 400 || s == 401 || s == 403),
             headers: {'User-Agent': TronEndpoints.userAgent},
           ),
         ).timeout(
-          _hardRequestTimeout,
+          effectiveTimeout,
           onTimeout: () => throw DioException(
             requestOptions: RequestOptions(path: uri.toString()),
             type: DioExceptionType.receiveTimeout,
@@ -386,17 +389,36 @@ class CampusCardClient {
     if (_info != null && !force) return _info!;
     try {
       if (_info == null) {
-        final ticketForm = await _acquireSsoTicket(
-          studentNo: studentNo,
-          password: _password,
-          sso: _sso,
-          cancelToken: cancelToken,
-        );
-        await _formDocument('/cassyno/index', {
-          'errorcode': ticketForm.errorCode,
-          'continueurl': ticketForm.continueUrl,
-          'ssoticketid': ticketForm.ticket,
-        }, cancelToken: cancelToken);
+        Future<void> loginOnce() async {
+          final ticketForm = await _acquireSsoTicket(
+            studentNo: studentNo,
+            password: _password,
+            sso: _sso,
+            cancelToken: cancelToken,
+          );
+          await _formDocument(
+            '/cassyno/index',
+            {
+              'errorcode': ticketForm.errorCode,
+              'continueurl': ticketForm.continueUrl,
+              'ssoticketid': ticketForm.ticket,
+            },
+            cancelToken: cancelToken,
+            timeout: const Duration(seconds: 7),
+          );
+        }
+
+        try {
+          await loginOnce();
+        } on DioException catch (e) {
+          final isTimeout = const {
+            DioExceptionType.receiveTimeout,
+            DioExceptionType.connectionTimeout,
+          }.contains(e.type);
+          if (!isTimeout || !allowRecovery) rethrow;
+          await _reset();
+          await loginOnce();
+        }
       }
       final result = parseCardInfoResponse(
         await _send('/User/GetCardInfo', {}, write: false),

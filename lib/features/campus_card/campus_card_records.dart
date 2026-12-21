@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/cache/feature_session_cache.dart';
@@ -141,7 +142,12 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
                             style: AppTypography.tabular(
                               AppTypography.body.copyWith(
                                 fontWeight: FontWeight.w600,
-                                color: AppPalette.of(context).ink,
+                                color: row.amount > 0 &&
+                                        (row.kind.contains('充值') ||
+                                            row.kind.contains('补助') ||
+                                            row.kind.contains('退'))
+                                    ? AppPalette.of(context).success
+                                    : AppPalette.of(context).ink,
                               ),
                             ),
                           ),
@@ -204,6 +210,54 @@ class _CampusCardRecordPageState extends ConsumerState<CampusCardRecordPage>
   Widget build(BuildContext context) {
     watchSession();
     final row = widget.record;
+    final p = AppPalette.of(context);
+    final isTopUp =
+        row.kind.contains('充值') ||
+        row.kind.contains('补助') ||
+        row.kind.contains('退');
+    final displayTitle = row.title.isEmpty ? row.kind : row.title;
+
+    Widget detailItem(String label, String value, {bool strong = false}) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: AppTypography.caption.copyWith(
+                  color: p.muted,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: AppTypography.body.copyWith(
+                    color: p.ink,
+                    fontWeight: strong ? FontWeight.w600 : FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+    final detailRows = <Widget>[
+      if (row.kind.isNotEmpty) detailItem('交易类型', row.kind),
+      if (row.balance != null)
+        detailItem(
+          '交易后余额',
+          '¥${row.balance!.toStringAsFixed(2)}',
+          strong: true,
+        ),
+      if (row.note.isNotEmpty && row.note != row.title && row.note != row.kind)
+        detailItem('备注', row.note),
+    ];
+
     return SubpageScaffold(
       title: '交易详情',
       body: AppPageViewport(
@@ -211,60 +265,114 @@ class _CampusCardRecordPageState extends ConsumerState<CampusCardRecordPage>
         builder: (context, insets) => ListView(
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
-            Panel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    row.title.isEmpty ? row.kind : row.title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                  Text(
-                    '¥${row.amount.toStringAsFixed(2)}',
-                    style: AppTypography.tabular(
-                      (Theme.of(context).textTheme.headlineMedium ??
-                              AppTypography.body)
-                          .copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  Text(
-                    row.time,
-                    style: TextStyle(color: AppPalette.of(context).muted),
-                  ),
-                ],
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.lg,
+                vertical: AppSpace.xl,
               ),
-            ),
-            SettingsSection(
-              hasLeading: false,
-              children: [
-                if (row.kind.isNotEmpty)
-                  SettingsRow(title: '交易类型', subtitle: row.kind),
-                if (row.balance != null)
-                  SettingsRow(
-                    title: '交易后余额',
-                    trailing: Text(
-                      '¥${row.balance!.toStringAsFixed(2)}',
-                      style: AppTypography.tabular(
-                        AppTypography.body.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: AppPalette.of(context).ink,
-                        ),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [p.heroColors.first, p.heroColors.last],
+                ),
+                borderRadius: BorderRadius.circular(AppMobileUi.panelRadius),
+                border: Border.all(color: p.heroRim),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: isTopUp ? p.successSurface : p.accentSoft,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isTopUp ? p.successRim : p.accentRim,
+                      ),
+                    ),
+                    child: Center(
+                      child: AppSettingsGlyph(
+                        isTopUp
+                            ? AppSettingsGlyphKind.wallet
+                            : AppSettingsGlyphKind.fileText,
+                        size: 20,
+                        color: isTopUp ? p.success : p.primary,
                       ),
                     ),
                   ),
-                if (row.note.isNotEmpty &&
-                    row.note != row.title &&
-                    row.note != row.kind)
-                  SettingsRow(title: '备注', subtitle: row.note),
-                if (row.number.isNotEmpty)
-                  AppDisclosure(
-                    title: '交易编号',
-                    children: [SelectableText(row.number)],
+                  const SizedBox(height: AppSpace.md),
+                  Text(
+                    displayTitle,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.cardTitle.copyWith(color: p.ink),
                   ),
-              ],
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    '¥${row.amount.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 34,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.8,
+                      color: isTopUp ? p.success : p.ink,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (row.time.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    Text(
+                      row.time,
+                      style: AppTypography.caption.copyWith(
+                        color: p.muted,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
+            if (detailRows.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.md),
+              Panel(
+                outlined: true,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < detailRows.length; i++) ...[
+                      if (i > 0)
+                        Divider(height: 1, thickness: 1, color: p.divider),
+                      detailRows[i],
+                    ],
+                  ],
+                ),
+              ),
+            ],
+            if (row.number.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.md),
+              Panel(
+                outlined: true,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: AppDisclosure(
+                  title: '交易编号',
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: SelectableText(
+                        row.number,
+                        style: AppTypography.caption.copyWith(
+                          color: p.muted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -598,7 +706,12 @@ class _CampusCardCategoryPageState extends ConsumerState<CampusCardCategoryPage>
                             style: AppTypography.tabular(
                               AppTypography.body.copyWith(
                                 fontWeight: FontWeight.w600,
-                                color: AppPalette.of(context).ink,
+                                color: row.amount > 0 &&
+                                        (row.kind.contains('充值') ||
+                                            row.kind.contains('补助') ||
+                                            row.kind.contains('退'))
+                                    ? AppPalette.of(context).success
+                                    : AppPalette.of(context).ink,
                               ),
                             ),
                           ),

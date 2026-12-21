@@ -49,21 +49,9 @@ class ElectricityBentoMetrics extends StatelessWidget {
         reading.balance < 15 ||
         (estDays != null && estDays <= 3.0);
 
-    final heroAccent = isCritical
-        ? p.danger
-        : isLow
-        ? p.warning
-        : p.primary;
-    final heroIconBg = isCritical
-        ? p.dangerSoft
-        : isLow
-        ? p.warning.withValues(alpha: p.isDark ? 0.22 : 0.14)
-        : p.accentSoft;
-    final heroBorder = isCritical
-        ? p.dangerRim
-        : isLow
-        ? p.warning.withValues(alpha: p.isDark ? 0.45 : 0.35)
-        : p.heroRim;
+    final heroAccent = p.primary;
+    final heroIconBg = p.accentSoft;
+    final heroBorder = p.heroRim;
 
     final daysText = estDays == null
         ? '—'
@@ -92,14 +80,7 @@ class ElectricityBentoMetrics extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: isCritical
-                      ? [p.surface, p.dangerSoft.withValues(alpha: 0.65)]
-                      : isLow
-                      ? [
-                          p.surface,
-                          p.warning.withValues(alpha: p.isDark ? 0.16 : 0.08),
-                        ]
-                      : [p.heroColors.first, p.heroColors.last],
+                  colors: [p.heroColors.first, p.heroColors.last],
                 ),
                 borderRadius: BorderRadius.circular(AppMobileUi.panelRadius),
                 border: Border.all(color: heroBorder),
@@ -116,6 +97,15 @@ class ElectricityBentoMetrics extends StatelessWidget {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
+                      if (isCritical || isLow) ...[
+                        const SizedBox(width: 6),
+                        AppStatusBadge(
+                          isCritical ? '低电量' : '偏低',
+                          tone: isCritical
+                              ? AppStatusTone.danger
+                              : AppStatusTone.warning,
+                        ),
+                      ],
                       const Spacer(),
                       Container(
                         width: 28,
@@ -123,6 +113,7 @@ class ElectricityBentoMetrics extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: heroIconBg,
                           borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: p.accentRim),
                         ),
                         child: Icon(
                           Icons.bolt_rounded,
@@ -147,7 +138,7 @@ class ElectricityBentoMetrics extends StatelessWidget {
                             fontSize: 20,
                             height: 1.1,
                             fontWeight: FontWeight.w600,
-                            color: isCritical ? p.danger : p.ink,
+                            color: p.ink,
                           ),
                         ),
                         const SizedBox(width: 2),
@@ -158,7 +149,7 @@ class ElectricityBentoMetrics extends StatelessWidget {
                             height: 1.08,
                             fontWeight: FontWeight.w700,
                             letterSpacing: -0.8,
-                            color: isCritical ? p.danger : p.ink,
+                            color: p.ink,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),

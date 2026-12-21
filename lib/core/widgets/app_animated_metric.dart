@@ -167,9 +167,9 @@ class _OdometerGlyph extends StatelessWidget {
   }
 }
 
-/// Hair-thin data-driven progress track with optional breathing live edge dot
-/// (Flighty / telemetry precision aesthetic).
-class AppMicroGauge extends StatefulWidget {
+/// Hair-thin data-driven progress track with optional luminous live edge dot
+/// (Flighty / telemetry precision aesthetic). Zero idle ticker overhead.
+class AppMicroGauge extends StatelessWidget {
   const AppMicroGauge({
     super.key,
     required this.progress,
@@ -186,86 +186,34 @@ class AppMicroGauge extends StatefulWidget {
   final bool livePulse;
 
   @override
-  State<AppMicroGauge> createState() => _AppMicroGaugeState();
-}
-
-class _AppMicroGaugeState extends State<AppMicroGauge>
-    with SingleTickerProviderStateMixin {
-  AnimationController? _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _syncPulse();
-  }
-
-  @override
-  void didUpdateWidget(covariant AppMicroGauge oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.livePulse != widget.livePulse) {
-      _syncPulse();
-    }
-  }
-
-  void _syncPulse() {
-    if (widget.livePulse) {
-      _pulse ??= AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 2200),
-      )..repeat(reverse: true);
-    } else {
-      _pulse?.dispose();
-      _pulse = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    _pulse?.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final clamped = widget.progress.clamp(0.0, 1.0);
-    final fill = widget.fillColor ?? p.primary;
-    final track = trackColorOrDefault(p);
+    final clamped = progress.clamp(0.0, 1.0);
+    final fill = fillColor ?? p.primary;
+    final track = trackColor ?? p.track.withValues(alpha: p.isDark ? 0.9 : 1.0);
 
     return RepaintBoundary(
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(end: clamped),
         duration: reduce ? Duration.zero : const Duration(milliseconds: 420),
         curve: Curves.easeOutCubic,
-        builder: (context, animatedProgress, _) {
-          final pulse = (!reduce && widget.livePulse && _pulse != null)
-              ? _pulse!
-              : kAlwaysDismissedAnimation;
-          return AnimatedBuilder(
-            animation: pulse,
-            builder: (context, _) => SizedBox(
-              height: widget.livePulse ? widget.height + 6 : widget.height,
-              width: double.infinity,
-              child: CustomPaint(
-                painter: _MicroGaugePainter(
-                  progress: animatedProgress,
-                  barHeight: widget.height,
-                  fillColor: fill,
-                  trackColor: track,
-                  showDot: widget.livePulse && animatedProgress > 0.01,
-                  pulseValue: pulse.value,
-                ),
-              ),
+        builder: (context, animatedProgress, _) => SizedBox(
+          height: livePulse ? height + 6 : height,
+          width: double.infinity,
+          child: CustomPaint(
+            painter: _MicroGaugePainter(
+              progress: animatedProgress,
+              barHeight: height,
+              fillColor: fill,
+              trackColor: track,
+              showDot: livePulse && animatedProgress > 0.01,
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
-
-  Color trackColorOrDefault(AppPalette p) =>
-      widget.trackColor ?? p.track.withValues(alpha: p.isDark ? 0.9 : 1.0);
 }
 
 class _MicroGaugePainter extends CustomPainter {
@@ -275,7 +223,6 @@ class _MicroGaugePainter extends CustomPainter {
     required this.fillColor,
     required this.trackColor,
     required this.showDot,
-    required this.pulseValue,
   });
 
   final double progress;
@@ -283,7 +230,6 @@ class _MicroGaugePainter extends CustomPainter {
   final Color fillColor;
   final Color trackColor;
   final bool showDot;
-  final double pulseValue;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -306,12 +252,10 @@ class _MicroGaugePainter extends CustomPainter {
 
     if (showDot) {
       final dotX = fillWidth.clamp(barHeight, size.width - barHeight);
-      final haloRadius = barHeight * (1.2 + 0.55 * pulseValue);
       canvas.drawCircle(
         Offset(dotX, cy),
-        haloRadius,
-        Paint()
-          ..color = fillColor.withValues(alpha: 0.28 * (1 - 0.5 * pulseValue)),
+        barHeight * 1.45,
+        Paint()..color = fillColor.withValues(alpha: 0.22),
       );
       canvas.drawCircle(
         Offset(dotX, cy),
@@ -326,6 +270,5 @@ class _MicroGaugePainter extends CustomPainter {
       old.progress != progress ||
       old.fillColor != fillColor ||
       old.trackColor != trackColor ||
-      old.showDot != showDot ||
-      old.pulseValue != pulseValue;
+      old.showDot != showDot;
 }

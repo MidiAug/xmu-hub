@@ -4,6 +4,8 @@ import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/widgets/app_animated_metric.dart';
+import 'package:xmu_hub/core/widgets/app_tactile_surface.dart';
 import 'package:xmu_hub/features/agenda/agenda_models.dart';
 import 'package:xmu_hub/features/agenda/agenda_page.dart';
 import 'package:xmu_hub/features/agenda/agenda_providers.dart';
@@ -753,22 +755,12 @@ class _TodayClassHeroCard extends StatelessWidget {
             ),
             if (ongoingProgress != null) ...[
               const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: SizedBox(
-                  height: 4,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ColoredBox(color: p.accentSoft),
-                      FractionallySizedBox(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: ongoingProgress,
-                        child: ColoredBox(color: p.primary),
-                      ),
-                    ],
-                  ),
-                ),
+              AppMicroGauge(
+                progress: ongoingProgress,
+                height: 4,
+                fillColor: p.primary,
+                trackColor: p.accentSoft,
+                livePulse: true,
               ),
             ],
             if (secondary != null) ...[
@@ -1084,54 +1076,58 @@ class _QuickActionPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final highContrast = MediaQuery.highContrastOf(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: highContrast
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(
-                    alpha: p.isDark ? 0.20 : 0.035,
-                  ),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
-      child: AppHoverSurface(
-        onTap: onTap,
-        outlined: true,
-        backgroundColor: p.surface,
-        hoverColor: p.hover,
-        pressedColor: p.cardHover,
-        borderRadius: BorderRadius.circular(16),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            AppServiceSymbol(icon: icon, size: 34, tone: tone),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppTruncatedText(
-                    label,
-                    style: AppTypography.listTitle.copyWith(color: p.ink),
-                  ),
-                  const SizedBox(height: 1),
-                  AppTruncatedText(
-                    hint,
-                    style: AppTypography.control.copyWith(
-                      fontWeight: FontWeight.w400,
-                      color: p.muted,
+    return AppTactileSurface(
+      haptic: AppHapticTier.light,
+      enabled: onTap != null,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: highContrast
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(
+                      alpha: p.isDark ? 0.20 : 0.035,
                     ),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
                   ),
                 ],
+        ),
+        child: AppHoverSurface(
+          onTap: onTap,
+          outlined: true,
+          backgroundColor: p.surface,
+          hoverColor: p.hover,
+          pressedColor: p.cardHover,
+          borderRadius: BorderRadius.circular(16),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              AppServiceSymbol(icon: icon, size: 34, tone: tone),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppTruncatedText(
+                      label,
+                      style: AppTypography.listTitle.copyWith(color: p.ink),
+                    ),
+                    const SizedBox(height: 1),
+                    AppTruncatedText(
+                      hint,
+                      style: AppTypography.control.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: p.muted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1303,15 +1299,13 @@ class _PendingHomeworkCard extends StatelessWidget {
                     ),
                     if (!loading && pending.isNotEmpty) ...[
                       const SizedBox(width: 6),
-                      Text(
-                        activeCount > 0
+                      AppAnimatedMetric(
+                        value: activeCount > 0
                             ? '$activeCount'
                             : '$overdueOnlyCount 逾期',
-                        style: AppTypography.tabular(
-                          AppTypography.listTitle.copyWith(
-                            fontWeight: FontWeight.w500,
-                            color: activeCount > 0 ? p.muted : p.warning,
-                          ),
+                        style: AppTypography.listTitle.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: activeCount > 0 ? p.muted : p.warning,
                         ),
                       ),
                     ],

@@ -1,9 +1,79 @@
-<article class="article"><p class="eyebrow">常见问题</p><h1>先了解，<br>再安心使用。</h1><p class="lead">关于鹭汐（xmu-hub）的开源身份、综合服务范围与安全边界。具体发布内容以 GitHub 正式发布页为准。</p>
-<section id="official"><h2>这是学校官方应用吗？</h2><p>不是。鹭汐（xmu-hub，原早期内部代号 xmu-rollcall）是由 MidiAug 独立开发维护、采用 MIT 许可证开放源码的第三方校园助手，与厦门大学及畅课（TronClass）官方无隶属关系。本网站仅用于项目展示与安装指引，不提供任何账号登录入口。</p></section>
-<section id="platforms"><h2>支持哪些设备与服务对象？</h2><p>面向厦门大学在校本科生、研究生及课程助教，正式提供 Android 与 Windows x64 客户端。iOS、macOS 和 Linux 保留工程代码，暂未分发正式安装包。</p></section>
-<section id="campus"><h2>鹭汐整合了哪些校园服务？</h2><p>围绕「今日 / 课表 / 待办 / 校园 / 我的」五大板块，原生聚合了：</p><ul><li><strong>学业与课程</strong>：今日日程与 .ics 日历导出、本周/学期课表、畅课待办作业、章节课件与课程公告、课堂手动签到与记录、本科考试安排、本研双规则 GPA 计算与模拟试算、培养方案完成进度、学术讲座记录与开源学习资料库。</li><li><strong>校园生活与办事</strong>：校园卡余额账单与支付宝充值跳转、宿舍免登录电费查询、空教室查询与教室预约/教室码、智慧后勤原生报修与评价、财务待缴与票据入口、学工平台申请与待办、思明 ↔ 翔安跨校区班车倒计时、校院公开通知聚合、三校区地图及 36 项厦大办事指南。</li></ul><p>各模块数据可读范围取决于当前账号在学校对应系统中的实际权限；优先展示本机缓存并在后台按需刷新。</p></section>
-<section id="homework"><h2>作业、课件与签到怎么用？</h2><p>学生端可集中查看各课程作业截止时间、说明附件、提交状态与成绩，并浏览或下载畅课章节课件与课程公告；学生作业提交仍在畅课端完成。课堂签到收纳于「校园」服务目录中，支持数字码、雷达位置确认与二维码手动签到（Windows 支持桌面二维码识别），公开版本默认不提供后台自动代签功能。</p></section>
-<section id="teaching"><h2>助教中心包含哪些功能？</h2><p>当前登录账号拥有助教或教师课程权限时，自动展示助教中心：电脑端支持查看整班作业名单与成绩、行内评分、评分历史核对、CSV 预览批量录入，以及整班或按人打包下载提交附件（手机端只读查看）；同时整合研究生教务系统的助教申请窗口、我的申请与考核学分认定查询。</p></section>
-<section id="credentials"><h2>我的统一身份认证密码安全吗？</h2><p>客户端在你的设备上直接连接厦门大学统一身份认证及校内各业务系统，不经过任何第三方中转服务器。账号密码与会话令牌仅加密保存在操作系统原生安全存储（Android Keystore / Windows Credential Manager）中，导出诊断日志时也会自动脱敏过滤。详见<a href="privacy.html">账号与数据说明</a>。</p></section>
-<section id="safety"><h2>遇到系统“未知发布者”或浏览器下载提示怎么办？</h2><p>Windows 安装包目前未购买商业代码签名证书，首次运行安装向导时系统可能弹出 SmartScreen 未知发布者提示，可在核对下载网址（<code>github.com/MidiAug/xmu-hub</code>）与 <code>SHA256SUMS</code> 一致后继续运行。若遇到浏览器误报拦截，请记录提示截图与完整 URL 提交至 Issues 以便维护者申请安全复核。</p></section>
-<section id="feedback"><h2>在哪里查看源码、更新与提交建议？</h2><p>欢迎访问 <a href="https://github.com/MidiAug/xmu-hub">GitHub 源码仓库</a>、<a href="https://github.com/MidiAug/xmu-hub/releases/latest">正式发布页</a>或 <a href="https://github.com/MidiAug/xmu-hub/issues">Issues</a>。反馈故障时请提供系统版本、应用版本号、复现步骤及脱敏截图，切勿附带密码、Cookie 或他人隐私数据。</p></section></article>
+<article class="article">
+  <p class="eyebrow eyebrow-pill">常见问题</p>
+  <h1>先了解，<br>再安心使用。</h1>
+  <p class="lead">关于鹭汐（xmu-hub）的开源身份、最新版功能范围、多端差异与安全边界。具体发布内容以 GitHub 正式发布页为准。</p>
+
+  <ul class="jump-nav" aria-label="本页目录">
+    <li><a href="#official">开源身份</a></li>
+    <li><a href="#platforms">支持平台</a></li>
+    <li><a href="#campus">功能版图</a></li>
+    <li><a href="#homework">作业课件与签到</a></li>
+    <li><a href="#teaching">助教中心</a></li>
+    <li><a href="#credentials">账号与安全</a></li>
+    <li><a href="#github">学习资料库与 GitHub</a></li>
+    <li><a href="#safety">安全提示处理</a></li>
+    <li><a href="#feedback">源码与反馈</a></li>
+  </ul>
+
+  <section id="official">
+    <h2>这是学校官方应用吗？</h2>
+    <p>不是。鹭汐（<code>xmu-hub</code>，早期项目曾使用代号 <code>xmu-rollcall</code>）是由 <a href="https://github.com/MidiAug">MidiAug</a> 独立开发维护、采用 MIT 许可证完全开源的第三方校园助手，与厦门大学及畅课（TronClass）官方无隶属关系。</p>
+    <p>本静态网站仅用于项目展示、功能说明与安装校验指引，不提供任何校园账号登录入口。</p>
+  </section>
+
+  <section id="platforms">
+    <h2>支持哪些设备与服务对象？</h2>
+    <p>面向厦门大学在校本科生、研究生及课程助教，正式提供 <strong>Android</strong> 与 <strong>Windows x64</strong> 双端原生客户端。iOS、macOS 和 Linux 保留了 Flutter 跨平台工程结构，目前暂未分发正式安装包。</p>
+  </section>
+
+  <section id="campus">
+    <h2>最新版鹭汐整合了哪些校园服务？</h2>
+    <p>客户端围绕「今日 / 课表 / 待办 / 校园 / 我的」五大一级入口构建，原生覆盖以下五大板块：</p>
+    <ul>
+      <li><strong>学业与教务</strong>：今日日程聚合与 RFC 5545 <code>.ics</code> 日历导出、本周与学期课表、学年校历与教学周进度、本科与研究生双规则 GPA 计算及重修/新增课程模拟试算、本科考试时间地点座位、本研培养方案完成进度、学术讲座参加记录与培养要求对照。</li>
+      <li><strong>畅课与助教</strong>：畅课待办作业与截止提醒、按课程浏览章节课件与课程公告（桌面支持双栏阅读与本地保存）、课堂数字/雷达/二维码手动签到与多维历史记录；具备权限时自动解锁「助教中心」。</li>
+      <li><strong>校园生活与后勤</strong>：校园卡余额、消费流水、月账单、免费米饭账单、挂失改密及确认后跳转支付宝充值收银台；宿舍个人房间与公共客厅免登录电费自动查询；智慧后勤原生报修、附件上传、进度追踪、撤单、完工评价与意见反馈；厦大空教室、自习室、楼层查询与预约/教室码识别。</li>
+      <li><strong>办事、出行与资料库</strong>：财务缴费待缴项、历史已缴与官方电子票据跳转；学工平台（<code>xmuxg</code>）申请审批与待办；思明 ↔ 翔安跨校区班车时刻表与下一班倒计时；校院公开通知聚合阅读；开源学习资料库内置浏览；三校区地图建筑档案与 36 项厦大办事指南。</li>
+      <li><strong>多端与多身份</strong>：支持主账号与协助身份隔离缓存与会话；Windows 端提供身份隔离的内置 WebView2 校园网页与系统浏览器自由切换。</li>
+    </ul>
+    <p>各项校内数据的可读范围取决于当前登录账号在学校对应业务系统中的实际权限；所有远程模块均优先展示本机缓存并在后台按新鲜度窗口静默刷新。</p>
+  </section>
+
+  <section id="homework">
+    <h2>作业、课件与课堂签到怎么用？</h2>
+    <p>学生端可在「待办」与「课程与资料」中集中查看各门课程的作业截止倒计时、说明附件、提交状态与批改成绩，并按课程浏览章节课件与课程公告（允许下载的附件支持本地保存或分享）。学生作业提交仍在畅课官方页面完成。</p>
+    <p>课堂签到收纳于「校园」服务目录中，支持本人手动完成数字码、雷达位置确认与二维码签到（Windows 支持桌面画面二维码识别）及签到历史筛选。公开版本严守合规边界，默认不启用后台自动代签或跨设备凭据包流转。</p>
+  </section>
+
+  <section id="teaching">
+    <h2>助教中心包含哪些功能？</h2>
+    <p>当登录账号具备教师或助教课程权限时，工具目录自动展示「助教中心」，整合两类场景：</p>
+    <ul>
+      <li><strong>畅课作业批改</strong>：电脑端支持查看整班作业提交状态与成绩、行内回车录入分数（含限流、去重与读回验证）、查看评分修改历史、针对普通个人百分制作业进行 CSV 预览后串行批量评分，以及一键打包整班或手选同学的提交附件（手机端提供只读查看）。</li>
+      <li><strong>研究生助教管理</strong>：只读接入研究生教务助教管理系统，查看当前申请与考核时间窗口、我的申请、考核与学分认定记录，以及按需分页检索可申请教学班；写入申请跳转官方页面。无研究生教务权限时自动优雅降级，不影响作业批改。</li>
+    </ul>
+  </section>
+
+  <section id="credentials">
+    <h2>我的统一身份认证密码和缓存安全吗？</h2>
+    <p>安全边界完全透明：客户端在你的设备上直接连接厦门大学统一身份认证及校内各官方业务系统，不经过任何开发者自建或第三方中转服务器。</p>
+    <p>账号密码与会话令牌仅加密保存在操作系统原生安全存储（Android Keystore / Windows Credential Manager）中；课表、成绩、作业等只读缓存按账号严格隔离存于本机目录。退出登录会立即清除凭据并终止在途请求，导出诊断日志也会默认脱敏。详见<a href="privacy.html">账号与数据说明</a>。</p>
+  </section>
+
+  <section id="github">
+    <h2>开源学习资料库一定要绑定 GitHub 吗？</h2>
+    <p>不需要。不绑定 GitHub 账号也可直接浏览收录的厦大社区开源课程资料、往年卷、论文模板与跨校精选仓库，内置目录树浏览器与 README 折叠预览，并支持自动镜像加速、直连或自定义 HTTPS 加速前缀切换。</p>
+    <p>如果你频繁浏览仓库遇到 GitHub 匿名 API 限额，可在应用内选择绑定 GitHub 账号（桌面端支持 PKCE 浏览器授权自动回跳，亦提供手动 Token 入口），将 API 额度提升至 5000 次/小时。GitHub 令牌仅存于本机安全存储且仅用于请求 <code>api.github.com</code>。</p>
+  </section>
+
+  <section id="safety">
+    <h2>遇到系统“未知发布者”或浏览器下载提示怎么办？</h2>
+    <p>由于个人开源项目尚未购买商业 Windows 代码签名证书，首次运行 <code>-windows-x64-setup.exe</code> 时系统可能弹出 SmartScreen 未知发布者提示。请先确认下载地址为 <code>github.com/MidiAug/xmu-hub</code> 并用 <code>SHA256SUMS</code> 比对校验值一致后再继续运行。</p>
+    <p>若遇到浏览器或安全软件误报拦截，请保留提示截图与完整下载 URL 提交至 Issues，便于维护者跟进安全复核，切勿关闭系统防护。</p>
+  </section>
+
+  <section id="feedback">
+    <h2>在哪里查看源码、更新与提交建议？</h2>
+    <p>欢迎访问 <a href="https://github.com/MidiAug/xmu-hub">GitHub 源码仓库</a>、<a href="https://github.com/MidiAug/xmu-hub/releases/latest">最新正式发布页</a>或 <a href="https://github.com/MidiAug/xmu-hub/issues">Issues</a>。提交故障反馈时，请附上系统版本、应用版本号、复现步骤及脱敏截图，切勿附带密码、Cookie、Token 或他人隐私数据。</p>
+  </section>
+</article>

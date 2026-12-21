@@ -1,7 +1,65 @@
-<article class="article"><p class="eyebrow">账号与数据说明</p><h1>知道数据去哪，<br>再决定使用。</h1><p class="lead">鹭汐（xmu-hub）是 MidiAug 独立维护的第三方开源校园助手，与厦门大学及畅课（TronClass）官方无隶属关系。以下明确区分介绍网站与本地客户端的数据边界。</p>
-<section><h2>这个网站做什么？</h2><p>本站仅提供功能概览、界面预览和安装校验指引，不提供任何校园账号登录、密码输入或凭证上传功能。本站未嵌入第三方统计脚本、广告追踪或外部字体请求，纯静态 HTML 无需 JavaScript 即可完整阅读。</p><p>网站托管于 GitHub Pages，基础网络访问日志适用 <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub 隐私声明</a>。</p></section>
-<section><h2>客户端如何连接学校系统？</h2><p>已安装的鹭汐客户端在你的手机或电脑本地直接向厦门大学统一身份认证、畅课、教务、一卡通、智慧后勤、教室、财务及学工等官方域名发起请求，不存在任何开发者私设的账号中转后端。全部网络请求与存储逻辑均可在 <a href="https://github.com/MidiAug/xmu-hub">GitHub 源代码</a>中公开审计。</p><p>账号凭据与会话令牌保存在操作系统提供的安全存储区；课表、作业、成绩、通知等只读业务缓存按账号隔离保存在本机应用目录，方便离线与弱网查阅。</p></section>
-<section><h2>退出登录与设备数据清理</h2><p>退出登录会立即终止当前在途会话同步并清除安全存储中的登录凭据。在共用电脑或转交设备前，建议同时前往应用内“我的 → 数据与诊断”清理本机业务缓存与诊断日志。</p></section>
-<section><h2>位置、相机、公开资源与内置网页</h2><p>雷达位置确认与校园地图定位仅在你主动打开对应功能时按系统授权读取；二维码签到或教室码仅在扫码时调用相机或桌面画面识别。开源学习资料库与校内公开通知直接读取 GitHub API（或你自选的公开镜像）及学校公开网页；地图浏览使用公开地图瓦片并在本机按需短期缓存。</p><p>Windows 桌面端可通过按身份隔离的内置 WebView2 或系统默认浏览器打开校内网站，目标网站按各自规则管理会话。</p></section>
-<section><h2>应用更新与可选下载加速</h2><p>应用从 <code>MidiAug/xmu-hub</code> 的 GitHub 公开 Release 获取更新清单，不携带任何校园账号信息。所有安装包在启动安装前均严格校验文件大小与 SHA-256 摘要；当你主动切换 GitHub 下载加速节点时，加速节点仅转发公开安装包字节流，版本清单与哈希基准始终以 GitHub 官方返回为准。</p></section>
-<section><h2>安全反馈与脱敏原则</h2><p>前往 <a href="https://github.com/MidiAug/xmu-hub/issues">GitHub Issues</a> 反馈问题时，请附上系统版本、应用版本号及脱敏截图。应用导出的诊断日志包已默认过滤密码、Cookie 与访问令牌，上传前仍建议自行核对，切勿公开任何个人敏感凭据。维护者主页：<a href="https://github.com/MidiAug">MidiAug</a>。</p></section></article>
+<article class="article">
+  <p class="eyebrow eyebrow-pill">账号与数据说明</p>
+  <h1>知道数据去哪，<br>再决定使用。</h1>
+  <p class="lead">鹭汐（<code>xmu-hub</code>）是 <a href="https://github.com/MidiAug">MidiAug</a> 独立维护的第三方开源校园助手，与厦门大学及畅课（TronClass）官方无隶属关系。以下明确区分本介绍网站与本地客户端的数据边界。</p>
+
+  <ul class="jump-nav" aria-label="本页目录">
+    <li><a href="#site">本网站边界</a></li>
+    <li><a href="#direct">客户端直连机制</a></li>
+    <li><a href="#storage">安全存储与清理</a></li>
+    <li><a href="#permissions">权限与公开服务</a></li>
+    <li><a href="#updates">更新与静态公告</a></li>
+    <li><a href="#reporting">脱敏与安全反馈</a></li>
+  </ul>
+
+  <section id="site">
+    <h2>这个网站做什么？</h2>
+    <p>本站仅提供鹭汐的功能概览、界面预览、常见问题与安装校验指引，<strong>不提供</strong>任何校园账号登录、密码输入、凭证上传或代理接口。本站不嵌入任何第三方统计分析脚本、广告追踪器或外部字体请求，纯静态 HTML 与 CSS 无需 JavaScript 即可完整阅读。</p>
+    <p>网站托管于 GitHub Pages，基础 HTTP 访问日志适用 <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub 隐私声明</a>。</p>
+  </section>
+
+  <section id="direct">
+    <h2>客户端如何连接学校系统？</h2>
+    <p>已安装的鹭汐客户端在你的手机或电脑本地，直接向厦门大学统一身份认证（IDS）、畅课（TronClass）、本研教务、校园卡、宿舍电费、智慧后勤、厦大教室、财务缴费（<code>cwcxsjf.xmu.edu.cn</code>）、学工平台（<code>xmuxg.xmu.edu.cn</code>）及研究生助教管理等学校官方域名发起请求，<strong>不存在任何开发者私设的账号中转后端</strong>。</p>
+    <p>全部网络协议适配、缓存策略与凭据读写代码均在 <a href="https://github.com/MidiAug/xmu-hub">GitHub 源码仓库</a>公开可审计。</p>
+  </section>
+
+  <section id="storage">
+    <h2>凭据保护、多身份隔离与数据清理</h2>
+    <dl>
+      <div>
+        <dt>操作系统原生安全存储</dt>
+        <dd>账号密码、会话令牌及可选的 GitHub 访问令牌仅加密保存在 Android Keystore 或 Windows Credential Manager 中，绝不写入应用日志、配置文件或任何外部服务。</dd>
+      </div>
+      <div>
+        <dt>按账号隔离的本机业务缓存</dt>
+        <dd>课表、作业、课件目录、成绩、考试、校园卡、后勤与通知等只读缓存按账号严格隔离存于本机应用目录，支持弱网与断网查阅；主账号与协助身份互不混用会话与缓存。</dd>
+      </div>
+      <div>
+        <dt>退出登录与共用设备清理</dt>
+        <dd>退出登录会立即终止当前账号在途同步并清除安全存储中的凭据。在共用电脑或转交设备前，建议同时前往应用内「我的 → 数据与诊断」清理本机业务缓存与运行日志。</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section id="permissions">
+    <h2>位置、相机、公开资源与内置网页</h2>
+    <ul>
+      <li><strong>位置与相机权限</strong>：雷达位置确认与校园地图定位仅在你主动进入对应功能时按系统授权读取；二维码签到与教室码识别仅在扫码时调用相机或桌面画面识别。</li>
+      <li><strong>校院公开通知与地图瓦片</strong>：校内通知直接解析学校与学院公开网页；三校区地图使用公开地图瓦片并在本机按需短期缓存（7 天有界缓存）。</li>
+      <li><strong>开源学习资料库与可选 GitHub 授权</strong>：默认直接访问 GitHub 公开 API 或你自选的公开镜像前缀。若选择绑定 GitHub 账号（支持 PKCE 授权或手动 Token），令牌仅存于本机安全存储且仅用于访问 <code>api.github.com</code>。</li>
+      <li><strong>Windows 内置网页</strong>：桌面端可选择在按账号身份隔离的内置 WebView2 或系统默认浏览器中打开校内业务网页，目标网站按各自规则管理会话，不向第三方外传令牌。</li>
+    </ul>
+  </section>
+
+  <section id="updates">
+    <h2>应用内更新与无服务器公告</h2>
+    <p><strong>应用更新</strong>：客户端从 <code>MidiAug/xmu-hub</code> 的 GitHub 公开 Release 读取版本清单，请求不携带任何校园账号信息。所有安装包在启动安装前均严格校验文件大小与 SHA-256 摘要；当你主动切换 GitHub 下载加速节点时，加速节点仅转发公开安装包字节流，版本清单与哈希基准始终以 GitHub 官方返回为准。</p>
+    <p><strong>无服务器公告</strong>：应用公告基于本仓库静态文件 <code>site/announcements.json</code>，通过公开只读 CDN 降级拉取并按 ETag 与版本号本地去重，不上传任何设备标识或账号信息。</p>
+  </section>
+
+  <section id="reporting">
+    <h2>安全反馈与脱敏原则</h2>
+    <p>前往 <a href="https://github.com/MidiAug/xmu-hub/issues">GitHub Issues</a> 反馈问题时，请附上系统版本、应用版本号及脱敏截图。应用导出的诊断日志包已默认过滤密码、Cookie 与访问令牌，上传前仍建议自行核对，切勿公开任何个人敏感凭据。维护者主页：<a href="https://github.com/MidiAug">MidiAug</a>。</p>
+  </section>
+</article>

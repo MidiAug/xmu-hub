@@ -169,7 +169,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('更多 GPA 操作'));
         await tester.pumpAndSettle();
-        expect(find.text('上次更新 2026-10-28 10:00'), findsOneWidget);
+        expect(find.text('更新成绩'), findsOneWidget);
+        expect(find.text('上次更新 2026-10-28 10:00'), findsNothing);
         await tester.tap(find.text('更新成绩'));
         await tester.pumpAndSettle();
         expect(grades.refreshCalls, 1);
@@ -185,7 +186,7 @@ void main() {
         await tester.tap(find.byTooltip('更多 GPA 操作'));
         await tester.pumpAndSettle();
         expect(find.text('更新成绩'), findsOneWidget);
-        expect(find.text('上次更新 2026-10-28 10:00'), findsOneWidget);
+        expect(find.text('上次更新 2026-10-28 10:00'), findsNothing);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -239,7 +240,7 @@ void main() {
           expect(find.textContaining('2026-10-31 00:11'), findsNothing);
           await tester.tap(find.byTooltip('更多 GPA 操作'));
           await tester.pumpAndSettle();
-          expect(find.text('上次更新 2026-10-31 00:11'), findsOneWidget);
+          expect(find.text('上次更新 2026-10-31 00:11'), findsNothing);
           expect(find.text('更新成绩'), findsOneWidget);
           expect(find.text('排除通识课程'), findsOneWidget);
           if (Platform.environment['CAPTURE_GPA_UI'] == '1') {

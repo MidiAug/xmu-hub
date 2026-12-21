@@ -929,8 +929,6 @@ class AppActionMenu<T> extends StatelessWidget {
       menuTitle: tooltip,
       items: [for (final action in actions) action.value],
       labelOf: (value) => actions.firstWhere((a) => a.value == value).label,
-      menuSubtitleOf: (value) =>
-          actions.firstWhere((a) => a.value == value).subtitle,
       iconOf: (value) =>
           actions.firstWhere((a) => a.value == value).icon ?? AppIcons.more,
       width: AppMobileUi.useTouchChrome(context) ? AppMobileUi.target : 32,
@@ -955,9 +953,8 @@ class AppActionMenu<T> extends StatelessWidget {
 }
 
 class AppMenuAction<T> {
-  const AppMenuAction(this.value, this.label, {this.icon, this.subtitle});
+  const AppMenuAction(this.value, this.label, {this.icon});
   final T value;
   final String label;
   final IconData? icon;
-  final String? subtitle;
 }

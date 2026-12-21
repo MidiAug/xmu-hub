@@ -72,9 +72,6 @@ class _GpaPageState extends ConsumerState<GpaPage> {
               'refresh',
               _refreshing ? '正在更新成绩…' : '更新成绩',
               icon: AppIcons.refresh,
-              subtitle: data?.valueOrNull == null
-                  ? '尚无成功更新时间'
-                  : '上次更新 ${data!.valueOrNull!.at.toLocal().toString().substring(0, 16)}',
             ),
             if (data?.hasValue == true)
               const AppMenuAction(

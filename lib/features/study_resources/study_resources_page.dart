@@ -295,19 +295,15 @@ class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage>
       AppActionMenu<String>(
         tooltip: '更多操作',
         actions: [
-          AppMenuAction(
+          const AppMenuAction(
             'mirror',
             'GitHub 访问线路',
             icon: AppIcons.downloadRoute,
-            subtitle: '当前：${prefs.mirrorMode.label}',
           ),
           AppMenuAction(
             'github',
             githubAuth.isBound ? '@${githubAuth.login}' : '绑定 GitHub',
             icon: AppIcons.person,
-            subtitle: githubAuth.isBound
-                ? '管理 GitHub 账号绑定'
-                : '提升接口速率并支持一键 Star',
           ),
           if (!useTouch)
             AppMenuAction(

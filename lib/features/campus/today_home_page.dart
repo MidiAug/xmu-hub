@@ -715,7 +715,8 @@ class _TodayClassHeroCard extends StatelessWidget {
       }
     }
 
-    final spotlight = current != null && !MediaQuery.highContrastOf(context);
+    final spotlight =
+        !loading && primary != null && !MediaQuery.highContrastOf(context);
     final heroInk = spotlight ? Colors.white : p.ink;
     final heroMuted = spotlight
         ? Colors.white.withValues(alpha: 0.72)
@@ -726,7 +727,7 @@ class _TodayClassHeroCard extends StatelessWidget {
 
     return _TodayCardSurface(
       key: const ValueKey('today-class-hero'),
-      accentTint: current != null,
+      accentTint: !loading && primary != null,
       spotlight: spotlight,
       padding: EdgeInsets.all(touch ? AppSpace.md : AppSpace.lg),
       child: Column(
@@ -762,7 +763,13 @@ class _TodayClassHeroCard extends StatelessWidget {
                           label: '下一节',
                           trailing:
                               '${formatRelativeCountdown(next.start.difference(now))}上课',
-                          color: p.success,
+                          color: spotlight
+                              ? const Color(0xFF34D399)
+                              : p.success,
+                          trailingColor: spotlight
+                              ? Colors.white.withValues(alpha: 0.84)
+                              : null,
+                          glow: spotlight,
                         )
                       : calmCopy?.badgeLabel != null
                       ? AppStatusBadge(
@@ -1387,7 +1394,7 @@ class _PendingHomeworkCard extends StatelessWidget {
                 child: Row(
                   children: [
                     Text(
-                      '待办作业',
+                      '作业',
                       style: AppTypography.listTitle.copyWith(color: p.ink),
                     ),
                     if (!loading && pending.isNotEmpty) ...[

@@ -132,7 +132,10 @@ class _AcademicProgressPageState extends ConsumerState<AcademicProgressPage> {
                     : const <AcademicCreditProgress>[];
                 final courseGroups = <String, List<AcademicProgressCourse>>{};
                 for (final course in snapshot.courses) {
-                  final key = course.category.isEmpty ? '培养环节' : course.category;
+                  final category = sanitizeAcademicProgressText(
+                    course.category,
+                  );
+                  final key = category.isEmpty ? '培养环节' : category;
                   courseGroups.putIfAbsent(key, () => []).add(course);
                 }
                 Future<void> official() => openCampusWebsite(
@@ -346,17 +349,20 @@ class _AcademicProgressPageState extends ConsumerState<AcademicProgressPage> {
                           children: [
                             for (final entry in courseGroups.entries)
                               AppDisclosure(
+                                key: ValueKey(
+                                  'progress-course-group-${entry.key}',
+                                ),
                                 title: entry.key,
                                 subtitle: _courseGroupSubtitle(entry.value),
+                                trailing: _courseGroupBadge(entry.value),
+                                contentPadding: const EdgeInsets.fromLTRB(
+                                  AppSpace.md,
+                                  AppSpace.xxs,
+                                  AppSpace.md,
+                                  AppSpace.md,
+                                ),
                                 children: [
-                                  for (final course in entry.value)
-                                    SettingsRow(
-                                      title: course.title,
-                                      truncateTitle: true,
-                                      subtitle: _courseSubtitle(course),
-                                      subtitleMaxLines: 3,
-                                      trailing: _CourseTrailing(course: course),
-                                    ),
+                                  _CourseGroupList(courses: entry.value),
                                 ],
                               ),
                           ],
@@ -623,44 +629,199 @@ class _ProgressOverview extends StatelessWidget {
   }
 }
 
-class _CourseTrailing extends StatelessWidget {
-  const _CourseTrailing({required this.course});
+class _CourseGroupList extends StatelessWidget {
+  const _CourseGroupList({required this.courses});
+  final List<AcademicProgressCourse> courses;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: p.insetSurface,
+        borderRadius: BorderRadius.circular(AppRadii.subWell),
+        border: Border.all(color: p.divider),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < courses.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 1,
+                indent: AppSpace.md,
+                endIndent: AppSpace.md,
+                color: p.divider,
+              ),
+            _CourseListTile(course: courses[i]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CourseListTile extends StatelessWidget {
+  const _CourseListTile({required this.course});
   final AcademicProgressCourse course;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final creditText = Text(
-      '${formatAcademicCredit(course.credits)} 学分',
-      style: AppTypography.control.copyWith(
-        color: p.ink,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-    );
-    final status = _studyStatusLabel(course.studyState);
-    if (status == null) return creditText;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AppStatusBadge(
-          status.label,
-          tone: status.done ? AppStatusTone.neutral : AppStatusTone.warning,
+    final touch = AppMobileUi.useTouchChrome(context);
+    final title = sanitizeAcademicProgressText(course.title);
+    final code = sanitizeAcademicProgressText(course.code);
+    final grade = sanitizeAcademicProgressText(course.grade);
+    final semester = sanitizeAcademicProgressText(course.semester);
+    final requirement = sanitizeAcademicProgressText(course.choiceRequirement);
+    final rawState = sanitizeAcademicProgressText(course.studyState);
+    final status = _studyStatusInfo(rawState);
+
+    final badge = status != null
+        ? AppStatusBadge(status.label, tone: status.tone, pill: true)
+        : (grade.isNotEmpty && grade.length <= 10
+              ? AppStatusBadge(grade, tone: AppStatusTone.neutral, pill: true)
+              : null);
+    final showGradeInMeta =
+        grade.isNotEmpty && !(status == null && grade.length <= 10);
+
+    final metaItems = <Widget>[
+      if (showGradeInMeta)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: p.pillMuted,
+            borderRadius: BorderRadius.circular(AppRadii.xs),
+          ),
+          child: Text(
+            '成绩 $grade',
+            style: AppTypography.tabular(
+              AppTypography.micro,
+            ).copyWith(color: p.ink),
+          ),
         ),
-        const SizedBox(width: AppSpace.sm),
-        creditText,
-      ],
+      if (code.isNotEmpty)
+        Text(
+          code,
+          style: AppTypography.tabular(
+            AppTypography.caption,
+          ).copyWith(color: p.subtle),
+        ),
+      if (semester.isNotEmpty)
+        Text(
+          semester,
+          style: AppTypography.tabular(
+            AppTypography.caption,
+          ).copyWith(color: p.muted),
+        ),
+      if (requirement.isNotEmpty)
+        Text(
+          requirement,
+          style: AppTypography.caption.copyWith(color: p.muted),
+        ),
+      if (status == null && rawState.isNotEmpty)
+        Text(
+          rawState,
+          style: AppTypography.caption.copyWith(color: p.muted),
+        ),
+    ];
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: touch ? 14 : AppSpace.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: AppTruncatedText(
+                  title,
+                  style: AppTypography.control.copyWith(
+                    color: p.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Text(
+                '${formatAcademicCredit(course.credits)} 学分',
+                style: AppTypography.tabular(
+                  AppTypography.caption,
+                ).copyWith(color: p.muted, fontWeight: FontWeight.w500),
+              ),
+              if (badge != null) ...[
+                const SizedBox(width: AppSpace.xs),
+                badge,
+              ],
+            ],
+          ),
+          if (metaItems.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.xxs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: metaItems,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
-({String label, bool done})? _studyStatusLabel(String state) {
-  final trimmed = state.trim();
+({String label, AppStatusTone tone})? _studyStatusInfo(String state) {
+  final trimmed = sanitizeAcademicProgressText(state);
   if (trimmed.isEmpty) return null;
-  if (trimmed == '是' || trimmed == '已修') {
-    return (label: '已修', done: true);
+  if (trimmed == '是' ||
+      trimmed == '已修' ||
+      trimmed == '已通过' ||
+      trimmed == '通过' ||
+      trimmed == '已完成') {
+    return (label: '已通过', tone: AppStatusTone.success);
+  }
+  if (trimmed == '修读中' ||
+      trimmed == '在修' ||
+      trimmed == '已选' ||
+      trimmed == '选课中') {
+    return (label: '修读中', tone: AppStatusTone.accent);
+  }
+  if (trimmed == '未通过' || trimmed == '不及格') {
+    return (label: '未通过', tone: AppStatusTone.danger);
   }
   if (trimmed == '否' || trimmed == '未修') {
-    return (label: '未修', done: false);
+    return (label: '未修', tone: AppStatusTone.warning);
+  }
+  if (trimmed.length <= 6) {
+    return (label: trimmed, tone: AppStatusTone.neutral);
+  }
+  return null;
+}
+
+Widget? _courseGroupBadge(List<AcademicProgressCourse> courses) {
+  var passed = 0;
+  var pending = 0;
+  for (final course in courses) {
+    final info = _studyStatusInfo(course.studyState);
+    if (info == null) continue;
+    if (info.tone == AppStatusTone.success) {
+      passed++;
+    } else if (info.tone == AppStatusTone.warning ||
+        info.tone == AppStatusTone.danger) {
+      pending++;
+    }
+  }
+  if (pending > 0) {
+    return AppStatusBadge('未修 $pending', tone: AppStatusTone.warning);
+  }
+  if (passed > 0 && passed == courses.length) {
+    return const AppStatusBadge('已修完', tone: AppStatusTone.success);
   }
   return null;
 }
@@ -668,17 +829,6 @@ class _CourseTrailing extends StatelessWidget {
 String _courseGroupSubtitle(List<AcademicProgressCourse> courses) {
   final total = courses.fold<double>(0, (sum, item) => sum + item.credits);
   return '${courses.length} 项  共 ${formatAcademicCredit(total)} 学分';
-}
-
-String _courseSubtitle(AcademicProgressCourse course) {
-  final hasMappedStatus = _studyStatusLabel(course.studyState) != null;
-  return [
-    if (!hasMappedStatus && course.studyState.isNotEmpty)
-      '已修状态 ${course.studyState}',
-    if (course.grade.isNotEmpty) '成绩 ${course.grade}',
-    if (course.semester.isNotEmpty) course.semester,
-    if (course.choiceRequirement.isNotEmpty) course.choiceRequirement,
-  ].join('  ');
 }
 
 String _moduleStatsCaption(AcademicProgressModule row) =>

@@ -118,7 +118,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
     final p = AppPalette.of(context);
     final desktop = !AppDensity.isTouch(context);
 
-    Widget fallbackActionBar() => desktop
+    Widget fallbackActionBar({bool compactTouch = false}) => desktop
         ? Wrap(
             spacing: AppSpace.sm,
             runSpacing: AppSpace.sm,
@@ -159,6 +159,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                     child: AppButton(
                       label: '我要报修',
                       icon: AppIcons.add,
+                      compact: compactTouch,
                       onPressed: openRepairForm,
                     ),
                   ),
@@ -167,6 +168,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                     child: AppButton(
                       label: '意见反馈',
                       kind: AppButtonKind.secondary,
+                      compact: compactTouch,
                       onPressed: openFeedbackForm,
                     ),
                   ),
@@ -234,7 +236,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                       loading: () => Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          fallbackActionBar(),
+                          fallbackActionBar(compactTouch: narrow),
                           const SizedBox(height: AppSpace.lg),
                           const AppSkeletonList(),
                         ],
@@ -242,7 +244,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                       error: (error, _) => Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          fallbackActionBar(),
+                          fallbackActionBar(compactTouch: narrow),
                           const SizedBox(height: AppSpace.lg),
                           Panel(
                             lifted: true,
@@ -325,14 +327,14 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                             ? '$activeCount 条报修正在处理'
                             : snapshot.total > 0
                             ? '报修均已处理完成'
-                            : '校园后勤服务';
+                            : '宿舍与校园报修';
                         final heroSubtitle = notifier!.warning != null
                             ? '${notifier.warning}，显示上次读取的数据'
                             : stale
                             ? '上次更新 ${_date(snapshot.fetchedAt)}'
                             : unreadCount > 0
                             ? '$unreadCount 条未读后勤消息'
-                            : '在线报修、进度追踪与意见反馈';
+                            : '在线提交报修、追踪进度与意见反馈';
 
                         void toggleFilter(_RepairFilter target) {
                           if (!canFilter) return;
@@ -426,10 +428,10 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                                           canFilter &&
                                           _filter == _RepairFilter.active,
                                       valueColor: activeCount > 0
-                                          ? p.dataAccent
+                                          ? p.warning
                                           : p.ink,
                                       accentDot: activeCount > 0
-                                          ? p.dataAccent
+                                          ? p.warning
                                           : null,
                                       onTap: canFilter
                                           ? () =>
@@ -442,17 +444,17 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                                   ),
                                   Expanded(
                                     child: _LogisticsMetricTile(
-                                      label: '待我评价',
+                                      label: '待评价',
                                       value: '$pendingEvalCount',
                                       compact: narrow,
                                       selected:
                                           canFilter &&
                                           _filter == _RepairFilter.pendingEval,
                                       valueColor: pendingEvalCount > 0
-                                          ? p.warning
+                                          ? p.primary
                                           : p.ink,
                                       accentDot: pendingEvalCount > 0
-                                          ? p.warning
+                                          ? p.primary
                                           : null,
                                       onTap: canFilter
                                           ? () => toggleFilter(
@@ -469,10 +471,9 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                                       label: '总报修',
                                       value: '${snapshot.total}',
                                       compact: narrow,
-                                      selected:
+                                      onTap:
                                           canFilter &&
-                                          _filter == _RepairFilter.all,
-                                      onTap: canFilter
+                                              _filter != _RepairFilter.all
                                           ? () => setState(
                                               () => _filter = _RepairFilter.all,
                                             )
@@ -482,13 +483,14 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                                 ],
                               ),
                               if (!wide) ...[
-                                const SizedBox(height: AppSpace.md),
+                                const SizedBox(height: AppSpace.sm),
                                 Row(
                                   children: [
                                     Expanded(
                                       child: AppButton(
                                         label: '我要报修',
                                         icon: AppIcons.add,
+                                        compact: narrow,
                                         onPressed: openRepairForm,
                                       ),
                                     ),
@@ -497,6 +499,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                                       child: AppButton(
                                         label: '意见反馈',
                                         kind: AppButtonKind.secondary,
+                                        compact: narrow,
                                         onPressed: openFeedbackForm,
                                       ),
                                     ),
@@ -515,8 +518,8 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                                     glyph: AppSettingsGlyphKind.bell,
                                     title: '全部消息',
                                     subtitle: unreadCount > 0
-                                        ? '$unreadCount 条未读通知'
-                                        : '进度与服务提醒',
+                                        ? '$unreadCount 条未读'
+                                        : '进度提醒',
                                     highlight: unreadCount > 0,
                                     onTap: openMessages,
                                   ),
@@ -524,7 +527,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                                   _LogisticsQuickTile(
                                     glyph: AppSettingsGlyphKind.fileText,
                                     title: '我的反馈',
-                                    subtitle: '建议与部门回复',
+                                    subtitle: '建议与回复',
                                     onTap: openFeedbacks,
                                   ),
                                 ],
@@ -536,8 +539,8 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                                       glyph: AppSettingsGlyphKind.bell,
                                       title: '全部消息',
                                       subtitle: unreadCount > 0
-                                          ? '$unreadCount 条未读通知'
-                                          : '进度与服务提醒',
+                                          ? '$unreadCount 条未读'
+                                          : '进度提醒',
                                       highlight: unreadCount > 0,
                                       onTap: openMessages,
                                     ),
@@ -547,7 +550,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                                     child: _LogisticsQuickTile(
                                       glyph: AppSettingsGlyphKind.fileText,
                                       title: '我的反馈',
-                                      subtitle: '建议与部门回复',
+                                      subtitle: '建议与回复',
                                       onTap: openFeedbacks,
                                     ),
                                   ),
@@ -755,7 +758,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                           children: [
                             heroCard,
                             SizedBox(
-                              height: desktop ? AppSpace.lg : AppSpace.md,
+                              height: desktop ? AppSpace.lg : AppSpace.sm,
                             ),
                             if (wide)
                               Row(
@@ -779,9 +782,9 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                               )
                             else ...[
                               quickServiceTiles,
-                              const SizedBox(height: AppSpace.lg),
+                              const SizedBox(height: AppSpace.md),
                               repairsSection,
-                              const SizedBox(height: AppSpace.xl),
+                              const SizedBox(height: AppSpace.lg),
                               messagesSection,
                             ],
                           ],
@@ -803,7 +806,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
         : body;
     if (widget.embedded) return refreshableBody;
     return SubpageScaffold(
-      title: '智慧后勤',
+      title: '后勤报修',
       actions: [?refreshAction],
       body: refreshableBody,
     );
@@ -947,14 +950,14 @@ class _LogisticsQuickTile extends StatelessWidget {
       borderColor: highlight ? p.accentRim : p.surfaceBorder,
       borderRadius: BorderRadius.circular(AppRadii.card),
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.md,
+        horizontal: AppSpace.sm,
         vertical: AppSpace.sm,
       ),
       child: Row(
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 32,
+            height: 32,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: highlight ? p.accentSoft : p.insetSurface,
@@ -963,11 +966,11 @@ class _LogisticsQuickTile extends StatelessWidget {
             ),
             child: AppSettingsGlyph(
               glyph,
-              size: 17,
+              size: 16,
               color: highlight ? p.primary : p.muted,
             ),
           ),
-          const SizedBox(width: AppSpace.sm),
+          const SizedBox(width: AppSpace.xs),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1020,6 +1023,7 @@ class _RepairOrderCard extends StatelessWidget {
     final location = repair.areaLabel.isNotEmpty
         ? repair.areaLabel
         : repair.address;
+    final showTime = time.isNotEmpty && (!narrow || location.isEmpty);
 
     return AppHoverSurface(
       onTap: onTap,
@@ -1079,7 +1083,7 @@ class _RepairOrderCard extends StatelessWidget {
               ),
             ),
           ],
-          if (location.isNotEmpty || time.isNotEmpty) ...[
+          if (location.isNotEmpty || showTime) ...[
             const SizedBox(height: AppSpace.sm),
             Container(
               padding: const EdgeInsets.only(top: AppSpace.xs),
@@ -1103,10 +1107,9 @@ class _RepairOrderCard extends StatelessWidget {
                         style: AppTypography.caption.copyWith(color: p.muted),
                       ),
                     ),
-                  ] else
-                    const Spacer(),
-                  if (!narrow && time.isNotEmpty) ...[
-                    const SizedBox(width: AppSpace.sm),
+                  ],
+                  if (showTime) ...[
+                    if (location.isNotEmpty) const SizedBox(width: AppSpace.sm),
                     AppSettingsGlyph(
                       AppSettingsGlyphKind.clock,
                       size: 13,

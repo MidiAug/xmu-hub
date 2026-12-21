@@ -47,7 +47,7 @@ class _StudyEntry {
   final Widget? trailing;
 }
 
-/// 「学习」Tab 首页：整合课表、作业待办、日程、学业成绩与课程资料。
+/// 「学习」Tab 首页：整合课表、作业、日程、学业成绩与课程资料。
 class StudyHubPage extends ConsumerStatefulWidget {
   const StudyHubPage({super.key});
 
@@ -106,7 +106,7 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
 
     final homeworkEntry = _StudyEntry(
       id: 'study-homework',
-      title: '待办作业',
+      title: '作业',
       description: '进行中作业、截止提醒与提交状态',
       icon: AppIcons.homeworkSelected,
       glyph: AppSettingsGlyphKind.fileText,
@@ -114,7 +114,7 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
       page: (_) => const HomeworkHubPage(),
       trailing: homeworkCount > 0
           ? AppStatusBadge(
-              '$homeworkCount 项待办',
+              '$homeworkCount 项未交',
               tone: AppStatusTone.accent,
               pill: true,
             )
@@ -448,10 +448,10 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                           buildQuickCard(
                             entry: homeworkEntry,
                             headline: homeworkCount > 0
-                                ? '$homeworkCount 项待办'
-                                : '待办作业',
+                                ? '$homeworkCount 项未交'
+                                : '作业',
                             caption: homeworkCount > 0
-                                ? '待办作业与截止提醒'
+                                ? '未交作业与截止提醒'
                                 : '截止提醒与提交状态',
                           ),
                         ],

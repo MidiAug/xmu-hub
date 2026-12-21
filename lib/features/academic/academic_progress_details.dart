@@ -73,22 +73,77 @@ class AcademicProgressCourse {
   };
   factory AcademicProgressCourse.fromJson(Map<String, dynamic> json) =>
       AcademicProgressCourse(
-        code: json['code'] as String,
+        code: sanitizeAcademicProgressText(json['code'] as String),
         title: progressDetailName(json['title']),
-        category: json['category'] as String,
+        category: sanitizeAcademicProgressText(json['category'] as String),
         credits: progressDetailCredits(json['credits']),
-        studyState: json['state'] as String,
-        grade: json['grade'] as String,
-        semester: json['semester'] as String,
-        choiceRequirement: json['choice'] as String,
+        studyState: sanitizeAcademicProgressText(json['state'] as String),
+        grade: sanitizeAcademicProgressText(json['grade'] as String),
+        semester: sanitizeAcademicProgressText(json['semester'] as String),
+        choiceRequirement: sanitizeAcademicProgressText(
+          json['choice'] as String,
+        ),
       );
 }
 
+final _academicHtmlBreakPattern = RegExp(
+  r'<\s*/?\s*(?:br|p|div|li|tr|td|th)\b[^>]*>|&lt;\s*/?\s*br\s*/?\s*&gt;',
+  caseSensitive: false,
+);
+final _academicHtmlTagPattern = RegExp(r'</?[a-zA-Z][^>]*>');
+final _academicHtmlEntityPattern = RegExp(
+  r'&(?:#x([0-9a-fA-F]+)|#([0-9]+)|(nbsp|amp|lt|gt|quot|apos));',
+  caseSensitive: false,
+);
+final _academicWhitespacePattern = RegExp(r'[\s\u00A0]+');
+
+/// Strips `<br>`/HTML tags, decodes common HTML entities, and collapses
+/// redundant whitespace from JW/GS academic progress fields.
+String sanitizeAcademicProgressText(Object? value) {
+  if (value == null) return '';
+  var text = value.toString();
+  if (text.isEmpty) return '';
+  text = text.replaceAll(_academicHtmlBreakPattern, ' ');
+  text = text.replaceAll(_academicHtmlTagPattern, '');
+  text = text.replaceAllMapped(_academicHtmlEntityPattern, (match) {
+    final hex = match.group(1);
+    if (hex != null) {
+      final code = int.tryParse(hex, radix: 16);
+      if (code != null && code > 0 && code <= 0x10FFFF) {
+        return code == 0xA0 ? ' ' : String.fromCharCode(code);
+      }
+      return match.group(0)!;
+    }
+    final dec = match.group(2);
+    if (dec != null) {
+      final code = int.tryParse(dec);
+      if (code != null && code > 0 && code <= 0x10FFFF) {
+        return code == 0xA0 ? ' ' : String.fromCharCode(code);
+      }
+      return match.group(0)!;
+    }
+    return switch (match.group(3)!.toLowerCase()) {
+      'nbsp' => ' ',
+      'amp' => '&',
+      'lt' => '<',
+      'gt' => '>',
+      'quot' => '"',
+      'apos' => "'",
+      _ => match.group(0)!,
+    };
+  });
+  return text.replaceAll(_academicWhitespacePattern, ' ').trim();
+}
+
 String progressDetailName(Object? value) {
-  if (value is! String || value.trim().isEmpty) {
+  if (value is! String) {
     throw const FormatException('培养明细名称缺失');
   }
-  return value.trim();
+  final cleaned = sanitizeAcademicProgressText(value);
+  if (cleaned.isEmpty) {
+    throw const FormatException('培养明细名称缺失');
+  }
+  return cleaned;
 }
 
 double progressDetailCredits(Object? value) {
@@ -155,7 +210,7 @@ List<AcademicProgressCourse> parseAcademicProgressCourses(
     if (row is! Map || row['XH'] != student) {
       throw const FormatException('培养课程与所选账号不一致');
     }
-    String text(Object? value) => value?.toString().trim() ?? '';
+    String text(Object? value) => sanitizeAcademicProgressText(value);
     return AcademicProgressCourse(
       code: text(row['KCDM']),
       title: progressDetailName(row['KCMC']),

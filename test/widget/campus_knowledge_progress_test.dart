@@ -159,6 +159,16 @@ class _Progress extends AcademicProgressNotifier {
               credits: 3,
               studyState: '否',
             ),
+            AcademicProgressCourse(
+              code: 'CS201&nbsp;',
+              title: '高级算法<br>导论',
+              category: '专业基础课程',
+              credits: 2,
+              studyState: '是',
+              grade: '88<br/>92',
+              semester: '2025-2026-1<BR />2025-2026-2',
+              choiceRequirement: '<span>任选</span>&nbsp;1&nbsp;门',
+            ),
           ]
         : const [],
   );
@@ -363,6 +373,30 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(find.text('通识教育课程'), findsNothing);
+          } else {
+            final courseGroup = find.byKey(
+              const ValueKey('progress-course-group-专业基础课程'),
+            );
+            await tester.scrollUntilVisible(
+              courseGroup,
+              180,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(courseGroup);
+            await tester.pumpAndSettle();
+            expect(find.text('高级算法 导论'), findsOneWidget);
+            expect(find.text('成绩 88 92'), findsOneWidget);
+            expect(find.text('2025-2026-1 2025-2026-2'), findsOneWidget);
+            expect(find.text('任选 1 门'), findsOneWidget);
+            expect(find.text('已通过'), findsOneWidget);
+            expect(find.text('未修'), findsOneWidget);
+            for (final widget in tester.widgetList<Text>(find.byType(Text))) {
+              final text = widget.data ?? '';
+              expect(text.toLowerCase(), isNot(contains('<br')));
+              expect(text, isNot(contains('&nbsp;')));
+              expect(text, isNot(contains('<span')));
+            }
           }
           await tester.scrollUntilVisible(
             find.byKey(const ValueKey('progress-source-disclosure')),

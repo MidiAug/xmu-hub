@@ -208,6 +208,93 @@ void main() {
   );
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('sanitizes br variants, html tags, and entities across progress fields', () {
+    expect(
+      sanitizeAcademicProgressText(
+        '高级算法<br>导论<br/>与<BR />应用&nbsp;&nbsp;<span>(必修)</span>',
+      ),
+      '高级算法 导论 与 应用 (必修)',
+    );
+    expect(
+      sanitizeAcademicProgressText(
+        'A &amp; B &lt; C &gt; D &quot;E&quot; &#39;F&#39; &#160; G',
+      ),
+      'A & B < C > D "E" \'F\' G',
+    );
+    expect(
+      sanitizeAcademicProgressText('第一行&lt;br&gt;第二行&lt;br/&gt;第三行'),
+      '第一行 第二行 第三行',
+    );
+    expect(sanitizeAcademicProgressText('  <br> &nbsp; \n\t '), '');
+
+    final courses = parseAcademicProgressCourses([
+      {
+        'XH': 'fixture',
+        'KCDM': ' CS101&nbsp; ',
+        'KCMC': '计算机体系结构<br/>Computer Architecture',
+        'KCLBDM_DISPLAY': '专业基础<BR />课程',
+        'XF': '3',
+        'KCSFYX_DISPLAY': '<span>是</span>',
+        'CJXSZ': '88<br>92',
+        'CJXNXQDM_DISPLAY': '2025-2026-1<br />2025-2026-2',
+        'DXZYQ': '任选1门<br>至少&nbsp;3&nbsp;学分',
+      },
+    ], 'fixture');
+    final course = courses.single;
+    expect(course.code, 'CS101');
+    expect(course.title, '计算机体系结构 Computer Architecture');
+    expect(course.category, '专业基础 课程');
+    expect(course.studyState, '是');
+    expect(course.grade, '88 92');
+    expect(course.semester, '2025-2026-1 2025-2026-2');
+    expect(course.choiceRequirement, '任选1门 至少 3 学分');
+    for (final field in [
+      course.code,
+      course.title,
+      course.category,
+      course.studyState,
+      course.grade,
+      course.semester,
+      course.choiceRequirement,
+    ]) {
+      expect(field.toLowerCase(), isNot(contains('<br')));
+      expect(field, isNot(contains('&nbsp;')));
+      expect(field, isNot(contains('<span')));
+    }
+
+    // Cached JSON from older versions containing raw HTML is also cleaned on read.
+    final hydrated = AcademicProgressCourse.fromJson({
+      'code': 'CS102<br>',
+      'title': '机器学习<BR />导论',
+      'category': '专业&nbsp;核心',
+      'credits': 2,
+      'state': '是<br/>',
+      'grade': '90<br>95',
+      'semester': '2025-2026-1<br>2025-2026-2',
+      'choice': '<span>必选</span>&nbsp;课程',
+    });
+    expect(hydrated.code, 'CS102');
+    expect(hydrated.title, '机器学习 导论');
+    expect(hydrated.category, '专业 核心');
+    expect(hydrated.studyState, '是');
+    expect(hydrated.grade, '90 95');
+    expect(hydrated.semester, '2025-2026-1 2025-2026-2');
+    expect(hydrated.choiceRequirement, '必选 课程');
+
+    final module = parseAcademicProgressModules([
+      {
+        'XH': 'fixture',
+        'KZH': 'mod-1',
+        'FKZH': '-1',
+        'KZM': '专业方向<br/>课程&nbsp;模块',
+        'YQXF': 12,
+        'WCXF': 6,
+        'SFTG': '0',
+      },
+    ], 'fixture', 0).single;
+    expect(module.title, '专业方向 课程 模块');
+  });
+
   test('category hierarchy retains official status and course-count requirements', () {
     final module = {'XH': 'fixture', 'KZH': 'root', 'FKZH': '-1', 'KZM': '任选一门', 'YQXF': 0, 'WCXF': 0, 'SFTG': '0', 'YQMS': 1, 'WCMS': 0};
     final parsed = parseAcademicProgressModules([module], 'fixture', 0).single;

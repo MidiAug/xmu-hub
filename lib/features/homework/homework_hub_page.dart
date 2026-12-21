@@ -65,7 +65,7 @@ Future<void> _refreshHomework(
   }
 }
 
-/// 作业 Tab：只读待办列表。
+/// 作业 Tab：只读作业列表。
 class HomeworkHubPage extends ConsumerStatefulWidget {
   const HomeworkHubPage({super.key});
 
@@ -217,7 +217,7 @@ class _SignedOutHint extends StatelessWidget {
     return EmptyHint(
       icon: Icons.lock_outline,
       title: '尚未登录',
-      detail: '登录后可查看待办作业',
+      detail: '登录后可查看作业',
       action: FilledButton.icon(
         onPressed: onLogin,
         icon: const Icon(AppIcons.login, size: 18),

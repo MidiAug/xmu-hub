@@ -1,10 +1,6 @@
-import 'package:xmu_hub/features/academic/academic_progress_page.dart';
-import 'package:xmu_hub/features/academic/academic_progress_provider.dart';
 import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_hub/features/campus/today_shortcuts_editor_sheet.dart';
 import 'package:xmu_hub/features/campus_card/campus_card_providers.dart';
-import 'package:xmu_hub/features/grades/gpa_page.dart';
-import 'package:xmu_hub/features/history/history_page.dart';
 import 'package:xmu_hub/features/homework/homework_badge.dart';
 import 'package:xmu_hub/features/homework/homework_hub_page.dart';
 import 'package:xmu_hub/features/lifestyle/life_services_page.dart';
@@ -369,20 +365,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     final card = auth.isSignedIn
         ? ref.watch(campusCardCachedInfoProvider).valueOrNull
         : null;
-    final progressCredit = auth.isSignedIn
-        ? ref
-              .watch(academicProgressCachedSummaryProvider)
-              .valueOrNull
-              ?.primaryCredit
-        : null;
-
-    void openSignedInPage(Widget page) {
-      if (!auth.isSignedIn) {
-        showLoginDialog(context);
-        return;
-      }
-      AppPageRoutes.push(context, page);
-    }
 
     Widget row(
       IconData icon,
@@ -396,9 +378,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       trailing: trailing ?? Icon(AppIcons.right, color: p.muted, size: 18),
       onTap: onTap,
     );
-    Widget group(List<Widget> rows) => Padding(
+    Widget group(List<Widget> rows, {String? header}) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: SettingsSection(padTop: false, children: rows),
+      child: SettingsSection(header: header, padTop: false, children: rows),
     );
     final appearance = SettingsRow(
       key: const ValueKey('appearance-row'),
@@ -547,7 +529,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                             Container(width: 1, height: 24, color: p.divider),
                             Expanded(
                               child: _ProfileStatCell(
-                                label: '待办作业',
+                                label: '未交作业',
                                 value: homeworkCount == null
                                     ? '—'
                                     : '$homeworkCount 项',
@@ -580,51 +562,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 ),
               ),
             ),
-            group([
-              row(
-                AppIcons.serviceCalendar,
-                AppServiceTone.primary,
-                '本学期课表',
-                () => openSignedInPage(const CoursesPage()),
-              ),
-              row(
-                AppIcons.serviceGpa,
-                AppServiceTone.indigo,
-                '成绩与 GPA',
-                () => openSignedInPage(const GpaPage()),
-              ),
-              row(
-                AppIcons.serviceProgress,
-                AppServiceTone.teal,
-                '培养进度',
-                () => openSignedInPage(const AcademicProgressPage()),
-                trailing: progressCredit == null
-                    ? null
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${formatAcademicCredit(progressCredit.completedCredits)}/${formatAcademicCredit(progressCredit.requiredCredits)} 学分',
-                            style: AppTypography.body.copyWith(
-                              color: p.muted,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Icon(AppIcons.right, size: 18, color: p.muted),
-                        ],
-                      ),
-              ),
-              row(
-                CupertinoIcons.checkmark_seal_fill,
-                AppServiceTone.emerald,
-                '签到记录',
-                () => openSignedInPage(const HistoryPage()),
-              ),
-            ]),
-            group([
+            group(header: '账号与个性化', [
               appearance,
               row(
                 CupertinoIcons.square_grid_2x2_fill,
@@ -669,7 +607,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 child: StartupSettings(),
               ),
-            group([
+            group(header: '通知与数据', [
               if (android && capabilities.backgroundMonitor)
                 row(
                   AppIcons.serviceNotices,
@@ -686,8 +624,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 '数据与诊断',
                 () => AppPageRoutes.push(context, const SettingsDataPage()),
               ),
-              const AboutSettingsRow(),
             ]),
+            group([const AboutSettingsRow()]),
             Padding(
               padding: const EdgeInsets.only(top: 24, bottom: 8),
               child: Center(

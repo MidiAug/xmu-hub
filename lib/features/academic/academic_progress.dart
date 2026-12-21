@@ -40,7 +40,9 @@ class AcademicCreditProgress {
         selectedCredits: value['selected'] == null
             ? null
             : _credits(value['selected']),
-        calculatedAt: value['calculatedAt'] as String? ?? '',
+        calculatedAt: sanitizeAcademicProgressText(
+          value['calculatedAt'] as String?,
+        ),
       );
 }
 
@@ -121,10 +123,14 @@ double _credits(Object? value) {
 }
 
 String _name(Object? value) {
-  if (value is! String || value.trim().isEmpty) {
+  if (value is! String) {
     throw const FormatException('教务培养方案名称异常');
   }
-  return value.trim();
+  final cleaned = sanitizeAcademicProgressText(value);
+  if (cleaned.isEmpty) {
+    throw const FormatException('教务培养方案名称异常');
+  }
+  return cleaned;
 }
 
 List<Map<String, dynamic>> _rows(Map<String, dynamic> value, String block) {
@@ -155,7 +161,7 @@ List<AcademicCreditProgress> parseAcademicProgress(
         requiredCredits: _credits(row['YQXF']),
         completedCredits: _credits(row['WCXF']),
         selectedCredits: row['XKXF'] == null ? null : _credits(row['XKXF']),
-        calculatedAt: row['CZSJ']?.toString() ?? '',
+        calculatedAt: sanitizeAcademicProgressText(row['CZSJ']),
       );
     }).toList();
   }

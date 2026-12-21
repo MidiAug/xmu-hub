@@ -293,6 +293,15 @@ void main() {
 
       expect(find.text('下一节'), findsOneWidget);
       expect(find.text('软件工程与系统架构'), findsOneWidget);
+      final heroSurface = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('today-class-hero')),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect((heroSurface.decoration as BoxDecoration).gradient, isNotNull);
       expect(
         find.byKey(const ValueKey('today-hero-secondary-class')),
         findsOneWidget,
@@ -505,6 +514,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('today-all-clear')), findsNothing);
       expect(find.byKey(const ValueKey('today-homework-card')), findsOneWidget);
+      expect(find.text('作业'), findsOneWidget);
       expect(find.byKey(const ValueKey('today-exams-card')), findsNothing);
       expect(find.byKey(const ValueKey('today-exams-empty')), findsOneWidget);
       expect(find.text('实验三：并发控制'), findsOneWidget);
@@ -909,6 +919,10 @@ void main() {
       ]);
 
       // Reset to defaults.
+      final resetSize = tester.getSize(
+        find.byKey(const ValueKey('today-shortcuts-reset')),
+      );
+      expect(resetSize.height, lessThanOrEqualTo(40));
       await tester.tap(find.byKey(const ValueKey('today-shortcuts-reset')));
       await tester.pumpAndSettle();
       expect(container.read(todayShortcutsProvider), defaultTodayShortcuts);

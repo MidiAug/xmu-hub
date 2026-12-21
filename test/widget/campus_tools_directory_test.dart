@@ -368,7 +368,7 @@ void main() {
       expect(find.byKey(const ValueKey('campus-quick-card')), findsOneWidget);
       expect(find.byKey(const ValueKey('campus-quick-power')), findsOneWidget);
       for (final label in [
-        '智慧后勤',
+        '后勤报修',
         '厦大教室',
         '跨校区班车',
         '校园地图',

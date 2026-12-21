@@ -177,7 +177,7 @@ List<CampusTool> get campusTools => <CampusTool>[
   ),
   CampusTool(
     id: 'logistics',
-    title: '智慧后勤',
+    title: '后勤报修',
     description: '宿舍报修、处理进度与意见反馈',
     icon: AppIcons.serviceLogistics,
     group: CampusToolGroup.campus,

@@ -121,7 +121,7 @@ const List<TodayShortcutDef> todayShortcutCatalog = <TodayShortcutDef>[
   TodayShortcutDef(
     id: TodayShortcutId.logistics,
     actionKey: 'today-action-logistics',
-    label: '智慧后勤',
+    label: '后勤报修',
     hint: '报修与服务反馈',
     icon: AppIcons.serviceLogistics,
     tone: AppServiceTone.amber,

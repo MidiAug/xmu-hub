@@ -138,6 +138,7 @@ void main() {
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(find.byType(LogisticsPage), findsOneWidget);
+    expect(find.text('后勤报修'), findsOneWidget);
     expect(find.text('我的报修'), findsOneWidget);
     expect(find.text('测试账号'), findsNothing);
     await captureDesktopUi(tester, 'logistics-one-order');
@@ -178,7 +179,8 @@ void main() {
     expect(find.text('暂无报修记录'), findsNothing);
     client.pending!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('待评价'), findsOneWidget);
+    expect(find.byKey(const ValueKey('repair-fixture-0')), findsOneWidget);
+    expect(find.text('待评价'), findsWidgets);
   });
   Future<void> press(WidgetTester tester, Finder target) async {
     if (target.evaluate().isEmpty) {

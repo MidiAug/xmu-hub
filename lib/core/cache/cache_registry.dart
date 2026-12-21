@@ -57,7 +57,7 @@ abstract final class CacheRegistry {
     CacheDomainDescriptor(
       domain: CacheDomain.logistics,
       id: 'logistics',
-      label: '智慧后勤',
+      label: '后勤报修',
       diskKeyPrefixes: ['logistics_v1_'],
     ),
     CacheDomainDescriptor(

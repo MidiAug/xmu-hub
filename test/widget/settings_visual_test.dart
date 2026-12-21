@@ -411,30 +411,21 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final row = find.ancestor(
-        of: find.text('本学期课表'),
-        matching: find.byType(SettingsRow),
-      );
-      final chip = find.descendant(of: row, matching: find.text('待完善'));
-      final arrow = find.descendant(
-        of: row,
-        matching: find.byIcon(AppIcons.right),
-      );
-      expect(chip, findsNothing);
+      expect(find.text('本学期课表'), findsNothing);
+      expect(find.text('待完善'), findsNothing);
       await capture(tester, key, 'schedule-direct-${width.toInt()}');
       if (width > 600) {
-        expect(find.text('本学期课表'), findsNothing);
         return;
       }
-      await tester.tap(find.text('本学期课表'));
+      expect(find.text('本学期课程'), findsOneWidget);
+      expect(find.text('未交作业'), findsOneWidget);
+      expect(find.text('校园卡'), findsOneWidget);
+      await tester.tap(find.text('本学期课程'));
       await tester.pumpAndSettle();
       expect(find.byType(CoursesPage), findsOneWidget);
       expect(find.byType(CourseSchedulesPage), findsNothing);
       await tester.tap(find.byTooltip('返回'));
       await tester.pumpAndSettle();
-      await tester.tap(arrow);
-      await tester.pumpAndSettle();
-      expect(find.byType(CoursesPage), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
@@ -471,7 +462,13 @@ void main() {
         expect(find.text('常用'), findsNothing);
         expect(find.text('外观与窗口'), findsNothing);
         expect(find.text('应用'), findsNothing);
-        expect(find.text('本学期课表'), desktop ? findsNothing : findsOneWidget);
+        expect(find.text('本学期课表'), findsNothing);
+        expect(find.text('成绩与 GPA'), findsNothing);
+        expect(find.text('培养进度'), findsNothing);
+        expect(find.text('签到记录'), findsNothing);
+        if (!desktop) {
+          expect(find.text('账号与个性化'), findsOneWidget);
+        }
         for (final removed in ['账号', '检测', '更多', '窗口']) {
           expect(find.text(removed), findsNothing);
         }
@@ -531,6 +528,9 @@ void main() {
           find.text(desktop ? '桌面提醒' : '后台提醒'),
           180,
         );
+        if (!desktop) {
+          expect(find.text('通知与数据'), findsOneWidget);
+        }
         expect(find.text('通知与维护'), findsNothing);
 
         expect(find.byKey(const ValueKey('update-route-select')), findsNothing);
@@ -712,12 +712,17 @@ void main() {
   });
 
   testWidgets(
-    'signed out course entry opens login rather than ignoring the tap',
+    'signed out profile card opens login rather than ignoring the tap',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(_app(platform: TargetPlatform.android));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('本学期课表'));
+      expect(find.text('本学期课表'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('android-profile-summary')));
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
       expect(find.byType(TextField), findsWidgets);
@@ -960,10 +965,15 @@ void main() {
 
       expect(find.text('设置'), findsNothing);
       expect(find.byType(SubpageScaffold), findsNothing);
-      expect(find.text('本学期课表'), findsOneWidget);
-      expect(find.text('成绩与 GPA'), findsOneWidget);
-      expect(find.text('培养进度'), findsOneWidget);
-      expect(find.text('签到记录'), findsOneWidget);
+      expect(find.text('本学期课表'), findsNothing);
+      expect(find.text('成绩与 GPA'), findsNothing);
+      expect(find.text('培养进度'), findsNothing);
+      expect(find.text('签到记录'), findsNothing);
+      expect(find.text('本学期课程'), findsOneWidget);
+      expect(find.text('未交作业'), findsOneWidget);
+      expect(find.text('校园卡'), findsOneWidget);
+      expect(find.text('账号与个性化'), findsOneWidget);
+      expect(find.text('通知与数据'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('android-profile-summary')));
       await tester.pumpAndSettle();

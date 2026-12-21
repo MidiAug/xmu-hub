@@ -640,9 +640,14 @@ class CampusCardClient {
     final hasPageHdr = preCookies.any(
       (c) => c.name.toLowerCase() == 'pagetoken' && c.value.isNotEmpty,
     );
+    String? accountHtml;
     if (!hasPageHdr) {
       try {
-        await _formDocument('/PPage/Account', const {}, method: 'GET');
+        accountHtml = await _formDocument(
+          '/PPage/Account',
+          const {},
+          method: 'GET',
+        );
       } catch (_) {}
     }
     final result = await _post('/User/Account_Pay', {
@@ -662,9 +667,46 @@ class CampusCardClient {
       'thirdapp': '',
       'iswap': '0',
     }, write: true);
+    if (result is Map<String, dynamic> &&
+        result['IsSucceed'] != true &&
+        accountHtml != null) {
+      _logAccountPageStructure(accountHtml);
+    }
     _success(result, endpoint: '/User/Account_Pay');
     return cardPaymentOrder(cardMap(result));
   });
+
+  void _logAccountPageStructure(String html) {
+    final title =
+        RegExp(
+          r'<title[^>]*>([^<]{1,60})</title>',
+          caseSensitive: false,
+        ).firstMatch(html)?.group(1)?.trim() ??
+        '';
+    final scripts = RegExp(
+      r'''<script[^>]+src\s*=\s*["']([^"']{1,120})["']''',
+      caseSensitive: false,
+    ).allMatches(html).map((m) => m.group(1)!).take(8).join(',');
+    final hasPay = html.contains('Account_Pay');
+    final hasPageHdrRef =
+        html.toLowerCase().contains('pagetoken') ||
+        html.contains('X_REQUESTED_WITH');
+    final payIdx = html.indexOf('Account_Pay');
+    var paySpec = '';
+    if (payIdx >= 0) {
+      final start = (payIdx - 120).clamp(0, html.length);
+      final end = (payIdx + 600).clamp(0, html.length);
+      paySpec = html
+          .substring(start, end)
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .replaceAll(RegExp(r'\d{5,}'), '<num>');
+    }
+    AppLog.w(
+      'account.page.diag len=${html.length} title=$title hasPay=$hasPay '
+      'hasPageRef=$hasPageHdrRef scripts=[$scripts] spec=$paySpec',
+      tag: 'campus_card',
+    );
+  }
   Future<({String key, String signature, String time})>
   _electricOrderContext() async {
     final html = await _formDocument('/Page/Page', {

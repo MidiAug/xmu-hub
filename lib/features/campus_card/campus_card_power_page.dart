@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_hierarchy_choice_page.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/cache/feature_session_cache.dart';
@@ -215,6 +216,7 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
     }
 
     CardElectricRoom? checked;
+    var payUnavailable = false;
     await perform(() async {
       try {
         checked = await ref.read(campusCardInfoProvider.notifier).run((
@@ -261,9 +263,13 @@ class _CampusCardPowerPageState extends ConsumerState<CampusCardPowerPage>
           return result;
         });
       } catch (_) {
-        if (current) error = '当前仅电费查询可用，缴费服务暂不可用';
+        payUnavailable = true;
       }
     });
+    if (mounted && current && payUnavailable) {
+      AppToast.show(context, '当前仅电费查询可用，缴费服务暂不可用', error: true);
+      return;
+    }
     if (mounted && current && checked != null && error == null) {
       await AppPageRoutes.push<void>(
         context,

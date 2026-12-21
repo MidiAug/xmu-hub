@@ -43,7 +43,7 @@ class BrandMark extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.control),
       ),
       alignment: Alignment.center,
-      child: UserCheckIcon(size: size * 0.58, color: p.primary),
+      child: UserCheckIcon(size: size * 0.72, color: p.primary),
     );
   }
 }

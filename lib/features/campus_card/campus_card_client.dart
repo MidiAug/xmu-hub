@@ -110,6 +110,18 @@ class CampusCardClient {
         final cookies = await _cookies.loadForRequest(
           Uri.parse('$baseUrl$path'),
         );
+        final pageToken =
+            cookies
+                .where((c) => c.name.toLowerCase() == 'pagetoken')
+                .firstOrNull
+                ?.value ??
+            '';
+        if (write) {
+          AppLog.i(
+            'write.request endpoint=$path hasPageToken=${pageToken.isNotEmpty} cookieCount=${cookies.length}',
+            tag: 'campus_card',
+          );
+        }
         await _guard();
         return _dio.post<dynamic>(
           '$baseUrl$path',
@@ -121,12 +133,7 @@ class CampusCardClient {
             validateStatus: (s) => s != null && s < 400,
             headers: {
               'User-Agent': TronEndpoints.userAgent,
-              'X_REQUESTED_WITH':
-                  cookies
-                      .where((c) => c.name.toLowerCase() == 'pagetoken')
-                      .firstOrNull
-                      ?.value ??
-                  '',
+              'X_REQUESTED_WITH': pageToken,
             },
           ),
         ).timeout(
@@ -588,13 +595,27 @@ class CampusCardClient {
     final result = value;
     if (result['IsSucceed'] != true) {
       final msg = cardText(result['Msg']);
+      final rmsg = cardText(result['RMsg']);
+      final objRaw = result['Obj'];
+      final objText = objRaw == null
+          ? ''
+          : (objRaw is String ? objRaw.trim() : jsonEncode(objRaw));
+      final objPreview = objText.length > 200
+          ? '${objText.substring(0, 200)}...'
+          : objText;
       AppLog.w(
-        'api.rejected endpoint=$endpoint msg=${msg.isEmpty ? '<empty>' : msg}',
+        'api.rejected endpoint=$endpoint keys=${result.keys.join(',')} '
+        'msg=${msg.isEmpty ? '<empty>' : msg}'
+        '${rmsg.isEmpty ? '' : ' rmsg=$rmsg'}'
+        '${objPreview.isEmpty ? '' : ' obj=$objPreview'}',
         tag: 'campus_card',
       );
-      throw CampusCardException(
-        msg.isEmpty ? '学校未通过本次操作，请更新后重试' : msg,
-      );
+      final userMsg = (msg.isEmpty || msg.toLowerCase() == 'error')
+          ? (rmsg.isNotEmpty
+                ? rmsg
+                : '校园卡服务未通过本次下单请求，请稍后重试')
+          : msg;
+      throw CampusCardException(userMsg);
     }
   }
 

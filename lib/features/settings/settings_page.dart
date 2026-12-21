@@ -23,6 +23,8 @@ import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/app/shell_tab_scope.dart';
 import 'package:xmu_hub/app/theme_reveal.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/widgets/app_animated_metric.dart';
+import 'package:xmu_hub/core/widgets/app_tactile_surface.dart';
 import 'package:xmu_hub/features/assist/assist_controller.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/login_page.dart';
@@ -531,6 +533,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                                 value: card == null
                                     ? '—'
                                     : '¥${card.balanceYuan.toStringAsFixed(2)}',
+                                shrinkDecimal: card != null,
                                 onTap: () => AppPageRoutes.push(
                                   context,
                                   const LifeServicesPage(),
@@ -918,47 +921,47 @@ class _ProfileStatCell extends StatelessWidget {
     required this.value,
     required this.onTap,
     this.highlight = false,
+    this.shrinkDecimal = false,
   });
 
   final String label;
   final String value;
   final VoidCallback onTap;
   final bool highlight;
+  final bool shrinkDecimal;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    return AppHoverSurface(
-      outlined: false,
-      backgroundColor: Colors.transparent,
-      borderRadius: BorderRadius.circular(12),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: highlight ? p.primary : p.ink,
-              fontFeatures: const [FontFeature.tabularFigures()],
+    return AppTactileSurface(
+      haptic: AppHapticTier.light,
+      child: AppHoverSurface(
+        outlined: false,
+        backgroundColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppAnimatedMetric(
+              value: value,
+              shrinkDecimal: shrinkDecimal,
+              textAlign: TextAlign.center,
+              style: AppTypography.listTitle.copyWith(
+                fontWeight: FontWeight.w700,
+                color: highlight ? p.primary : p.ink,
+              ),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.caption.copyWith(
-              fontSize: 12,
-              color: p.muted,
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.caption.copyWith(color: p.muted),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

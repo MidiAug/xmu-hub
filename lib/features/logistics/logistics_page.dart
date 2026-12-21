@@ -7,6 +7,8 @@ import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/widgets/app_animated_metric.dart';
+import 'package:xmu_hub/core/widgets/app_tactile_surface.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'logistics_form_models.dart';
 import 'logistics_form_widgets.dart';
@@ -896,27 +898,27 @@ class _LogisticsMetricTile extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpace.xxs),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.tabular(
-            (compact ? AppTypography.sheetTitle : AppTypography.cardTitle)
-                .copyWith(color: valueColor ?? p.ink),
-          ),
+        AppAnimatedMetric(
+          value: value,
+          style: (compact ? AppTypography.sheetTitle : AppTypography.cardTitle)
+              .copyWith(color: valueColor ?? p.ink),
         ),
       ],
     );
-    return AppHoverSurface(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadii.subWell),
-      backgroundColor: selected ? p.accentSoft : p.subWell,
-      borderColor: selected ? p.accentRim : p.subWellRim,
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 10 : 14,
-        vertical: compact ? 10 : 12,
+    return AppTactileSurface(
+      haptic: AppHapticTier.selection,
+      enabled: onTap != null,
+      child: AppHoverSurface(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.subWell),
+        backgroundColor: selected ? p.accentSoft : p.subWell,
+        borderColor: selected ? p.accentRim : p.subWellRim,
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 10 : 14,
+          vertical: compact ? 10 : 12,
+        ),
+        child: child,
       ),
-      child: child,
     );
   }
 }

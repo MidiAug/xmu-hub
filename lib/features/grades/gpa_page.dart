@@ -622,14 +622,31 @@ class _GpaPageState extends ConsumerState<GpaPage> {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            gpaValue,
-            style: TextStyle(
-              color: summary.gpa == null ? p.muted : p.ink,
-              fontSize: 56,
-              height: 1.25,
-              fontWeight: FontWeight.w600,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          ClipRect(
+            child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 320),
+              switchInCurve: const Cubic(0.22, 1.0, 0.36, 1.0),
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.35),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: Text(
+                gpaValue,
+                key: ValueKey(gpaValue),
+                style: TextStyle(
+                  color: summary.gpa == null ? p.muted : p.ink,
+                  fontSize: 56,
+                  height: 1.25,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 10),

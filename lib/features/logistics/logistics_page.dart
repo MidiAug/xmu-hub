@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_service_symbol.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'logistics_form_models.dart';
 import 'logistics_form_widgets.dart';
 import 'logistics_forms.dart';
 import 'logistics_provider.dart';
@@ -91,10 +93,30 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
       }
     }
 
+    void openRepairForm() => openForm(
+      title: '我要报修',
+      builder: (_) => const LogisticsRepairForm(embedded: true),
+    );
+
+    void openFeedbackForm() => openForm(
+      title: '意见反馈',
+      builder: (_) => const LogisticsFeedbackForm(embedded: true),
+    );
+
+    void openMessages() => AppPageRoutes.push<void>(
+      context,
+      const LogisticsMessagesPage(),
+    );
+
+    void openFeedbacks() => AppPageRoutes.push<void>(
+      context,
+      const LogisticsFeedbackPage(),
+    );
+
     final p = AppPalette.of(context);
     final desktop = !AppDensity.isTouch(context);
 
-    Widget quickActionBar({required int unreadCount}) => desktop
+    Widget fallbackActionBar() => desktop
         ? Wrap(
             spacing: AppSpace.sm,
             runSpacing: AppSpace.sm,
@@ -104,37 +126,25 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                 label: '我要报修',
                 icon: AppIcons.add,
                 compact: true,
-                onPressed: () => openForm(
-                  title: '我要报修',
-                  builder: (_) => const LogisticsRepairForm(embedded: true),
-                ),
+                onPressed: openRepairForm,
               ),
               AppButton(
                 label: '意见反馈',
                 kind: AppButtonKind.secondary,
                 compact: true,
-                onPressed: () => openForm(
-                  title: '意见反馈',
-                  builder: (_) => const LogisticsFeedbackForm(embedded: true),
-                ),
+                onPressed: openFeedbackForm,
               ),
               AppButton(
                 label: '全部消息',
                 kind: AppButtonKind.quiet,
                 compact: true,
-                onPressed: () => AppPageRoutes.push<void>(
-                  context,
-                  const LogisticsMessagesPage(),
-                ),
+                onPressed: openMessages,
               ),
               AppButton(
                 label: '我的反馈',
                 kind: AppButtonKind.quiet,
                 compact: true,
-                onPressed: () => AppPageRoutes.push<void>(
-                  context,
-                  const LogisticsFeedbackPage(),
-                ),
+                onPressed: openFeedbacks,
               ),
             ],
           )
@@ -147,11 +157,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                     child: AppButton(
                       label: '我要报修',
                       icon: AppIcons.add,
-                      onPressed: () => openForm(
-                        title: '我要报修',
-                        builder: (_) =>
-                            const LogisticsRepairForm(embedded: true),
-                      ),
+                      onPressed: openRepairForm,
                     ),
                   ),
                   const SizedBox(width: AppSpace.sm),
@@ -159,11 +165,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                     child: AppButton(
                       label: '意见反馈',
                       kind: AppButtonKind.secondary,
-                      onPressed: () => openForm(
-                        title: '意见反馈',
-                        builder: (_) =>
-                            const LogisticsFeedbackForm(embedded: true),
-                      ),
+                      onPressed: openFeedbackForm,
                     ),
                   ),
                 ],
@@ -176,10 +178,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                       label: '全部消息',
                       kind: AppButtonKind.quiet,
                       compact: true,
-                      onPressed: () => AppPageRoutes.push<void>(
-                        context,
-                        const LogisticsMessagesPage(),
-                      ),
+                      onPressed: openMessages,
                     ),
                   ),
                   const SizedBox(width: AppSpace.sm),
@@ -188,10 +187,7 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                       label: '我的反馈',
                       kind: AppButtonKind.quiet,
                       compact: true,
-                      onPressed: () => AppPageRoutes.push<void>(
-                        context,
-                        const LogisticsFeedbackPage(),
-                      ),
+                      onPressed: openFeedbacks,
                     ),
                   ),
                 ],
@@ -231,505 +227,570 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
                       ),
                       const SizedBox(height: AppSpace.xs),
                     ],
-                      data!.when(
-                        skipLoadingOnReload: data.hasValue,
-                        loading: () => Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            quickActionBar(unreadCount: 0),
-                            const SizedBox(height: AppSpace.lg),
-                            const AppSkeletonList(),
-                          ],
-                        ),
-                        error: (error, _) => Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            quickActionBar(unreadCount: 0),
-                            const SizedBox(height: AppSpace.lg),
-                            Panel(
-                              lifted: true,
-                              outlined: true,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '暂时无法读取后勤数据',
-                                    style: AppTypography.sectionTitle.copyWith(
-                                      color: p.ink,
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppSpace.xs),
-                                  Text(
-                                    error is FormatException
-                                        ? error.message
-                                        : '请稍后重试，或重新登录所选账号',
-                                    style: AppTypography.body.copyWith(
-                                      color: p.muted,
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppSpace.md),
-                                  AppButton(
-                                    label: '重试',
-                                    kind: AppButtonKind.secondary,
-                                    compact: desktop,
-                                    onPressed: () => notifier!.refresh(),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        data: (snapshot) {
-                          final activeCount = snapshot.repairs
-                              .where((r) => !r.completed)
-                              .length;
-                          final pendingEvalCount = snapshot.repairs
-                              .where((r) => r.completed && !r.evaluated)
-                              .length;
-                          final unreadCount = snapshot.messages
-                              .where((m) => m.unread)
-                              .length;
-                          final stale =
-                              DateTime.now().difference(snapshot.fetchedAt) >=
-                              const Duration(minutes: 5);
-                          final filteredRepairs = snapshot.repairs
-                              .where(_filter.matches)
-                              .toList();
-
-                          final heroHeadline = pendingEvalCount > 0
-                              ? '有 $pendingEvalCount 条报修待评价'
-                              : activeCount > 0
-                              ? '$activeCount 条报修正在处理'
-                              : snapshot.total > 0
-                              ? '报修均已处理完成'
-                              : '校园后勤服务';
-                          final heroSubtitle = notifier!.warning != null
-                              ? '${notifier.warning}，显示上次读取的数据'
-                              : stale
-                              ? '上次更新 ${_date(snapshot.fetchedAt)}'
-                              : unreadCount > 0
-                              ? '$unreadCount 条未读后勤消息'
-                              : '在线报修、进度追踪与意见反馈';
-
-                          final heroCard = AppGlassSurface(
-                            hero: true,
-                            blur: 0,
-                            opacity: 1,
-                            padding: EdgeInsets.all(
-                              narrow
-                                  ? AppSpace.md
-                                  : desktop
-                                  ? AppSpace.lg
-                                  : AppSpace.md,
-                            ),
+                    data!.when(
+                      skipLoadingOnReload: data.hasValue,
+                      loading: () => Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          fallbackActionBar(),
+                          const SizedBox(height: AppSpace.lg),
+                          const AppSkeletonList(),
+                        ],
+                      ),
+                      error: (error, _) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          fallbackActionBar(),
+                          const SizedBox(height: AppSpace.lg),
+                          Panel(
+                            lifted: true,
+                            outlined: true,
+                            padding: const EdgeInsets.all(AppSpace.lg),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
-                                    AppServiceSymbol(
-                                      icon: AppIcons.serviceLogistics,
-                                      tone: AppServiceTone.amber,
-                                      size: narrow ? 38 : 42,
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: p.dangerSoft,
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadii.control,
+                                        ),
+                                        border: Border.all(color: p.dangerRim),
+                                      ),
+                                      child: Icon(
+                                        AppIcons.error,
+                                        size: 18,
+                                        color: p.danger,
+                                      ),
                                     ),
                                     const SizedBox(width: AppSpace.sm),
                                     Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            heroHeadline,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: AppTypography.sectionTitle
-                                                .copyWith(
-                                                  fontSize: narrow ? 15 : 17,
-                                                  color: p.ink,
-                                                ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            heroSubtitle,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: AppTypography.caption
-                                                .copyWith(color: p.muted),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpace.md),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: _LogisticsMetricTile(
-                                        label: '处理中',
-                                        value: '$activeCount',
-                                        compact: narrow,
-                                        valueColor: activeCount > 0
-                                            ? p.dataAccent
-                                            : p.ink,
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: narrow ? AppSpace.xs : AppSpace.sm,
-                                    ),
-                                    Expanded(
-                                      child: _LogisticsMetricTile(
-                                        label: '待我评价',
-                                        value: '$pendingEvalCount',
-                                        compact: narrow,
-                                        valueColor: pendingEvalCount > 0
-                                            ? p.warning
-                                            : p.ink,
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: narrow ? AppSpace.xs : AppSpace.sm,
-                                    ),
-                                    Expanded(
-                                      child: _LogisticsMetricTile(
-                                        label: '总报修',
-                                        value: '${snapshot.total}',
-                                        compact: narrow,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpace.md),
-                                quickActionBar(unreadCount: unreadCount),
-                              ],
-                            ),
-                          );
-
-                          final repairsSection = Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: AppSpace.sm,
-                                ),
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minHeight: 36,
-                                  ),
-                                  child: Wrap(
-                                    spacing: AppSpace.sm,
-                                    runSpacing: AppSpace.xs,
-                                    alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          '我的报修',
-                                          style: AppTypography.sectionTitle
-                                              .copyWith(color: p.ink),
-                                        ),
-                                        if (snapshot.total > 0) ...[
-                                          const SizedBox(width: AppSpace.xs),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: p.pillMuted,
-                                              borderRadius:
-                                                  BorderRadius.circular(99),
-                                            ),
-                                            child: Text(
-                                              snapshot.repairs.length <
-                                                      snapshot.total
-                                                  ? '${snapshot.repairs.length}/${snapshot.total}'
-                                                  : '${snapshot.total}',
-                                              style: AppTypography.caption
-                                                  .copyWith(
-                                                    color: p.muted,
-                                                    fontWeight: FontWeight.w600,
-                                                    fontFeatures: const [
-                                                      FontFeature.tabularFigures(),
-                                                    ],
-                                                  ),
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                    if (snapshot.repairs.length > 1)
-                                      AppFilterBar<_RepairFilter>(
-                                        value: _filter,
-                                        onChanged: (next) =>
-                                            setState(() => _filter = next),
-                                        items: [
-                                          for (final f in _RepairFilter.values)
-                                            AppFilterItem(
-                                              value: f,
-                                              label: f.label,
-                                            ),
-                                        ],
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              ),
-                              SettingsSection(
-                                padTop: false,
-                                hasLeading: filteredRepairs.isNotEmpty,
-                                dividerIndent: filteredRepairs.isNotEmpty
-                                    ? 46
-                                    : null,
-                                children: [
-                                  if (snapshot.repairs.isEmpty)
-                                    const SettingsRow(
-                                      title: '暂无报修记录',
-                                      subtitle: '点击上方「我要报修」提交新工单',
-                                    )
-                                  else if (filteredRepairs.isEmpty)
-                                    SettingsRow(
-                                      title: '当前筛选下无报修',
-                                      trailing: AppButton(
-                                        label: '查看全部',
-                                        kind: AppButtonKind.quiet,
-                                        compact: true,
-                                        onPressed: () => setState(
-                                          () => _filter = _RepairFilter.all,
-                                        ),
-                                      ),
-                                    ),
-                                  for (final repair in filteredRepairs)
-                                    SettingsRow(
-                                      key: ValueKey('repair-${repair.id}'),
-                                      leading: _RepairStatusGlyph(
-                                        repair: repair,
-                                      ),
-                                      leadingSize: 34,
-                                      title: repair.projectTitle,
-                                      truncateTitle: true,
-                                      subtitleWidget: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            repair.content,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: AppTypography.body.copyWith(
-                                              fontSize: 13,
-                                              color: p.muted,
-                                              height: 1.4,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Row(
-                                            children: [
-                                              Icon(
-                                                AppIcons.location,
-                                                size: 12,
-                                                color: p.subtle,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Expanded(
-                                                child: Text(
-                                                  repair.areaLabel,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: AppTypography.caption
-                                                      .copyWith(
-                                                        color: p.subtle,
-                                                      ),
-                                                ),
-                                              ),
-                                              if (!narrow &&
-                                                  repair.logs.isNotEmpty &&
-                                                  repair
-                                                      .logs
-                                                      .first
-                                                      .time
-                                                      .isNotEmpty) ...[
-                                                const SizedBox(
-                                                  width: AppSpace.xs,
-                                                ),
-                                                Text(
-                                                  _shortTime(
-                                                    repair.logs.first.time,
-                                                  ),
-                                                  style: AppTypography.caption
-                                                      .copyWith(
-                                                        color: p.subtle,
-                                                        fontFeatures: const [
-                                                          FontFeature.tabularFigures(),
-                                                        ],
-                                                      ),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                      trailing: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          AppStatusBadge(
-                                            repair.status,
-                                            tone: _repairTone(repair),
-                                          ),
-                                          const SizedBox(width: AppSpace.xs),
-                                          const Icon(AppIcons.right, size: 14),
-                                        ],
-                                      ),
-                                      onTap: () => AppPageRoutes.push(
-                                        context,
-                                        LogisticsRepairPage(repair: repair),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              if (snapshot.repairs.length < snapshot.total)
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    top: AppSpace.sm,
-                                  ),
-                                  child: Align(
-                                    alignment: Alignment.center,
-                                    child: AppButton(
-                                      label: '加载更多报修',
-                                      kind: AppButtonKind.quiet,
-                                      busy: notifier.updating,
-                                      onPressed: () =>
-                                          notifier.refresh(more: true),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          );
-
-                          final messagesSection = Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: AppSpace.sm,
-                                ),
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minHeight: 36,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Text(
-                                        '最近消息',
+                                      child: Text(
+                                        '暂时无法读取后勤数据',
                                         style: AppTypography.sectionTitle
                                             .copyWith(color: p.ink),
                                       ),
-                                      if (unreadCount > 0) ...[
-                                        const SizedBox(width: AppSpace.xs),
-                                        AppStatusBadge(
-                                          '$unreadCount 条未读',
-                                          tone: AppStatusTone.accent,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: AppSpace.sm),
+                                Text(
+                                  error is FormatException
+                                      ? error.message
+                                      : '请稍后重试，或重新登录所选账号',
+                                  style: AppTypography.body.copyWith(
+                                    color: p.muted,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpace.md),
+                                AppButton(
+                                  label: '重试',
+                                  kind: AppButtonKind.secondary,
+                                  compact: desktop,
+                                  onPressed: () => notifier!.refresh(),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      data: (snapshot) {
+                        final activeCount = snapshot.repairs
+                            .where((r) => !r.completed)
+                            .length;
+                        final pendingEvalCount = snapshot.repairs
+                            .where((r) => r.completed && !r.evaluated)
+                            .length;
+                        final unreadCount = snapshot.messages
+                            .where((m) => m.unread)
+                            .length;
+                        final stale =
+                            DateTime.now().difference(snapshot.fetchedAt) >=
+                            const Duration(minutes: 5);
+                        final canFilter = snapshot.repairs.length > 1;
+                        final filteredRepairs = snapshot.repairs
+                            .where(_filter.matches)
+                            .toList();
+
+                        final heroHeadline = pendingEvalCount > 0
+                            ? '有 $pendingEvalCount 条报修待评价'
+                            : activeCount > 0
+                            ? '$activeCount 条报修正在处理'
+                            : snapshot.total > 0
+                            ? '报修均已处理完成'
+                            : '校园后勤服务';
+                        final heroSubtitle = notifier!.warning != null
+                            ? '${notifier.warning}，显示上次读取的数据'
+                            : stale
+                            ? '上次更新 ${_date(snapshot.fetchedAt)}'
+                            : unreadCount > 0
+                            ? '$unreadCount 条未读后勤消息'
+                            : '在线报修、进度追踪与意见反馈';
+
+                        void toggleFilter(_RepairFilter target) {
+                          if (!canFilter) return;
+                          setState(() {
+                            _filter = _filter == target
+                                ? _RepairFilter.all
+                                : target;
+                          });
+                        }
+
+                        final heroCard = AppGlassSurface(
+                          hero: true,
+                          blur: 0,
+                          opacity: 1,
+                          padding: EdgeInsets.all(
+                            narrow
+                                ? AppSpace.md
+                                : desktop
+                                ? AppSpace.lg
+                                : AppSpace.md,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  AppServiceSymbol(
+                                    icon: AppIcons.serviceLogistics,
+                                    tone: AppServiceTone.amber,
+                                    size: narrow ? 40 : 44,
+                                  ),
+                                  const SizedBox(width: AppSpace.sm),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          heroHeadline,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style:
+                                              (narrow
+                                                      ? AppTypography.listTitle
+                                                      : AppTypography
+                                                            .sheetTitle)
+                                                  .copyWith(color: p.ink),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          heroSubtitle,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTypography.caption.copyWith(
+                                            color: notifier.warning != null
+                                                ? p.warning
+                                                : p.muted,
+                                          ),
                                         ),
                                       ],
-                                    ],
+                                    ),
+                                  ),
+                                  if (wide) ...[
+                                    const SizedBox(width: AppSpace.md),
+                                    AppButton(
+                                      label: '我要报修',
+                                      icon: AppIcons.add,
+                                      compact: true,
+                                      onPressed: openRepairForm,
+                                    ),
+                                    const SizedBox(width: AppSpace.xs),
+                                    AppButton(
+                                      label: '意见反馈',
+                                      kind: AppButtonKind.secondary,
+                                      compact: true,
+                                      onPressed: openFeedbackForm,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: AppSpace.md),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _LogisticsMetricTile(
+                                      label: '处理中',
+                                      value: '$activeCount',
+                                      compact: narrow,
+                                      selected:
+                                          canFilter &&
+                                          _filter == _RepairFilter.active,
+                                      valueColor: activeCount > 0
+                                          ? p.dataAccent
+                                          : p.ink,
+                                      accentDot: activeCount > 0
+                                          ? p.dataAccent
+                                          : null,
+                                      onTap: canFilter
+                                          ? () =>
+                                                toggleFilter(_RepairFilter.active)
+                                          : null,
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: narrow ? AppSpace.xs : AppSpace.sm,
+                                  ),
+                                  Expanded(
+                                    child: _LogisticsMetricTile(
+                                      label: '待我评价',
+                                      value: '$pendingEvalCount',
+                                      compact: narrow,
+                                      selected:
+                                          canFilter &&
+                                          _filter == _RepairFilter.pendingEval,
+                                      valueColor: pendingEvalCount > 0
+                                          ? p.warning
+                                          : p.ink,
+                                      accentDot: pendingEvalCount > 0
+                                          ? p.warning
+                                          : null,
+                                      onTap: canFilter
+                                          ? () => toggleFilter(
+                                              _RepairFilter.pendingEval,
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: narrow ? AppSpace.xs : AppSpace.sm,
+                                  ),
+                                  Expanded(
+                                    child: _LogisticsMetricTile(
+                                      label: '总报修',
+                                      value: '${snapshot.total}',
+                                      compact: narrow,
+                                      selected:
+                                          canFilter &&
+                                          _filter == _RepairFilter.all,
+                                      onTap: canFilter
+                                          ? () => setState(
+                                              () => _filter = _RepairFilter.all,
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (!wide) ...[
+                                const SizedBox(height: AppSpace.md),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: AppButton(
+                                        label: '我要报修',
+                                        icon: AppIcons.add,
+                                        onPressed: openRepairForm,
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpace.sm),
+                                    Expanded(
+                                      child: AppButton(
+                                        label: '意见反馈',
+                                        kind: AppButtonKind.secondary,
+                                        onPressed: openFeedbackForm,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+
+                        final quickServiceTiles = narrow
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _LogisticsQuickTile(
+                                    glyph: AppSettingsGlyphKind.bell,
+                                    title: '全部消息',
+                                    subtitle: unreadCount > 0
+                                        ? '$unreadCount 条未读通知'
+                                        : '进度与服务提醒',
+                                    highlight: unreadCount > 0,
+                                    onTap: openMessages,
+                                  ),
+                                  const SizedBox(height: AppSpace.xs),
+                                  _LogisticsQuickTile(
+                                    glyph: AppSettingsGlyphKind.fileText,
+                                    title: '我的反馈',
+                                    subtitle: '建议与部门回复',
+                                    onTap: openFeedbacks,
+                                  ),
+                                ],
+                              )
+                            : Row(
+                                children: [
+                                  Expanded(
+                                    child: _LogisticsQuickTile(
+                                      glyph: AppSettingsGlyphKind.bell,
+                                      title: '全部消息',
+                                      subtitle: unreadCount > 0
+                                          ? '$unreadCount 条未读通知'
+                                          : '进度与服务提醒',
+                                      highlight: unreadCount > 0,
+                                      onTap: openMessages,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpace.sm),
+                                  Expanded(
+                                    child: _LogisticsQuickTile(
+                                      glyph: AppSettingsGlyphKind.fileText,
+                                      title: '我的反馈',
+                                      subtitle: '建议与部门回复',
+                                      onTap: openFeedbacks,
+                                    ),
+                                  ),
+                                ],
+                              );
+
+                        final filterControl = canFilter
+                            ? AppSegmentedControl<_RepairFilter>(
+                                value: _filter,
+                                compact: desktop,
+                                expanded: !desktop,
+                                trackOnTouch: true,
+                                onChanged: (next) =>
+                                    setState(() => _filter = next),
+                                segments: [
+                                  for (final f in _RepairFilter.values)
+                                    AppSegment(value: f, label: f.label),
+                                ],
+                              )
+                            : null;
+
+                        final repairsSection = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpace.sm,
+                              ),
+                              child: desktop
+                                  ? ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 36,
+                                      ),
+                                      child: Wrap(
+                                        spacing: AppSpace.sm,
+                                        runSpacing: AppSpace.xs,
+                                        alignment: WrapAlignment.spaceBetween,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          _SectionTitleWithCount(
+                                            title: '我的报修',
+                                            countLabel: snapshot.total > 0
+                                                ? (snapshot.repairs.length <
+                                                          snapshot.total
+                                                      ? '${snapshot.repairs.length}/${snapshot.total}'
+                                                      : '${snapshot.total}')
+                                                : null,
+                                          ),
+                                          ?filterControl,
+                                        ],
+                                      ),
+                                    )
+                                  : Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        _SectionTitleWithCount(
+                                          title: '我的报修',
+                                          countLabel: snapshot.total > 0
+                                              ? (snapshot.repairs.length <
+                                                        snapshot.total
+                                                    ? '${snapshot.repairs.length}/${snapshot.total}'
+                                                    : '${snapshot.total}')
+                                              : null,
+                                        ),
+                                        if (filterControl != null) ...[
+                                          const SizedBox(height: AppSpace.sm),
+                                          filterControl,
+                                        ],
+                                      ],
+                                    ),
+                            ),
+                            if (snapshot.repairs.isEmpty)
+                              _LogisticsEmptyCard(
+                                glyph: AppSettingsGlyphKind.wrench,
+                                title: '暂无报修记录',
+                                subtitle: '点击上方「我要报修」提交新工单',
+                              )
+                            else if (filteredRepairs.isEmpty)
+                              _LogisticsEmptyCard(
+                                glyph: AppSettingsGlyphKind.wrench,
+                                title: '当前筛选下无报修',
+                                subtitle: '切换筛选或查看全部报修记录',
+                                action: AppButton(
+                                  label: '查看全部',
+                                  kind: AppButtonKind.secondary,
+                                  compact: true,
+                                  onPressed: () => setState(
+                                    () => _filter = _RepairFilter.all,
+                                  ),
+                                ),
+                              )
+                            else
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i < filteredRepairs.length;
+                                    i++
+                                  ) ...[
+                                    if (i > 0)
+                                      const SizedBox(height: AppSpace.sm),
+                                    _RepairOrderCard(
+                                      key: ValueKey(
+                                        'repair-${filteredRepairs[i].id}',
+                                      ),
+                                      repair: filteredRepairs[i],
+                                      narrow: narrow,
+                                      onTap: () => AppPageRoutes.push(
+                                        context,
+                                        LogisticsRepairPage(
+                                          repair: filteredRepairs[i],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            if (snapshot.repairs.length < snapshot.total)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpace.md,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.center,
+                                  child: AppButton(
+                                    label: '加载更多报修',
+                                    kind: AppButtonKind.secondary,
+                                    compact: desktop,
+                                    busy: notifier.updating,
+                                    onPressed: () =>
+                                        notifier.refresh(more: true),
                                   ),
                                 ),
                               ),
-                              SettingsSection(
-                                padTop: false,
-                                hasLeading: false,
+                          ],
+                        );
+
+                        final messagesSection = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpace.sm,
+                              ),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 36,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      '最近消息',
+                                      style: AppTypography.sectionTitle
+                                          .copyWith(color: p.ink),
+                                    ),
+                                    if (unreadCount > 0) ...[
+                                      const SizedBox(width: AppSpace.xs),
+                                      AppStatusBadge(
+                                        '$unreadCount 条未读',
+                                        tone: AppStatusTone.accent,
+                                        pill: true,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (snapshot.messages.isEmpty)
+                              const _LogisticsEmptyCard(
+                                glyph: AppSettingsGlyphKind.bell,
+                                title: '暂无后勤消息',
+                                subtitle: '报修进度与系统通知会显示在这里',
+                              )
+                            else
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  if (snapshot.messages.isEmpty)
-                                    const SettingsRow(title: '暂无后勤消息'),
-                                  for (final message in snapshot.messages)
-                                    SettingsRow(
-                                      title: message.title,
-                                      truncateTitle: true,
-                                      subtitleWidget: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            message.content,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: AppTypography.body.copyWith(
-                                              fontSize: 13,
-                                              color: p.muted,
-                                              height: 1.4,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            message.time,
-                                            style: AppTypography.caption
-                                                .copyWith(
-                                                  color: p.subtle,
-                                                  fontFeatures: const [
-                                                    FontFeature.tabularFigures(),
-                                                  ],
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                      trailing: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (message.unread) ...[
-                                            const AppStatusBadge(
-                                              '未读',
-                                              tone: AppStatusTone.accent,
-                                            ),
-                                            const SizedBox(width: AppSpace.xs),
-                                          ],
-                                          const Icon(AppIcons.right, size: 14),
-                                        ],
-                                      ),
+                                  for (
+                                    var i = 0;
+                                    i < snapshot.messages.length;
+                                    i++
+                                  ) ...[
+                                    if (i > 0)
+                                      const SizedBox(height: AppSpace.sm),
+                                    _LogisticsMessageCard(
+                                      message: snapshot.messages[i],
                                       onTap: () => AppPageRoutes.push<void>(
                                         context,
-                                        LogisticsMessagePage(message: message),
+                                        LogisticsMessagePage(
+                                          message: snapshot.messages[i],
+                                        ),
                                       ),
                                     ),
+                                  ],
                                 ],
                               ),
-                            ],
-                          );
+                          ],
+                        );
 
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              heroCard,
-                              SizedBox(
-                                height: desktop ? AppSpace.xl : AppSpace.lg,
-                              ),
-                              if (wide)
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(flex: 3, child: repairsSection),
-                                    const SizedBox(width: AppSpace.lg),
-                                    Expanded(flex: 2, child: messagesSection),
-                                  ],
-                                )
-                              else ...[
-                                repairsSection,
-                                const SizedBox(height: AppSpace.xl),
-                                messagesSection,
-                              ],
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            heroCard,
+                            SizedBox(
+                              height: desktop ? AppSpace.lg : AppSpace.md,
+                            ),
+                            if (wide)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(flex: 3, child: repairsSection),
+                                  const SizedBox(width: AppSpace.lg),
+                                  Expanded(
+                                    flex: 2,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        quickServiceTiles,
+                                        const SizedBox(height: AppSpace.lg),
+                                        messagesSection,
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else ...[
+                              quickServiceTiles,
+                              const SizedBox(height: AppSpace.lg),
+                              repairsSection,
+                              const SizedBox(height: AppSpace.xl),
+                              messagesSection,
                             ],
-                          );
-                        },
-                      ),
-                    ],
-                  );
-                },
-              ),
-            );
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                );
+              },
+            ),
+          );
     final refreshableBody =
         useTouch && notifier != null && identity.userId != null
         ? AppPullToRefresh(
@@ -747,54 +808,473 @@ class _LogisticsPageState extends ConsumerState<LogisticsPage>
   }
 }
 
+class _SectionTitleWithCount extends StatelessWidget {
+  const _SectionTitleWithCount({required this.title, this.countLabel});
+
+  final String title;
+  final String? countLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(title, style: AppTypography.sectionTitle.copyWith(color: p.ink)),
+        if (countLabel != null) ...[
+          const SizedBox(width: AppSpace.xs),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: p.pillMuted,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              border: Border.all(color: p.badgeRim),
+            ),
+            child: Text(
+              countLabel!,
+              style: AppTypography.tabular(
+                AppTypography.caption.copyWith(
+                  color: p.muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _LogisticsMetricTile extends StatelessWidget {
   const _LogisticsMetricTile({
     required this.label,
     required this.value,
     this.compact = false,
+    this.selected = false,
     this.valueColor,
+    this.accentDot,
+    this.onTap,
   });
 
   final String label, value;
   final bool compact;
+  final bool selected;
   final Color? valueColor;
+  final Color? accentDot;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    return Container(
+    final child = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption.copyWith(
+                  color: selected ? p.primary : p.muted,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ),
+            if (accentDot != null)
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: accentDot,
+                  shape: BoxShape.circle,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.xxs),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.tabular(
+            (compact ? AppTypography.sheetTitle : AppTypography.cardTitle)
+                .copyWith(color: valueColor ?? p.ink),
+          ),
+        ),
+      ],
+    );
+    return AppHoverSurface(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadii.subWell),
+      backgroundColor: selected ? p.accentSoft : p.subWell,
+      borderColor: selected ? p.accentRim : p.subWellRim,
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 10 : 14,
         vertical: compact ? 10 : 12,
       ),
-      decoration: BoxDecoration(
-        color: p.subWell,
-        borderRadius: BorderRadius.circular(AppRadii.subWell),
-        border: Border.all(color: p.subWellRim),
+      child: child,
+    );
+  }
+}
+
+class _LogisticsQuickTile extends StatelessWidget {
+  const _LogisticsQuickTile({
+    required this.glyph,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.highlight = false,
+  });
+
+  final AppSettingsGlyphKind glyph;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return AppHoverSurface(
+      onTap: onTap,
+      backgroundColor: p.surface,
+      borderColor: highlight ? p.accentRim : p.surfaceBorder,
+      borderRadius: BorderRadius.circular(AppRadii.card),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.sm,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.caption.copyWith(color: p.muted),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: valueColor ?? p.ink,
-              fontSize: compact ? 18 : 22,
-              height: 1.2,
-              fontWeight: FontWeight.w600,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: highlight ? p.accentSoft : p.insetSurface,
+              borderRadius: BorderRadius.circular(AppRadii.control),
+              border: Border.all(color: highlight ? p.accentRim : p.border),
+            ),
+            child: AppSettingsGlyph(
+              glyph,
+              size: 17,
+              color: highlight ? p.primary : p.muted,
             ),
           ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.listTitle.copyWith(color: p.ink),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption.copyWith(
+                    color: highlight ? p.primary : p.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          Icon(AppIcons.right, size: 14, color: p.subtle),
+        ],
+      ),
+    );
+  }
+}
+
+class _RepairOrderCard extends StatelessWidget {
+  const _RepairOrderCard({
+    super.key,
+    required this.repair,
+    required this.narrow,
+    required this.onTap,
+  });
+
+  final LogisticsRepair repair;
+  final bool narrow;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final time = repair.logs.isNotEmpty && repair.logs.first.time.isNotEmpty
+        ? _shortTime(repair.logs.first.time)
+        : '';
+    final location = repair.areaLabel.isNotEmpty
+        ? repair.areaLabel
+        : repair.address;
+
+    return AppHoverSurface(
+      onTap: onTap,
+      backgroundColor: p.surface,
+      borderColor: p.surfaceBorder,
+      borderRadius: BorderRadius.circular(AppRadii.card),
+      padding: EdgeInsets.all(narrow ? AppSpace.sm : AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              _RepairStatusGlyph(repair: repair),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppTruncatedText(
+                      repair.projectTitle,
+                      style: AppTypography.listTitle.copyWith(color: p.ink),
+                    ),
+                    if (!narrow && repair.department.isNotEmpty) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        repair.department,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption.copyWith(color: p.subtle),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              AppStatusBadge(
+                repair.status,
+                tone: _repairTone(repair),
+                pill: true,
+              ),
+              const SizedBox(width: AppSpace.xxs),
+              Icon(AppIcons.right, size: 14, color: p.subtle),
+            ],
+          ),
+          if (repair.content.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              repair.content,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.control.copyWith(
+                color: p.muted,
+                fontWeight: FontWeight.w400,
+                height: 1.45,
+              ),
+            ),
+          ],
+          if (location.isNotEmpty || time.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.sm),
+            Container(
+              padding: const EdgeInsets.only(top: AppSpace.xs),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: p.divider)),
+              ),
+              child: Row(
+                children: [
+                  if (location.isNotEmpty) ...[
+                    AppSettingsGlyph(
+                      AppSettingsGlyphKind.mapPin,
+                      size: 13,
+                      color: p.subtle,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        location,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption.copyWith(color: p.muted),
+                      ),
+                    ),
+                  ] else
+                    const Spacer(),
+                  if (!narrow && time.isNotEmpty) ...[
+                    const SizedBox(width: AppSpace.sm),
+                    AppSettingsGlyph(
+                      AppSettingsGlyphKind.clock,
+                      size: 13,
+                      color: p.subtle,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      time,
+                      style: AppTypography.tabular(
+                        AppTypography.caption.copyWith(color: p.subtle),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LogisticsMessageCard extends StatelessWidget {
+  const _LogisticsMessageCard({required this.message, required this.onTap});
+
+  final LogisticsMessage message;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final preview = logisticsPlainText(message.content);
+    return AppHoverSurface(
+      onTap: onTap,
+      backgroundColor: p.surface,
+      borderColor: message.unread ? p.accentRim : p.surfaceBorder,
+      borderRadius: BorderRadius.circular(AppRadii.card),
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (message.unread) ...[
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: p.primary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: AppSpace.xs),
+              ],
+              Expanded(
+                child: AppTruncatedText(
+                  message.title,
+                  style: AppTypography.listTitle.copyWith(color: p.ink),
+                ),
+              ),
+              if (message.unread) ...[
+                const SizedBox(width: AppSpace.xs),
+                const AppStatusBadge(
+                  '未读',
+                  tone: AppStatusTone.accent,
+                  pill: true,
+                ),
+              ],
+              const SizedBox(width: AppSpace.xxs),
+              Icon(AppIcons.right, size: 14, color: p.subtle),
+            ],
+          ),
+          if (preview.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              preview,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.control.copyWith(
+                color: p.muted,
+                fontWeight: FontWeight.w400,
+                height: 1.45,
+              ),
+            ),
+          ],
+          if (message.time.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xs),
+            Row(
+              children: [
+                AppSettingsGlyph(
+                  AppSettingsGlyphKind.clock,
+                  size: 12,
+                  color: p.subtle,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    message.time,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.tabular(
+                      AppTypography.caption.copyWith(color: p.subtle),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LogisticsEmptyCard extends StatelessWidget {
+  const _LogisticsEmptyCard({
+    required this.glyph,
+    required this.title,
+    this.subtitle,
+    this.action,
+  });
+
+  final AppSettingsGlyphKind glyph;
+  final String title;
+  final String? subtitle;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Panel(
+      outlined: true,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.xl,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: p.insetSurface,
+              borderRadius: BorderRadius.circular(AppRadii.subWell),
+              border: Border.all(color: p.border),
+            ),
+            child: AppSettingsGlyph(glyph, size: 19, color: p.muted),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: AppTypography.listTitle.copyWith(color: p.ink),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: AppSpace.xxs),
+            Text(
+              subtitle!,
+              textAlign: TextAlign.center,
+              style: AppTypography.caption.copyWith(color: p.muted),
+            ),
+          ],
+          if (action != null) ...[
+            const SizedBox(height: AppSpace.md),
+            action!,
+          ],
         ],
       ),
     );
@@ -826,18 +1306,19 @@ class _RepairStatusGlyph extends StatelessWidget {
     } else {
       style = (
         icon: AppIcons.serviceLogistics,
-        bg: p.insetSurface,
+        bg: p.warning.withValues(alpha: p.isDark ? .14 : .09),
         fg: p.warning,
-        rim: p.border,
+        rim: p.warning.withValues(alpha: p.isDark ? .24 : .18),
       );
     }
     return ExcludeSemantics(
       child: Container(
-        width: 34,
-        height: 34,
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: style.bg,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppRadii.control),
           border: Border.all(color: style.rim),
         ),
         child: Icon(style.icon, size: 17, color: style.fg),

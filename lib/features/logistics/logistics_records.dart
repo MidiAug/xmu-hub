@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
+import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/core/cache/feature_session_cache.dart';
@@ -92,11 +93,14 @@ class _LogisticsMessagesPageState extends ConsumerState<LogisticsMessagesPage>
       total: total,
     ));
   });
+
   @override
   Widget build(BuildContext context) {
     watchIdentity();
     final p = AppPalette.of(context);
+    final desktop = !AppDensity.isTouch(context);
     final useTouch = AppMobileUi.useTouchChrome(context);
+    final unreadCount = rows.where((r) => r.unread).length;
     final viewport = AppPageViewport(
       maxWidth: AppLayout.readingMaxWidth,
       builder: (context, insets) => ListView(
@@ -114,37 +118,77 @@ class _LogisticsMessagesPageState extends ConsumerState<LogisticsMessagesPage>
           if (rows.isEmpty && busy) const AppSkeletonList(),
           if (rows.isEmpty && !busy && error == null)
             const EmptyHint(icon: AppIcons.notification, title: '暂无后勤消息'),
-          if (rows.isNotEmpty)
-            SettingsSection(
-              padTop: false,
-              hasLeading: false,
-              children: [
-                for (final row in rows)
-                  SettingsRow(
-                    title: row.title,
-                    subtitle: row.time,
-                    trailing: row.unread
-                        ? const AppStatusBadge(
-                            '未读',
-                            tone: AppStatusTone.accent,
-                          )
-                        : Icon(AppIcons.right, size: 14, color: p.subtle),
-                    onTap: () async {
-                      await AppPageRoutes.push<void>(
-                        context,
-                        LogisticsMessagePage(message: row),
-                      );
-                      if (current) await load();
-                    },
-                  ),
-              ],
-            ),
+          if (rows.isNotEmpty) ...[
+            if (total > 0 || unreadCount > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                child: Row(
+                  children: [
+                    Text(
+                      '全部通知',
+                      style: AppTypography.sectionTitle.copyWith(color: p.ink),
+                    ),
+                    const SizedBox(width: AppSpace.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.pillMuted,
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                        border: Border.all(color: p.badgeRim),
+                      ),
+                      child: Text(
+                        rows.length < total
+                            ? '${rows.length}/$total'
+                            : '$total',
+                        style: AppTypography.tabular(
+                          AppTypography.caption.copyWith(
+                            color: p.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (unreadCount > 0) ...[
+                      const SizedBox(width: AppSpace.xs),
+                      AppStatusBadge(
+                        '$unreadCount 条未读',
+                        tone: AppStatusTone.accent,
+                        pill: true,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpace.sm),
+              _MessageRecordCard(
+                message: rows[i],
+                onTap: () async {
+                  await AppPageRoutes.push<void>(
+                    context,
+                    LogisticsMessagePage(message: rows[i]),
+                  );
+                  if (current) await load();
+                },
+              ),
+            ],
+          ],
           if (rows.length < total)
-            AppButton(
-              label: '加载更多消息',
-              kind: AppButtonKind.quiet,
-              busy: busy,
-              onPressed: () => load(more: true),
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.md),
+              child: Align(
+                alignment: Alignment.center,
+                child: AppButton(
+                  label: '加载更多消息',
+                  kind: AppButtonKind.secondary,
+                  compact: desktop,
+                  busy: busy,
+                  onPressed: () => load(more: true),
+                ),
+              ),
             ),
         ],
       ),
@@ -154,11 +198,111 @@ class _LogisticsMessagesPageState extends ConsumerState<LogisticsMessagesPage>
       actions: [if (!useTouch) AppRefreshButton(busy: busy, onRefresh: load)],
       body: useTouch
           ? AppPullToRefresh(
-              color: AppPalette.of(context).primary,
+              color: p.primary,
               onRefresh: load,
               child: viewport,
             )
           : viewport,
+    );
+  }
+}
+
+class _MessageRecordCard extends StatelessWidget {
+  const _MessageRecordCard({required this.message, required this.onTap});
+
+  final LogisticsMessage message;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final preview = logisticsPlainText(message.content);
+    return AppHoverSurface(
+      onTap: onTap,
+      backgroundColor: p.surface,
+      borderColor: message.unread ? p.accentRim : p.surfaceBorder,
+      borderRadius: BorderRadius.circular(AppRadii.card),
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: message.unread ? p.accentSoft : p.insetSurface,
+                  borderRadius: BorderRadius.circular(AppRadii.control),
+                  border: Border.all(
+                    color: message.unread ? p.accentRim : p.border,
+                  ),
+                ),
+                child: AppSettingsGlyph(
+                  AppSettingsGlyphKind.bell,
+                  size: 16,
+                  color: message.unread ? p.primary : p.muted,
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: AppTruncatedText(
+                  message.title,
+                  style: AppTypography.listTitle.copyWith(color: p.ink),
+                ),
+              ),
+              if (message.unread) ...[
+                const SizedBox(width: AppSpace.xs),
+                const AppStatusBadge(
+                  '未读',
+                  tone: AppStatusTone.accent,
+                  pill: true,
+                ),
+              ],
+              const SizedBox(width: AppSpace.xxs),
+              Icon(AppIcons.right, size: 14, color: p.subtle),
+            ],
+          ),
+          if (preview.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              preview,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.control.copyWith(
+                color: p.muted,
+                fontWeight: FontWeight.w400,
+                height: 1.45,
+              ),
+            ),
+          ],
+          if (message.time.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xs),
+            Row(
+              children: [
+                AppSettingsGlyph(
+                  AppSettingsGlyphKind.clock,
+                  size: 12,
+                  color: p.subtle,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    message.time,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.tabular(
+                      AppTypography.caption.copyWith(color: p.subtle),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -179,6 +323,7 @@ class _LogisticsMessagePageState extends ConsumerState<LogisticsMessagePage>
     watchIdentity();
     final p = AppPalette.of(context);
     final m = widget.message;
+    final isUnread = m.unread && !read;
     return SubpageScaffold(
       title: '消息详情',
       body: AppPageViewport(
@@ -187,24 +332,71 @@ class _LogisticsMessagePageState extends ConsumerState<LogisticsMessagePage>
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
             Panel(
+              lifted: true,
               outlined: true,
               padding: const EdgeInsets.all(AppSpace.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    m.title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: p.ink,
-                      height: 1.35,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  Text(
-                    m.time,
-                    style: AppTypography.tabular(
-                      AppTypography.caption.copyWith(color: p.muted),
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isUnread ? p.accentSoft : p.insetSurface,
+                          borderRadius: BorderRadius.circular(AppRadii.control),
+                          border: Border.all(
+                            color: isUnread ? p.accentRim : p.border,
+                          ),
+                        ),
+                        child: AppSettingsGlyph(
+                          AppSettingsGlyphKind.bell,
+                          size: 17,
+                          color: isUnread ? p.primary : p.muted,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              m.title,
+                              style: AppTypography.sheetTitle.copyWith(
+                                color: p.ink,
+                              ),
+                            ),
+                            if (m.time.isNotEmpty) ...[
+                              const SizedBox(height: AppSpace.xxs),
+                              Text(
+                                m.time,
+                                style: AppTypography.tabular(
+                                  AppTypography.caption.copyWith(
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.sm),
+                      if (read)
+                        const AppStatusBadge(
+                          '已读',
+                          tone: AppStatusTone.success,
+                          pill: true,
+                        )
+                      else if (m.unread)
+                        const AppStatusBadge(
+                          '未读',
+                          tone: AppStatusTone.accent,
+                          pill: true,
+                        ),
+                    ],
                   ),
                   const SizedBox(height: AppSpace.md),
                   Divider(height: 1, color: p.divider),
@@ -213,14 +405,14 @@ class _LogisticsMessagePageState extends ConsumerState<LogisticsMessagePage>
                     logisticsPlainText(m.content),
                     style: AppTypography.body.copyWith(
                       color: p.inkBody,
-                      height: 1.6,
+                      height: 1.65,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: AppSpace.lg),
-            if (m.unread && !read && m.id.isNotEmpty)
+            if (isUnread && m.id.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.lg),
               Align(
                 alignment: Alignment.centerLeft,
                 child: AppButton(
@@ -239,11 +431,7 @@ class _LogisticsMessagePageState extends ConsumerState<LogisticsMessagePage>
                   }),
                 ),
               ),
-            if (read)
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: AppStatusBadge('已读', tone: AppStatusTone.success),
-              ),
+            ],
             if (error != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.sm),
@@ -339,28 +527,57 @@ class _LogisticsFeedbackPageState extends ConsumerState<LogisticsFeedbackPage>
       total: total,
     ));
   });
+
   @override
   Widget build(BuildContext context) {
     watchIdentity();
+    final p = AppPalette.of(context);
+    final desktop = !AppDensity.isTouch(context);
     final useTouch = AppMobileUi.useTouchChrome(context);
     final viewport = AppPageViewport(
       maxWidth: AppLayout.readingMaxWidth,
       builder: (context, insets) => ListView(
         padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: AppButton(
-              label: '新建反馈',
-              icon: AppIcons.add,
-              onPressed: () async {
-                await AppPageRoutes.push<bool>(
-                  context,
-                  const LogisticsFeedbackForm(),
-                );
-                if (current) await load();
-              },
-            ),
+          Row(
+            children: [
+              AppButton(
+                label: '新建反馈',
+                icon: AppIcons.add,
+                compact: desktop,
+                onPressed: () async {
+                  await AppPageRoutes.push<bool>(
+                    context,
+                    const LogisticsFeedbackForm(),
+                  );
+                  if (current) await load();
+                },
+              ),
+              const Spacer(),
+              if (total > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.pillMuted,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                    border: Border.all(color: p.badgeRim),
+                  ),
+                  child: Text(
+                    rows.length < total
+                        ? '已加载 ${rows.length}/$total'
+                        : '共 $total 条',
+                    style: AppTypography.tabular(
+                      AppTypography.caption.copyWith(
+                        color: p.muted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: AppSpace.lg),
           if (error != null)
@@ -376,35 +593,32 @@ class _LogisticsFeedbackPageState extends ConsumerState<LogisticsFeedbackPage>
           if (rows.isEmpty && !busy && error == null)
             const EmptyHint(icon: AppIcons.document, title: '暂无反馈记录'),
           if (rows.isNotEmpty)
-            SettingsSection(
-              padTop: false,
-              hasLeading: false,
-              children: [
-                for (final row in rows)
-                  SettingsRow(
-                    title: row.title,
-                    subtitle: '${row.type}\n${row.scope}',
-                    trailing: row.deleted
-                        ? const AppStatusBadge('已删除')
-                        : row.replies > 0
-                        ? AppStatusBadge('${row.replies}条回复')
-                        : null,
-                    onTap: () async {
-                      await AppPageRoutes.push<void>(
-                        context,
-                        LogisticsFeedbackDetailPage(feedback: row),
-                      );
-                      if (current) await load();
-                    },
-                  ),
-              ],
-            ),
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpace.sm),
+              _FeedbackRecordCard(
+                feedback: rows[i],
+                onTap: () async {
+                  await AppPageRoutes.push<void>(
+                    context,
+                    LogisticsFeedbackDetailPage(feedback: rows[i]),
+                  );
+                  if (current) await load();
+                },
+              ),
+            ],
           if (rows.length < total)
-            AppButton(
-              label: '加载更多反馈',
-              kind: AppButtonKind.quiet,
-              busy: busy,
-              onPressed: () => load(more: true),
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.md),
+              child: Align(
+                alignment: Alignment.center,
+                child: AppButton(
+                  label: '加载更多反馈',
+                  kind: AppButtonKind.secondary,
+                  compact: desktop,
+                  busy: busy,
+                  onPressed: () => load(more: true),
+                ),
+              ),
             ),
         ],
       ),
@@ -414,11 +628,141 @@ class _LogisticsFeedbackPageState extends ConsumerState<LogisticsFeedbackPage>
       actions: [if (!useTouch) AppRefreshButton(busy: busy, onRefresh: load)],
       body: useTouch
           ? AppPullToRefresh(
-              color: AppPalette.of(context).primary,
+              color: p.primary,
               onRefresh: load,
               child: viewport,
             )
           : viewport,
+    );
+  }
+}
+
+class _FeedbackRecordCard extends StatelessWidget {
+  const _FeedbackRecordCard({required this.feedback, required this.onTap});
+
+  final LogisticsFeedback feedback;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return AppHoverSurface(
+      onTap: onTap,
+      backgroundColor: p.surface,
+      borderColor: p.surfaceBorder,
+      borderRadius: BorderRadius.circular(AppRadii.card),
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: AppTruncatedText(
+                  feedback.title,
+                  style: AppTypography.listTitle.copyWith(color: p.ink),
+                ),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              if (feedback.deleted)
+                const AppStatusBadge(
+                  '已删除',
+                  tone: AppStatusTone.neutral,
+                  pill: true,
+                )
+              else if (feedback.replies > 0)
+                AppStatusBadge(
+                  '${feedback.replies}条回复',
+                  tone: AppStatusTone.success,
+                  pill: true,
+                ),
+              const SizedBox(width: AppSpace.xxs),
+              Icon(AppIcons.right, size: 14, color: p.subtle),
+            ],
+          ),
+          if (feedback.content.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              feedback.content,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.control.copyWith(
+                color: p.muted,
+                fontWeight: FontWeight.w400,
+                height: 1.45,
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpace.sm),
+          Container(
+            padding: const EdgeInsets.only(top: AppSpace.xs),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: p.divider)),
+            ),
+            child: Wrap(
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.xxs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (feedback.type.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.insetSurface,
+                      borderRadius: BorderRadius.circular(AppRadii.xs),
+                      border: Border.all(color: p.border),
+                    ),
+                    child: Text(
+                      feedback.type,
+                      style: AppTypography.caption.copyWith(
+                        color: p.muted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                if (feedback.scope.isNotEmpty)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppSettingsGlyph(
+                        AppSettingsGlyphKind.building,
+                        size: 13,
+                        color: p.subtle,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        feedback.scope,
+                        style: AppTypography.caption.copyWith(color: p.muted),
+                      ),
+                    ],
+                  ),
+                if (feedback.time.isNotEmpty)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppSettingsGlyph(
+                        AppSettingsGlyphKind.clock,
+                        size: 12,
+                        color: p.subtle,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        feedback.time,
+                        style: AppTypography.tabular(
+                          AppTypography.caption.copyWith(color: p.subtle),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -502,29 +846,77 @@ class _LogisticsFeedbackDetailPageState
           padding: insets + EdgeInsets.all(AppSpace.pageXOf(context)),
           children: [
             Panel(
+              lifted: true,
               outlined: true,
               padding: const EdgeInsets.all(AppSpace.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    f.title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: p.ink,
-                      height: 1.35,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  if (f.deleted)
-                    const AppStatusBadge('已删除', tone: AppStatusTone.neutral)
-                  else
-                    Text(
-                      '${f.type}\n${f.scope}',
-                      style: AppTypography.caption.copyWith(
-                        color: p.muted,
-                        height: 1.45,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          f.title,
+                          style: AppTypography.sheetTitle.copyWith(
+                            color: p.ink,
+                          ),
+                        ),
                       ),
+                      if (f.deleted) ...[
+                        const SizedBox(width: AppSpace.sm),
+                        const AppStatusBadge(
+                          '已删除',
+                          tone: AppStatusTone.neutral,
+                          pill: true,
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (!f.deleted &&
+                      (f.type.isNotEmpty ||
+                          f.scope.isNotEmpty ||
+                          f.time.isNotEmpty)) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    Wrap(
+                      spacing: AppSpace.sm,
+                      runSpacing: AppSpace.xxs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (f.type.isNotEmpty)
+                          AppStatusBadge(
+                            f.type,
+                            tone: AppStatusTone.accent,
+                            pill: true,
+                          ),
+                        if (f.scope.isNotEmpty)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AppSettingsGlyph(
+                                AppSettingsGlyphKind.building,
+                                size: 13,
+                                color: p.subtle,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                f.scope,
+                                style: AppTypography.caption.copyWith(
+                                  color: p.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        if (f.time.isNotEmpty)
+                          Text(
+                            f.time,
+                            style: AppTypography.tabular(
+                              AppTypography.caption.copyWith(color: p.subtle),
+                            ),
+                          ),
+                      ],
                     ),
+                  ],
                   const SizedBox(height: AppSpace.md),
                   Divider(height: 1, color: p.divider),
                   const SizedBox(height: AppSpace.md),
@@ -532,7 +924,7 @@ class _LogisticsFeedbackDetailPageState
                     f.content,
                     style: AppTypography.body.copyWith(
                       color: p.inkBody,
-                      height: 1.6,
+                      height: 1.65,
                     ),
                   ),
                   if (f.images.isNotEmpty) ...[
@@ -542,38 +934,70 @@ class _LogisticsFeedbackDetailPageState
                 ],
               ),
             ),
-            if (replies.isNotEmpty)
-              SettingsSection(
-                header: '部门回复',
-                hasLeading: false,
-                children: [
-                  for (final r in replies)
-                    SettingsRow(
-                      title: logisticsPlainText(r['replyUserName'] ?? '服务部门'),
-                      subtitleWidget: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+            if (replies.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.lg),
+              const AppSectionHeading(child: Text('部门回复')),
+              for (var i = 0; i < replies.length; i++) ...[
+                if (i > 0) const SizedBox(height: AppSpace.sm),
+                Panel(
+                  lifted: true,
+                  outlined: true,
+                  padding: const EdgeInsets.all(AppSpace.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          SelectableText(
-                            logisticsPlainText(r['content']),
-                            style: AppTypography.body.copyWith(
-                              color: p.inkBody,
-                              height: 1.55,
+                          Container(
+                            width: 28,
+                            height: 28,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: p.successSurface,
+                              borderRadius: BorderRadius.circular(AppRadii.sm),
+                              border: Border.all(color: p.successRim),
+                            ),
+                            child: AppSettingsGlyph(
+                              AppSettingsGlyphKind.shieldCheck,
+                              size: 15,
+                              color: p.success,
                             ),
                           ),
-                          if ('${r['createTime'] ?? ''}'.trim().isNotEmpty) ...[
-                            const SizedBox(height: AppSpace.xs),
-                            Text(
-                              '${r['createTime'] ?? ''}'.trim(),
-                              style: AppTypography.tabular(
-                                AppTypography.caption.copyWith(color: p.muted),
+                          const SizedBox(width: AppSpace.xs),
+                          Expanded(
+                            child: Text(
+                              logisticsPlainText(
+                                replies[i]['replyUserName'] ?? '服务部门',
+                              ),
+                              style: AppTypography.listTitle.copyWith(
+                                color: p.ink,
                               ),
                             ),
-                          ],
+                          ),
+                          if ('${replies[i]['createTime'] ?? ''}'
+                              .trim()
+                              .isNotEmpty)
+                            Text(
+                              '${replies[i]['createTime'] ?? ''}'.trim(),
+                              style: AppTypography.tabular(
+                                AppTypography.caption.copyWith(color: p.subtle),
+                              ),
+                            ),
                         ],
                       ),
-                    ),
-                ],
-              ),
+                      const SizedBox(height: AppSpace.sm),
+                      SelectableText(
+                        logisticsPlainText(replies[i]['content']),
+                        style: AppTypography.body.copyWith(
+                          color: p.inkBody,
+                          height: 1.6,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
             if (busy)
               const Padding(
                 padding: EdgeInsets.only(top: AppSpace.md),

@@ -12,9 +12,18 @@ import 'campus_card_cashier.dart';
 import 'electricity_provider.dart';
 
 class CampusCardPaymentPage extends ConsumerStatefulWidget {
-  const CampusCardPaymentPage({super.key, this.room, this.roomKind});
+  const CampusCardPaymentPage({
+    super.key,
+    this.room,
+    this.roomKind,
+    this.roomResolver,
+  });
   final CardElectricRoom? room;
   final CardElectricRoomKind? roomKind;
+
+  /// Optional background resolver to map an anonymous electricity room to the
+  /// ecardpay payment room ID while the user enters the payment amount.
+  final Future<CardElectricRoom?> Function()? roomResolver;
   @override
   ConsumerState<CampusCardPaymentPage> createState() =>
       _CampusCardPaymentPageState();
@@ -25,6 +34,8 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
   final form = GlobalKey<FormState>();
   final amount = TextEditingController();
   CardPaymentOrder? order;
+  CardElectricRoom? _resolvedPayRoom;
+  Future<CardElectricRoom?>? _roomResolveFuture;
   bool uncertain = false;
   bool _awaitingCashierReturn = false;
 
@@ -32,6 +43,34 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.room != null && widget.roomResolver == null) {
+      _resolvedPayRoom = widget.room;
+    } else if (widget.roomResolver != null) {
+      _startRoomPreload();
+    }
+  }
+
+  void _startRoomPreload() {
+    final resolver = widget.roomResolver;
+    if (resolver == null) return;
+    final future = resolver();
+    _roomResolveFuture = future;
+    unawaited(
+      future.then(
+        (resolved) {
+          if (!mounted || !current) return;
+          if (resolved != null) {
+            setState(() => _resolvedPayRoom = resolved);
+          }
+        },
+        onError: (_) {
+          // Clear failed future so tapping Pay retries cleanly and shows error.
+          if (identical(_roomResolveFuture, future)) {
+            _roomResolveFuture = null;
+          }
+        },
+      ),
+    );
   }
 
   @override
@@ -91,13 +130,30 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
     await perform(() async {
       try {
         if (order == null) {
-          final room = widget.room;
+          CardElectricRoom? payRoom = _resolvedPayRoom ?? widget.room;
+          if (widget.room != null &&
+              _resolvedPayRoom == null &&
+              widget.roomResolver != null) {
+            try {
+              final inFlight = _roomResolveFuture ?? widget.roomResolver!();
+              _roomResolveFuture = inFlight;
+              payRoom = await inFlight;
+              if (!mounted || !current) return;
+              if (payRoom == null) {
+                throw const CampusCardException('当前仅电费查询可用，缴费服务暂不可用');
+              }
+              _resolvedPayRoom = payRoom;
+            } catch (_) {
+              _roomResolveFuture = null;
+              throw const CampusCardException('当前仅电费查询可用，缴费服务暂不可用');
+            }
+          }
           final created = await ref
               .read(campusCardInfoProvider.notifier)
               .run(
-                (c) => room == null
+                (c) => payRoom == null
                     ? c.recharge(cents!)
-                    : c.payElectricity(room, cents!, verifyRoom: false),
+                    : c.payElectricity(payRoom, cents!, verifyRoom: false),
               );
           if (!mounted || !current) return;
           order = created;

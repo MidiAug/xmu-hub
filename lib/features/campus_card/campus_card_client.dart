@@ -21,7 +21,9 @@ class _SessionRejected implements Exception {}
 class CampusCardClient {
   CampusCardClient(Dio dio, {RateLimiter? limiter})
     : _dio = dio,
-      limiter = limiter ?? RateLimiter() {
+      limiter =
+          limiter ??
+          RateLimiter(minInterval: const Duration(milliseconds: 80)) {
     _dio.interceptors.add(CookieManager(_cookies));
     _dio.options.connectTimeout = const Duration(seconds: 12);
     _dio.options.receiveTimeout = const Duration(seconds: 15);

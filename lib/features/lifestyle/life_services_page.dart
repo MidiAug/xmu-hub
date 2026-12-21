@@ -177,8 +177,9 @@ class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
           ),
           Divider(height: 24, thickness: 1, color: palette.divider),
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
+              Flexible(
                 child: Text(
                   !canPay
                       ? '请在手机端充值'
@@ -200,6 +201,7 @@ class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
                     '上次核对 ${notifier.fetchedAt!.toLocal().toString().substring(5, 16)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
                     style: AppTypography.caption.copyWith(
                       color: palette.subtle,
                       fontFeatures: const [FontFeature.tabularFigures()],

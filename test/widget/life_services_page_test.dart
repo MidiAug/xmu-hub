@@ -269,8 +269,10 @@ void main() {
     expect(client.fetchCount, 0);
     await press(tester, find.text('返回看板'));
     await press(tester, find.text('充值'));
+    expect(find.byType(CampusCardPaymentPage), findsOneWidget);
+    await fill(tester, '金额（元）', '20');
+    await press(tester, find.widgetWithText(AppButton, '前往支付宝'));
     expect(find.textContaining('缴费服务暂不可用'), findsOneWidget);
-    expect(find.textContaining('42.50'), findsOneWidget);
     expect(client.writes, isEmpty);
   });
 

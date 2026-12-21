@@ -2,6 +2,7 @@
 # Direct file reads still work cleanly.
 docs/history/
 docs/tasks/
+docs/spec/plans/
 artifacts/
 reference/
 build/

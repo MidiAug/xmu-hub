@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:xmu_hub/core/config/app_capabilities.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
 import 'lecture_models.dart';
@@ -19,7 +18,7 @@ class LectureClient {
   LectureClient({
     Dio? dio,
     RateLimiter? limiter,
-    this.allowPlaintext = !kPublicCampusEdition,
+    this.allowPlaintext = false,
   }) : dio = dio ?? Dio(),
        limiter = limiter ?? RateLimiter() {
     this.dio.options.connectTimeout = const Duration(seconds: 15);

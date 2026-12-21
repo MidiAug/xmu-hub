@@ -1,9 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-const bool kPublicCampusEdition = bool.fromEnvironment(
-  'XMU_PUBLIC_EDITION',
-  defaultValue: true,
-);
+const bool _hasExplicitPublicFlag = bool.hasEnvironment('XMU_PUBLIC_EDITION');
+
+/// Public releases default to [AppCapabilities.publicCampus]; local Debug
+/// builds enable [AppCapabilities.internalFull] unless `XMU_PUBLIC_EDITION`
+/// is explicitly overridden via `--dart-define`.
+const bool kPublicCampusEdition = _hasExplicitPublicFlag
+    ? bool.fromEnvironment('XMU_PUBLIC_EDITION')
+    : !kDebugMode;
 
 class AppCapabilities {
   const AppCapabilities.publicCampus()

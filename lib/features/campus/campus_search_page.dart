@@ -157,14 +157,13 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
                 padding: EdgeInsets.fromLTRB(4, android ? 12 : 20, 4, 8),
                 child: Text(
                   label,
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: AppTypography.control.copyWith(
                     fontWeight: FontWeight.w600,
                     color: p.muted,
                   ),
                 ),
               ),
-              SettingsSection(padTop: false, dividerIndent: 62, children: rows),
+              SettingsSection(padTop: false, children: rows),
             ],
           );
     Widget entry(CampusSearchEntry e) => SettingsRow(
@@ -180,7 +179,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
               },
               size: 34,
             )
-          : Icon(e.icon, color: p.muted),
+          : AppSettingsGlyph(AppSettingsGlyphKind.globe, color: p.muted),
       title: q.isEmpty && e.title == '本学期课表' ? '课表' : e.title,
       minHeight: 56,
       subtitle: q.isEmpty ? null : e.description,
@@ -232,7 +231,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
                         padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
                         child: Text(
                           '搜索',
-                          style: TextStyle(
+                          style: AppTypography.pageTitle.copyWith(
                             fontSize: 22,
                             fontWeight: FontWeight.w500,
                             color: p.inkBody,
@@ -280,8 +279,8 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
                                     for (final item in homework.take(20))
                                       SettingsRow(
                                         truncateTitle: true,
-                                        leading: Icon(
-                                          AppIcons.homework,
+                                        leading: AppSettingsGlyph(
+                                          AppSettingsGlyphKind.fileText,
                                           color: p.inkBody,
                                         ),
                                         title: item.title,
@@ -302,8 +301,8 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
                                     for (final name in courses.take(20))
                                       SettingsRow(
                                         truncateTitle: true,
-                                        leading: Icon(
-                                          AppIcons.calendar,
+                                        leading: AppSettingsGlyph(
+                                          AppSettingsGlyphKind.calendar,
                                           color: p.inkBody,
                                         ),
                                         title: name,
@@ -335,8 +334,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
                                       child: Center(
                                         child: Text(
                                           '没有找到结果，试试功能名称或关键词',
-                                          style: TextStyle(
-                                            fontSize: 14,
+                                          style: AppTypography.body.copyWith(
                                             color: p.muted,
                                           ),
                                         ),
@@ -443,7 +441,10 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
           for (final item in homework.take(20))
             SettingsRow(
               truncateTitle: true,
-              leading: Icon(AppIcons.homework, color: p.muted),
+              leading: AppSettingsGlyph(
+                AppSettingsGlyphKind.fileText,
+                color: p.muted,
+              ),
               title: item.title,
               subtitle: item.courseName,
               subtitleMaxLines: 1,
@@ -459,7 +460,10 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
           for (final name in courses.take(20))
             SettingsRow(
               truncateTitle: true,
-              leading: Icon(AppIcons.calendar, color: p.muted),
+              leading: AppSettingsGlyph(
+                AppSettingsGlyphKind.calendar,
+                color: p.muted,
+              ),
               title: name,
               subtitle: '在课表中查看',
               trailing: const Icon(AppIcons.right, size: 18),
@@ -486,8 +490,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
             padding: const EdgeInsets.symmetric(vertical: 20),
             child: Text(
               '个人内容按当前账号显示',
-              style: TextStyle(
-                fontSize: 12,
+              style: AppTypography.caption.copyWith(
                 height: 1.5,
                 color: p.muted,
               ),
@@ -623,7 +626,7 @@ class _QuickSearchGrid extends StatelessWidget {
         return AppHoverSurface(
           outlined: false,
           backgroundColor: Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadii.card),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           onTap: () => onTap(item),
           child: Column(
@@ -639,8 +642,7 @@ class _QuickSearchGrid extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
+                style: AppTypography.control.copyWith(
                   fontWeight: FontWeight.w400,
                   color: p.muted,
                 ),
@@ -805,7 +807,7 @@ class _FloatingPillSearchInput extends StatelessWidget {
       blur: 12,
       opacity: p.isDark ? .76 : .84,
       liquidGlass: true,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(AppRadii.pill),
       child: SizedBox(
         height: 48,
         child: Row(
@@ -828,8 +830,7 @@ class _FloatingPillSearchInput extends StatelessWidget {
                   leadingDistribution: TextLeadingDistribution.even,
                   forceStrutHeight: true,
                 ),
-                style: TextStyle(
-                  fontSize: 15,
+                style: AppTypography.listTitle.copyWith(
                   height: 1.25,
                   leadingDistribution: TextLeadingDistribution.even,
                   fontWeight: FontWeight.w400,
@@ -846,8 +847,7 @@ class _FloatingPillSearchInput extends StatelessWidget {
                   filled: false,
                   contentPadding: EdgeInsets.zero,
                   hintText: '搜索功能、课程与校园办事',
-                  hintStyle: TextStyle(
-                    fontSize: 15,
+                  hintStyle: AppTypography.listTitle.copyWith(
                     height: 1.25,
                     leadingDistribution: TextLeadingDistribution.even,
                     fontWeight: FontWeight.w400,
@@ -884,7 +884,7 @@ class _FloatingCircleCloseButton extends StatelessWidget {
       blur: 12,
       opacity: p.isDark ? .76 : .84,
       liquidGlass: true,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(AppRadii.pill),
       child: AppIconButton(
         tooltip: '关闭',
         extent: 48,
@@ -945,7 +945,7 @@ class _SearchSkeletonState extends State<_SearchSkeleton>
           child: Container(
             height: 16,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadii.sm),
               gradient: LinearGradient(
                 begin: Alignment(t - 0.8, 0),
                 end: Alignment(t + 0.8, 0),

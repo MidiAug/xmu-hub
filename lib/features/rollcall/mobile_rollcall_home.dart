@@ -84,10 +84,9 @@ class _MobileRollcallHomeState extends ConsumerState<MobileRollcallHome>
       height: android ? 48 : null,
       child: AppIconButton(
         tooltip: label,
-        alignment: android ? Alignment.topRight : Alignment.center,
-        padding: android ? const EdgeInsets.only(top: 4) : null,
+        alignment: Alignment.center,
         onPressed: action,
-        icon: Icon(icon, color: android ? p.muted : p.ink, size: 23),
+        icon: Icon(icon, color: p.ink, size: 23),
       ),
     );
   }

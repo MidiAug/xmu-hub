@@ -21,6 +21,7 @@ import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:xmu_hub/app/desktop/desktop_page.dart';
 import 'package:xmu_hub/app/app_brand.dart';
+import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/app/user_check_icon.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';

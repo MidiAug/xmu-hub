@@ -64,9 +64,11 @@ class _TaScoreFieldState extends State<TaScoreField> {
             children: [
               Text(
                 display,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: widget.value.isEmpty ? p.muted : p.ink,
+                style: AppTypography.tabular(
+                  TextStyle(
+                    fontSize: 13,
+                    color: widget.value.isEmpty ? p.muted : p.ink,
+                  ),
                 ),
               ),
               if (display != reason)
@@ -89,7 +91,9 @@ class _TaScoreFieldState extends State<TaScoreField> {
           readOnly: !widget.enabled || widget.saving,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           textInputAction: TextInputAction.done,
-          style: TextStyle(fontSize: 13, color: AppPalette.of(context).ink),
+          style: AppTypography.tabular(
+            TextStyle(fontSize: 13, color: p.ink),
+          ),
           decoration: InputDecoration(
             hintText: widget.hint,
             fillColor: reason != null && !widget.saving ? p.controlSurface : null,
@@ -99,19 +103,19 @@ class _TaScoreFieldState extends State<TaScoreField> {
               vertical: 6,
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadii.sm),
               borderSide: BorderSide(color: p.controlRim),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadii.sm),
               borderSide: BorderSide(color: p.controlRim),
             ),
             disabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadii.sm),
               borderSide: BorderSide(color: p.controlRim),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadii.sm),
               borderSide: BorderSide(color: p.focus, width: 1.4),
             ),
             suffixIconConstraints: const BoxConstraints.tightFor(

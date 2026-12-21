@@ -578,7 +578,7 @@ class _GuideFactsStrip extends StatelessWidget {
                         facts[i].value,
                         style: textTheme.bodyMedium?.copyWith(
                           height: 1.5,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],

@@ -526,9 +526,9 @@ class _NoticeListRow extends StatelessWidget {
                       if (item.formattedDate.isNotEmpty)
                         Text(
                           item.formattedDate,
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.copyWith(color: p.muted),
+                          style: AppTypography.tabular(
+                            AppTypography.caption.copyWith(color: p.muted),
+                          ),
                         ),
                       for (final tag in item.tags.take(3))
                         AppStatusBadge(
@@ -597,9 +597,9 @@ class _NoticeReaderPane extends ConsumerWidget {
             if (notice.formattedDate.isNotEmpty)
               Text(
                 notice.formattedDate,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: p.muted),
+                style: AppTypography.tabular(
+                  AppTypography.caption.copyWith(color: p.muted),
+                ),
               ),
             for (final tag in notice.tags)
               AppStatusBadge(

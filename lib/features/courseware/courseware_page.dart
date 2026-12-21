@@ -629,8 +629,7 @@ class _CourseRail extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             child: Text(
               '本学期课程',
-              style: TextStyle(
-                fontSize: 13,
+              style: AppTypography.control.copyWith(
                 fontWeight: FontWeight.w600,
                 color: p.muted,
               ),
@@ -670,9 +669,6 @@ class _CourseRailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final hover = p.isDark
-        ? Colors.white.withValues(alpha: .05)
-        : Colors.black.withValues(alpha: .035);
     return Semantics(
       selected: selected,
       child: AppHoverSurface(
@@ -680,13 +676,12 @@ class _CourseRailRow extends StatelessWidget {
         outlined: false,
         borderRadius: BorderRadius.circular(AppRadii.control),
         backgroundColor: selected ? p.accentSoft : Colors.transparent,
-        hoverColor: selected ? p.accentSoft : hover,
+        hoverColor: selected ? p.accentSoft : p.hover,
         pressedColor: selected ? p.accentSoft : p.controlPressed,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: AppTruncatedText(
           title,
-          style: TextStyle(
-            fontSize: 13,
+          style: AppTypography.control.copyWith(
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             color: selected ? p.primary : p.ink,
           ),

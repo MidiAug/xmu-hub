@@ -584,7 +584,7 @@ class _StudentAffairsItemRow extends StatelessWidget {
                     title,
                     style: textTheme.titleMedium?.copyWith(
                       fontSize: 15,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       height: 1.3,
                       color: palette.ink,
                     ),
@@ -609,6 +609,7 @@ class _StudentAffairsItemRow extends StatelessWidget {
                         timeText,
                         maxLines: 1,
                         softWrap: false,
+                        overflow: TextOverflow.ellipsis,
                         style: textTheme.labelSmall?.copyWith(
                           fontSize: 12,
                           fontWeight: FontWeight.w400,

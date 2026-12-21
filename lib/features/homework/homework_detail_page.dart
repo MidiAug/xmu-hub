@@ -140,13 +140,16 @@ class HomeworkDetailPage extends ConsumerWidget {
               children: [
                 Text(
                   '拉取失败',
-                  style: TextStyle(
+                  style: AppTypography.body.copyWith(
                     fontWeight: FontWeight.w600,
                     color: p.ink,
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(requestFailureMessage(e), style: TextStyle(color: p.muted)),
+                Text(
+                  requestFailureMessage(e),
+                  style: AppTypography.body.copyWith(color: p.muted),
+                ),
                 const SizedBox(height: 12),
                 AppButton(
                   label: '重试',
@@ -156,7 +159,7 @@ class HomeworkDetailPage extends ConsumerWidget {
                 const SizedBox(height: 16),
                 Text(
                   '以下为列表缓存摘要',
-                  style: TextStyle(fontSize: 12, color: p.muted),
+                  style: AppTypography.caption.copyWith(color: p.muted),
                 ),
               ],
             ),
@@ -178,7 +181,7 @@ class HomeworkDetailPage extends ConsumerWidget {
             const SizedBox(height: AppSpace.md),
             Text(
               '未提供课程信息，暂时无法查看该课全部作业。',
-              style: TextStyle(fontSize: 12, color: p.muted),
+              style: AppTypography.caption.copyWith(color: p.muted),
             ),
           ],
         ]),

@@ -80,7 +80,7 @@ class StudyResourceCard extends StatelessWidget {
                             ?.copyWith(
                               fontSize: 15,
                               height: 1.25,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
                               color: p.ink,
                             ),
                       ),
@@ -103,7 +103,7 @@ class StudyResourceCard extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: p.accentSoft,
-                                borderRadius: BorderRadius.circular(6),
+                                borderRadius: BorderRadius.circular(AppRadii.xs),
                               ),
                               child: Text(
                                 '本院相关',
@@ -155,7 +155,7 @@ class StudyResourceCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: p.pillMuted,
-                      borderRadius: BorderRadius.circular(7),
+                      borderRadius: BorderRadius.circular(AppRadii.xs),
                     ),
                     child: Text(
                       tag,
@@ -203,11 +203,11 @@ class StudyResourceCard extends StatelessWidget {
                                 const SizedBox(width: 3),
                                 Text(
                                   formatStudyStarCount(stars),
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        fontSize: 12,
-                                        color: p.muted,
-                                      ),
+                                  style: AppTypography.tabular(
+                                    AppTypography.caption.copyWith(
+                                      color: p.muted,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),

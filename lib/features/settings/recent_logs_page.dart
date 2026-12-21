@@ -60,7 +60,7 @@ class _RecentLogsPageState extends ConsumerState<RecentLogsPage> {
               children: [
                 if (unhealthy)
                   Material(
-                    color: p.danger.withValues(alpha: 0.12),
+                    color: p.dangerSoft,
                     child: Padding(
                       padding:
                           contentInsets +
@@ -110,12 +110,17 @@ class _RecentLogsPageState extends ConsumerState<RecentLogsPage> {
                               sliver: AppSliverGroup(
                                 sliver: SliverList.separated(
                                   itemCount: items.length,
-                                  separatorBuilder: (_, _) => Divider(
-                                    height: 1,
-                                    color: p.divider,
-                                    indent: 20,
-                                    endIndent: 20,
-                                  ),
+                                  separatorBuilder: (context, _) {
+                                    final rowPad = AppDensity.rowPadding(
+                                      context,
+                                    );
+                                    return Divider(
+                                      height: 1,
+                                      color: p.divider,
+                                      indent: rowPad.left,
+                                      endIndent: rowPad.right,
+                                    );
+                                  },
                                   itemBuilder: (context, i) {
                                     final r = items[i];
                                     final metadata = [
@@ -130,10 +135,7 @@ class _RecentLogsPageState extends ConsumerState<RecentLogsPage> {
                                         '${r.latencyMs}ms',
                                     ];
                                     return Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 20,
-                                        vertical: 16,
-                                      ),
+                                      padding: AppDensity.rowPadding(context),
                                       child: LayoutBuilder(
                                         builder: (context, bounds) {
                                           final narrow =

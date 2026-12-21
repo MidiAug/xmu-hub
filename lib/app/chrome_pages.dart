@@ -127,7 +127,7 @@ class SubpageScaffold extends StatelessWidget {
                                             style: TextStyle(
                                               fontSize: 17,
                                               height: 1.15,
-                                              fontWeight: FontWeight.w600,
+                                              fontWeight: FontWeight.w500,
                                               color: p.ink,
                                             ),
                                           ),
@@ -195,7 +195,7 @@ class SubpageScaffold extends StatelessWidget {
                                         style: TextStyle(
                                           fontSize: 17,
                                           fontWeight: FontWeight.w500,
-                                          color: p.inkBody,
+                                          color: p.ink,
                                         ),
                                       ),
                                     ),
@@ -284,7 +284,8 @@ class _FloatingCircleBackButton extends StatelessWidget {
           ),
           child: AppIconButton(
             tooltip: '返回',
-            extent: 40,
+            extent: 44,
+            shape: const CircleBorder(),
             onPressed: onPressed,
             icon: Icon(AppIcons.back, size: 18, color: p.ink),
           ),

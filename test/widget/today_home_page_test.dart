@@ -423,7 +423,7 @@ void main() {
       );
 
       expect(find.byKey(const ValueKey('today-all-clear')), findsOneWidget);
-      expect(find.text('近期无待办作业与考试'), findsOneWidget);
+      expect(find.text('近期无未交作业与考试'), findsOneWidget);
       expect(find.byKey(const ValueKey('today-homework-card')), findsNothing);
       expect(find.byKey(const ValueKey('today-exams-card')), findsNothing);
 
@@ -451,8 +451,8 @@ void main() {
         ),
       );
       expect(find.byKey(const ValueKey('today-all-clear')), findsOneWidget);
-      expect(find.text('打开作业同步待办，近期暂无考试'), findsOneWidget);
-      expect(find.text('近期无待办作业与考试'), findsNothing);
+      expect(find.text('前往同步作业，近期暂无考试'), findsOneWidget);
+      expect(find.text('近期无未交作业与考试'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -475,7 +475,7 @@ void main() {
       );
       expect(find.byKey(const ValueKey('today-all-clear')), findsOneWidget);
       expect(find.text('部分课程尚未同步，近期暂无已知考试'), findsOneWidget);
-      expect(find.text('近期无待办作业与考试'), findsNothing);
+      expect(find.text('近期无未交作业与考试'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -560,7 +560,7 @@ void main() {
       expect(find.byKey(const ValueKey('today-all-clear')), findsNothing);
       expect(find.byKey(const ValueKey('today-homework-card')), findsNothing);
       expect(find.byKey(const ValueKey('today-homework-empty')), findsOneWidget);
-      expect(find.text('暂无待办作业'), findsOneWidget);
+      expect(find.text('暂无未交作业'), findsOneWidget);
       expect(find.byKey(const ValueKey('today-exams-card')), findsOneWidget);
       expect(find.text('编译原理'), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -549,14 +549,14 @@ class _StopPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: terminal ? p.accentSoft : p.insetSurface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: terminal ? p.accentRim : p.divider),
+        color: terminal ? p.pillMuted : p.insetSurface,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        border: Border.all(color: terminal ? p.border : p.divider),
       ),
       child: Text(
         name,
         style: AppTypography.caption.copyWith(
-          color: terminal ? p.primary : p.inkBody,
+          color: terminal ? p.ink : p.inkBody,
           fontWeight: terminal ? FontWeight.w600 : FontWeight.w400,
         ),
       ),

@@ -398,7 +398,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             ThemePreference.light => '浅色',
             ThemePreference.dark => '暗色',
             ThemePreference.system => '跟随系统',
-          }, style: AppTypography.body.copyWith(color: p.muted)),
+          }, style: AppTypography.control.copyWith(color: p.muted)),
           const SizedBox(width: 8),
           Icon(AppIcons.right, size: 18, color: p.muted),
         ],
@@ -587,7 +587,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                     children: [
                       Text(
                         assist.ready ? '已导入 ${assist.identities.length} 人' : '…',
-                        style: AppTypography.body.copyWith(color: p.muted),
+                        style: AppTypography.control.copyWith(color: p.muted),
                       ),
                       const SizedBox(width: 8),
                       Icon(AppIcons.right, size: 18, color: p.muted),

@@ -166,9 +166,9 @@ class _ExamPageState extends ConsumerState<ExamPage>
                             child: Text(
                               '该状态暂无考试安排',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: AppTypography.control.copyWith(
                                 color: AppPalette.of(context).muted,
-                                fontSize: 13,
+                                fontWeight: FontWeight.w400,
                               ),
                             ),
                           ),
@@ -195,10 +195,8 @@ class _ExamPageState extends ConsumerState<ExamPage>
                               children: [
                                 Text(
                                   _label(status),
-                                  style: TextStyle(
+                                  style: AppTypography.sheetTitle.copyWith(
                                     color: AppPalette.of(context).ink,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 17,
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -208,9 +206,8 @@ class _ExamPageState extends ConsumerState<ExamPage>
                                   Flexible(
                                     child: Text(
                                       '按公布的结束时间归类',
-                                      style: TextStyle(
+                                      style: AppTypography.caption.copyWith(
                                         color: AppPalette.of(context).muted,
-                                        fontSize: 12,
                                       ),
                                     ),
                                   ),
@@ -361,7 +358,9 @@ class _ExamOverview extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '上次核对 ${snapshot.at.toLocal().toString().substring(0, 16)}',
-                      style: AppTypography.caption.copyWith(color: p.muted),
+                      style: AppTypography.tabular(
+                        AppTypography.caption,
+                      ).copyWith(color: p.muted),
                     ),
                   ],
                 ),
@@ -414,13 +413,16 @@ class _ExamOverview extends StatelessWidget {
             const SizedBox(height: 12),
             const LinearProgressIndicator(minHeight: 2),
             const SizedBox(height: 8),
-            Text('正在核对教务更新…', style: TextStyle(color: p.muted, fontSize: 12)),
+            Text(
+              '正在核对教务更新…',
+              style: AppTypography.caption.copyWith(color: p.muted),
+            ),
           ],
           if (warning != null) ...[
             const SizedBox(height: 12),
             Text(
               '$warning；已有安排仍保留',
-              style: TextStyle(color: p.warning, fontSize: 12),
+              style: AppTypography.caption.copyWith(color: p.warning),
             ),
           ],
         ],
@@ -456,21 +458,18 @@ class _ExamCard extends StatelessWidget {
     final color = finished ? p.muted : p.ink;
     final time = Text(
       timing,
-      style: TextStyle(
+      style: AppTypography.tabular(AppTypography.body).copyWith(
         color: featured ? p.primary : color,
         fontSize: touch ? 14.5 : 15.5,
         height: 1.4,
-        fontWeight: FontWeight.w600,
-        fontFeatures: const [FontFeature.tabularFigures()],
+        fontWeight: FontWeight.w500,
       ),
     );
     final title = AppTruncatedText(
       exam.course,
-      style: TextStyle(
+      style: AppTypography.sectionTitle.copyWith(
         color: color,
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-        height: 1.4,
+        fontWeight: FontWeight.w500,
       ),
     );
     final details = Column(
@@ -524,11 +523,8 @@ class _ExamCard extends StatelessWidget {
               if (date != null)
                 Text(
                   exam.room.isEmpty ? '地点待公布' : exam.room,
-                  style: TextStyle(
+                  style: AppTypography.control.copyWith(
                     color: finished ? p.muted : p.inkBody,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    height: 1.4,
                   ),
                 ),
               if (exam.seat.isNotEmpty)
@@ -538,31 +534,30 @@ class _ExamCard extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: finished ? p.pillMuted : p.subWell,
-                    borderRadius: BorderRadius.circular(6),
+                    color: finished ? p.pillMuted : p.insetSurface,
+                    borderRadius: BorderRadius.circular(AppRadii.xs),
                     border: Border.all(
-                      color: finished ? p.border : p.subWellRim,
+                      color: finished ? p.border : p.divider,
                     ),
                   ),
                   child: Text(
                     '座位 ${exam.seat}',
-                    style: TextStyle(
-                      color: finished ? p.muted : p.ink,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                    style: AppTypography.tabular(AppTypography.control)
+                        .copyWith(
+                          color: finished ? p.muted : p.ink,
+                          fontWeight: FontWeight.w500,
+                        ),
                   ),
                 ),
               if (exam.mode.isNotEmpty)
                 Text(
                   exam.mode,
-                  style: TextStyle(color: p.subtle, fontSize: 12),
+                  style: AppTypography.caption.copyWith(color: p.muted),
                 ),
               if (exam.name.isNotEmpty)
                 Text(
                   exam.name,
-                  style: TextStyle(color: p.subtle, fontSize: 12),
+                  style: AppTypography.caption.copyWith(color: p.muted),
                 ),
             ],
           ),
@@ -583,10 +578,8 @@ class _ExamCard extends StatelessWidget {
                   date == null
                       ? '待安排'
                       : '${date.month}月${date.day}日  周${'一二三四五六日'[date.weekday - 1]}',
-                  style: TextStyle(
+                  style: AppTypography.control.copyWith(
                     color: featured ? p.primary : p.muted,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -598,16 +591,16 @@ class _ExamCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 68 * scaler.scale(1),
+                width: (68 * scaler.scale(1)).clamp(64.0, 78.0),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 decoration: BoxDecoration(
                   color: featured
                       ? p.accentSurface
-                      : (finished ? Colors.transparent : p.subWell),
+                      : (finished ? Colors.transparent : p.insetSurface),
                   borderRadius: BorderRadius.circular(AppRadii.subWell),
                   border: featured
                       ? Border.all(color: p.accentRim)
-                      : (finished ? null : Border.all(color: p.subWellRim)),
+                      : (finished ? null : Border.all(color: p.divider)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -616,21 +609,19 @@ class _ExamCard extends StatelessWidget {
                       date == null
                           ? '待定'
                           : '${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}',
-                      style: TextStyle(
+                      style: AppTypography.tabular(AppTypography.body).copyWith(
                         color: featured ? p.primary : color,
                         fontSize: date == null ? 14 : 18,
                         fontWeight: FontWeight.w600,
                         height: 1.25,
-                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     if (date != null) ...[
                       const SizedBox(height: 3),
                       Text(
                         '周${'一二三四五六日'[date.weekday - 1]}',
-                        style: TextStyle(
+                        style: AppTypography.caption.copyWith(
                           color: featured ? p.primary : p.muted,
-                          fontSize: 12,
                         ),
                       ),
                     ],

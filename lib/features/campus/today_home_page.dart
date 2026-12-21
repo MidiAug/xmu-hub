@@ -495,8 +495,8 @@ class _MobileEditorialDateHeader extends StatelessWidget {
               style: AppTypography.cardTitle.copyWith(
                 fontSize: 24,
                 height: 1.15,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.6,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.2,
                 color: p.ink,
               ),
             ),
@@ -507,7 +507,7 @@ class _MobileEditorialDateHeader extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: p.surface.withValues(alpha: p.isDark ? 0.8 : 0.92),
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
                 border: Border.all(
                   color: p.divider.withValues(alpha: p.isDark ? 0.9 : 0.85),
                 ),
@@ -649,7 +649,7 @@ class _SignedOutHeroCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.xs),
           Text(
-            '自动汇总今日课程、教室位置、待办作业与近期考试安排',
+            '自动汇总今日课程、教室位置、作业与近期考试安排',
             style: AppTypography.control.copyWith(
               fontWeight: FontWeight.w400,
               color: p.muted,
@@ -1101,7 +1101,7 @@ class _QuickActionsStrip extends StatelessWidget {
             key: const ValueKey('today-quick-actions'),
             decoration: BoxDecoration(
               color: p.insetSurface,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadii.card),
               border: highContrast ? Border.all(color: p.borderStrong) : null,
             ),
             child: Padding(
@@ -1181,7 +1181,7 @@ class _QuickActionPill extends StatelessWidget {
       enabled: onTap != null,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadii.service),
           boxShadow: highContrast
               ? null
               : [
@@ -1200,7 +1200,7 @@ class _QuickActionPill extends StatelessWidget {
           backgroundColor: p.surface,
           hoverColor: p.hover,
           pressedColor: p.cardHover,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadii.service),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
@@ -1250,9 +1250,9 @@ class _AllClearStrip extends StatelessWidget {
     final p = AppPalette.of(context);
     final complete = coverage == HomeworkCacheCoverage.complete;
     final message = switch (coverage) {
-      HomeworkCacheCoverage.complete => '近期无待办作业与考试',
+      HomeworkCacheCoverage.complete => '近期无未交作业与考试',
       HomeworkCacheCoverage.partial => '部分课程尚未同步，近期暂无已知考试',
-      HomeworkCacheCoverage.unknown => '打开作业同步待办，近期暂无考试',
+      HomeworkCacheCoverage.unknown => '前往同步作业，近期暂无考试',
     };
     return _TodayCardSurface(
       key: const ValueKey('today-all-clear'),
@@ -1321,7 +1321,7 @@ class _MinimalEmptyLinkStrip extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: p.insetSurface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         border: highContrast ? Border.all(color: p.borderStrong) : null,
       ),
       child: Padding(
@@ -1348,9 +1348,9 @@ class _MinimalEmptyLinkStrip extends StatelessWidget {
 
 String _homeworkEmptyMessage(HomeworkCacheCoverage coverage) =>
     switch (coverage) {
-      HomeworkCacheCoverage.complete => '暂无待办作业',
+      HomeworkCacheCoverage.complete => '暂无未交作业',
       HomeworkCacheCoverage.partial => '部分课程尚未同步',
-      HomeworkCacheCoverage.unknown => '打开作业查看待办',
+      HomeworkCacheCoverage.unknown => '前往查看作业',
     };
 
 class _PendingHomeworkCard extends StatelessWidget {
@@ -1430,9 +1430,9 @@ class _PendingHomeworkCard extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
                 switch (data.homeworkCoverage) {
-                  HomeworkCacheCoverage.complete => '暂无待办事项',
+                  HomeworkCacheCoverage.complete => '暂无未交作业',
                   HomeworkCacheCoverage.partial => '部分课程尚未同步',
-                  HomeworkCacheCoverage.unknown => '打开作业查看待办',
+                  HomeworkCacheCoverage.unknown => '前往查看作业',
                 },
                 key: const ValueKey('today-homework-empty'),
                 style: AppTypography.control.copyWith(
@@ -1455,7 +1455,7 @@ class _PendingHomeworkCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 10, bottom: 2),
                 child: Text(
-                  '还有 ${pending.length - visible.length} 项待办作业',
+                  '还有 ${pending.length - visible.length} 项未交作业',
                   style: AppTypography.control.copyWith(
                     fontWeight: FontWeight.w400,
                     color: p.muted,
@@ -1526,7 +1526,7 @@ class _HomeworkTodoTile extends StatelessWidget {
       backgroundColor: Colors.transparent,
       hoverColor: p.hover,
       pressedColor: p.cardHover,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadii.subWell),
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -1657,7 +1657,7 @@ class _ExamAgendaTile extends StatelessWidget {
       backgroundColor: Colors.transparent,
       hoverColor: p.hover,
       pressedColor: p.cardHover,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadii.subWell),
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -1667,7 +1667,7 @@ class _ExamAgendaTile extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: emphasize ? p.dangerSoft : p.insetSurface,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadii.subWell),
               border: Border.all(
                 color: emphasize ? p.dangerRim : p.divider.withValues(alpha: 0.65),
               ),
@@ -1774,7 +1774,7 @@ class _TodaySkeleton extends StatelessWidget {
               height: i == 0 ? 16 : 11,
               decoration: BoxDecoration(
                 color: p.muted.withValues(alpha: p.isDark ? 0.18 : 0.12),
-                borderRadius: BorderRadius.circular(5),
+                borderRadius: BorderRadius.circular(AppRadii.xs),
               ),
             ),
           ),

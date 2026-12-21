@@ -456,7 +456,9 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
           children: [
             Text(
               '${row.sequence}',
-              style: Theme.of(context).textTheme.titleSmall,
+              style: AppTypography.tabular(
+                Theme.of(context).textTheme.titleSmall ?? AppTypography.control,
+              ),
             ),
             if (row.start != null && row.end != null) ...[
               const SizedBox(height: 2),
@@ -465,7 +467,9 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 softWrap: false,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                style: AppTypography.tabular(
+                  Theme.of(context).textTheme.bodySmall ?? AppTypography.caption,
+                ).copyWith(
                   fontSize: touch ? 9 : 10,
                   height: 1.25,
                 ),
@@ -1025,7 +1029,7 @@ class _CourseBlockChip extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     final titleStyle = Theme.of(context).textTheme.titleSmall!.copyWith(
       fontSize: touch ? 12 : 14,
-      fontWeight: FontWeight.w600,
+      fontWeight: touch ? FontWeight.w500 : FontWeight.w600,
       color: tint.ink,
       height: 1.4,
       letterSpacing: 0,
@@ -1169,7 +1173,7 @@ class _TimetableDayHeading extends StatelessWidget {
       decoration: isToday
           ? BoxDecoration(
               color: p.primary,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadii.control),
               boxShadow: [
                 BoxShadow(
                   color: p.primary.withValues(alpha: p.isDark ? 0.34 : 0.24),
@@ -1190,7 +1194,9 @@ class _TimetableDayHeading extends StatelessWidget {
             style: AppTypography.control.copyWith(
               fontSize: AppDensity.isTouch(context) ? 12 : 13,
               fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-              color: isToday ? Colors.white : p.ink,
+              color: isToday
+                  ? Theme.of(context).colorScheme.onPrimary
+                  : p.ink,
             ),
           ),
           if (date != null) ...[
@@ -1202,7 +1208,9 @@ class _TimetableDayHeading extends StatelessWidget {
               softWrap: false,
               style: AppTypography.caption.copyWith(
                 color: isToday
-                    ? Colors.white.withValues(alpha: 0.88)
+                    ? Theme.of(
+                        context,
+                      ).colorScheme.onPrimary.withValues(alpha: 0.88)
                     : p.muted,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),

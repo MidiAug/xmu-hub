@@ -352,7 +352,10 @@ class _GpaPageState extends ConsumerState<GpaPage> {
                                 ? '选择学年后查看课程与 GPA'
                                 : '当前范围暂无成绩',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: p.muted, fontSize: 13),
+                            style: AppTypography.control.copyWith(
+        color: p.muted,
+        fontWeight: FontWeight.w400,
+      ),
                           ),
                         ),
                       ),
@@ -379,8 +382,7 @@ class _GpaPageState extends ConsumerState<GpaPage> {
                                     Expanded(
                                       child: Text(
                                         _termLabel(term),
-                                        style: TextStyle(
-                                          fontSize: 13,
+                                        style: AppTypography.control.copyWith(
                                           color: p.ink,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -392,21 +394,18 @@ class _GpaPageState extends ConsumerState<GpaPage> {
                                       children: [
                                         Text(
                                           'GPA ${calculateGpa(included.where((r) => r.term == term)).gpa?.toStringAsFixed(2) ?? '—'}',
-                                          style: TextStyle(
+                                          style: AppTypography.tabular(
+                                            AppTypography.control,
+                                          ).copyWith(
                                             color: p.dataAccent,
-                                            fontSize: 13,
                                             fontWeight: FontWeight.w600,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
                                           ),
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
                                           '${visible.where((r) => r.term == term).length} 门',
-                                          style: TextStyle(
+                                          style: AppTypography.caption.copyWith(
                                             color: p.muted,
-                                            fontSize: 12,
                                           ),
                                         ),
                                       ],
@@ -576,9 +575,8 @@ class _GpaPageState extends ConsumerState<GpaPage> {
       child: Text(
         scope,
         textAlign: TextAlign.end,
-        style: TextStyle(
-          color: p.primary,
-          fontSize: 12,
+        style: AppTypography.caption.copyWith(
+          color: p.inkBody,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -587,7 +585,10 @@ class _GpaPageState extends ConsumerState<GpaPage> {
       '已计入 ${included.length} 门课程',
       key: const ValueKey('grade-included-count'),
       textAlign: touch ? TextAlign.end : TextAlign.start,
-      style: TextStyle(color: p.muted, fontSize: 13),
+      style: AppTypography.control.copyWith(
+        color: p.muted,
+        fontWeight: FontWeight.w400,
+      ),
     );
     return Column(
       key: const ValueKey('grade-summary'),
@@ -611,7 +612,10 @@ class _GpaPageState extends ConsumerState<GpaPage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text('加权 GPA', style: TextStyle(color: p.muted, fontSize: 12)),
+              Text(
+                '加权 GPA',
+                style: AppTypography.caption.copyWith(color: p.muted),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Align(
@@ -639,12 +643,10 @@ class _GpaPageState extends ConsumerState<GpaPage> {
               child: Text(
                 gpaValue,
                 key: ValueKey(gpaValue),
-                style: TextStyle(
+                style: AppTypography.tabular(AppTypography.metric).copyWith(
                   color: summary.gpa == null ? p.muted : p.ink,
                   fontSize: 56,
                   height: 1.25,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
@@ -763,7 +765,10 @@ class _GpaPageState extends ConsumerState<GpaPage> {
                         '两级制 P/NP、免修 EX、缓考 DF、退课 W 和教务标记 N/A 不计入；百分制或等级制的 F/0 绩点计入。\n'
                         '通识课程不按名称一概排除：有有效教务绩点时默认计入，N/A 自动排除；未获认定的任意选修课不计入。学院评奖等另有口径时，可用“排除通识课程”或逐门勾选调整。\n'
                         '加权均分使用数值成绩；字母等级按校方表2的对应分数计算。当前结果为本机试算，正式排名以教务及学院认定为准。',
-              style: TextStyle(fontSize: 12, color: p.muted, height: 1.7),
+              style: AppTypography.caption.copyWith(
+                color: p.muted,
+                height: 1.7,
+              ),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -913,7 +918,7 @@ class _SemesterGpaChart extends StatelessWidget {
       children: [
         Text(
           available.length > 6 ? '最近6学期 GPA' : '学期 GPA',
-          style: TextStyle(color: p.muted, fontSize: 12),
+          style: AppTypography.caption.copyWith(color: p.muted),
         ),
         const SizedBox(height: 10),
         Row(
@@ -953,7 +958,10 @@ class _SemesterGpaChart extends StatelessWidget {
                           3 => '夏',
                           _ => '短',
                         }}',
-                        style: TextStyle(color: p.muted, fontSize: 11),
+                        style: AppTypography.micro.copyWith(
+                          color: p.muted,
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
                     ],
                   ),
@@ -1006,8 +1014,7 @@ class _GradeCourseRow extends StatelessWidget {
               children: [
                 AppTruncatedText(
                   row.title,
-                  style: TextStyle(
-                    fontSize: 14,
+                  style: AppTypography.body.copyWith(
                     fontWeight: FontWeight.w500,
                     color: p.ink,
                   ),
@@ -1019,12 +1026,12 @@ class _GradeCourseRow extends StatelessWidget {
                   children: [
                     Text(
                       '${row.credits} 学分',
-                      style: TextStyle(fontSize: 12, color: p.muted),
+                      style: AppTypography.caption.copyWith(color: p.muted),
                     ),
                     if (row.category.isNotEmpty)
                       Text(
                         row.category,
-                        style: TextStyle(fontSize: 12, color: p.muted),
+                        style: AppTypography.caption.copyWith(color: p.muted),
                       ),
                   ],
                 ),
@@ -1032,7 +1039,7 @@ class _GradeCourseRow extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     row.exclusionReason ?? '已按自选口径排除通识课程',
-                    style: TextStyle(fontSize: 12, color: p.muted),
+                    style: AppTypography.caption.copyWith(color: p.muted),
                   ),
                 ],
               ],
@@ -1044,18 +1051,19 @@ class _GradeCourseRow extends StatelessWidget {
             children: [
               Text(
                 row.score,
-                style: TextStyle(
-                  color: p.ink,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: AppTypography.tabular(
+                  AppTypography.cardTitle,
+                ).copyWith(color: p.ink),
               ),
               const SizedBox(height: 3),
               Text(
                 row.points == null
                     ? '无绩点'
                     : '绩点 ${row.points!.toStringAsFixed(2)}',
-                style: TextStyle(color: p.muted, fontSize: 11),
+                style: AppTypography.tabular(AppTypography.micro).copyWith(
+                  color: p.muted,
+                  fontWeight: FontWeight.w400,
+                ),
               ),
             ],
           ),

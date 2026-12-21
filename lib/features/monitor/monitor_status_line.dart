@@ -184,7 +184,7 @@ class _MonitorStatusLineState extends ConsumerState<MonitorStatusLine> {
         : monitor.running
         ? p.muted
         : widget.completedCount > 0
-        ? p.successAccent
+        ? p.success
         : p.muted;
     return Row(
       children: [

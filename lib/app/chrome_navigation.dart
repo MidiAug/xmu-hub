@@ -506,7 +506,7 @@ class _MobileItemState extends State<_MobileItem> {
       color: color,
       hasUpdate:
           widget.hasUpdate || widget.hasPendingPlace || widget.hasCampusAlert,
-      badgeColor: p.danger,
+      badgeColor: widget.hasCampusAlert ? p.warning : p.primary,
       hint: widget.hasPendingPlace
           ? '有上课地点未定位，请在地图上标记'
           : widget.hasCampusAlert

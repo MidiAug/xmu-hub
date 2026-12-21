@@ -333,7 +333,7 @@ void main() {
       expect(badge.smallSize, 8);
       expect(
         badge.backgroundColor,
-        AppPalette.of(tester.element(find.byType(AppMobileNav))).danger,
+        AppPalette.of(tester.element(find.byType(AppMobileNav))).warning,
       );
       expect(find.text('3'), findsOneWidget);
       expect(find.byTooltip('有新版本可更新'), findsOneWidget);

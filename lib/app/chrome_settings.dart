@@ -38,9 +38,22 @@ class SettingsSection extends StatelessWidget {
     final p = AppPalette.of(context);
     final touch = AppMobileUi.useTouchChrome(context);
     final rowPad = rowPadding ?? AppDensity.rowPadding(context);
-    final leadingExtent = touch
-        ? AppDensity.settingsTouchLeading
-        : AppDensity.settingsLeading;
+    double? inferredLeadingExtent;
+    for (final child in children) {
+      if (child is SettingsRow) {
+        if (child.leadingSize != null) {
+          inferredLeadingExtent = child.leadingSize;
+          break;
+        }
+        if (child.leading is AppServiceSymbol) {
+          inferredLeadingExtent = (child.leading as AppServiceSymbol).size;
+          break;
+        }
+      }
+    }
+    final leadingExtent =
+        inferredLeadingExtent ??
+        (touch ? AppDensity.settingsTouchLeading : AppDensity.settingsLeading);
     const captionInset = 12.0;
     final innerGap = touch ? 14.0 : AppDensity.settingsInnerGap;
     final dividerIndent =
@@ -269,7 +282,11 @@ class SettingsRow extends StatelessWidget {
     final gap = touch ? 14.0 : AppDensity.settingsInnerGap;
     final leadingExtent =
         leadingSize ??
-        (touch ? AppDensity.settingsTouchLeading : AppDensity.settingsLeading);
+        (leading is AppServiceSymbol
+            ? (leading as AppServiceSymbol).size
+            : (touch
+                  ? AppDensity.settingsTouchLeading
+                  : AppDensity.settingsLeading));
     final hasSupporting = this.subtitle != null || subtitleWidget != null;
     final padding =
         (contentPadding ??

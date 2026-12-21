@@ -77,8 +77,7 @@ class _RadarPlaceCardState extends State<RadarPlaceCard> {
                 '尚未选择位置',
                 style: TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
+                  fontWeight: FontWeight.w500,
                   color: p.ink,
                 ),
               ),
@@ -94,8 +93,7 @@ class _RadarPlaceCardState extends State<RadarPlaceCard> {
                 copy.title,
                 style: TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
+                  fontWeight: FontWeight.w500,
                   height: 1.3,
                   color: p.ink,
                 ),
@@ -332,8 +330,7 @@ class _SheetAction extends StatelessWidget {
                 title,
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.15,
+                  fontWeight: FontWeight.w500,
                   color: p.ink,
                 ),
               ),

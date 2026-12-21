@@ -180,7 +180,7 @@ class _EnabledShortcutRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         border: Border.all(color: p.divider),
       ),
       child: Row(
@@ -195,7 +195,7 @@ class _EnabledShortcutRow extends StatelessWidget {
                 AppTruncatedText(
                   def.label,
                   style: AppTypography.body.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: p.ink,
                   ),
                 ),
@@ -258,7 +258,7 @@ class _AvailableShortcutRow extends StatelessWidget {
       backgroundColor: p.surface,
       hoverColor: p.hover,
       pressedColor: p.cardHover,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.card),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         children: [
@@ -272,7 +272,7 @@ class _AvailableShortcutRow extends StatelessWidget {
                 AppTruncatedText(
                   def.label,
                   style: AppTypography.body.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: p.ink,
                   ),
                 ),

@@ -16,6 +16,7 @@ class AppIconButton extends StatelessWidget {
     this.visualDensity,
     this.alignment = Alignment.center,
     this.padding,
+    this.shape,
   });
   final String tooltip;
   final Widget icon;
@@ -26,6 +27,7 @@ class AppIconButton extends StatelessWidget {
   final VisualDensity? visualDensity;
   final AlignmentGeometry alignment;
   final EdgeInsetsGeometry? padding;
+  final OutlinedBorder? shape;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +49,9 @@ class AppIconButton extends StatelessWidget {
               padding: padding ?? EdgeInsets.all(resolvedExtent < 40 ? 6 : 10),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ).copyWith(
-              shape: resolvedExtent < 40
+              shape: shape != null
+                  ? WidgetStatePropertyAll(shape)
+                  : resolvedExtent < 40
                   ? WidgetStatePropertyAll(
                       RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),

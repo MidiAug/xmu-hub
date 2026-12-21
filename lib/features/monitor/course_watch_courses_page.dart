@@ -205,8 +205,8 @@ class _CourseWatchCoursesPageState extends State<CourseWatchCoursesPage> {
         title: AppTruncatedText(
           course.title,
           style: AppTypography.body.copyWith(
-            fontSize: AppDensity.isTouch(context) ? 17 : 15,
-            fontWeight: FontWeight.w600,
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
             color: _scope.excludedCourses.contains(course.id) ? p.muted : p.ink,
           ),
         ),
@@ -268,7 +268,7 @@ class _CourseWatchCoursesPageState extends State<CourseWatchCoursesPage> {
               title: Text(
                 '每${weekdayLabel(day)}  ${block.sectionLabel}',
                 style: AppTypography.body.copyWith(
-                  fontSize: AppDensity.isTouch(context) ? 17 : 15,
+                  fontSize: 15,
                   fontWeight: FontWeight.w500,
                   color: p.ink,
                 ),

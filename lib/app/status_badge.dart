@@ -59,11 +59,11 @@ class AppStatusBadge extends StatelessWidget {
             AppStatusTone.accent => p.accentSoft,
             AppStatusTone.danger => p.dangerSoft,
             AppStatusTone.neutral => p.pillMuted,
-            AppStatusTone.warning => color.withValues(
-              alpha: p.isDark ? .14 : .09,
-            ),
+            AppStatusTone.warning => p.warningSurface,
           },
-          borderRadius: BorderRadius.circular(pill ? 999 : 7),
+          borderRadius: BorderRadius.circular(
+            pill ? AppRadii.pill : AppRadii.xs,
+          ),
           border: Border.all(
             width: _borderWidth,
             color: switch (tone) {
@@ -71,9 +71,7 @@ class AppStatusBadge extends StatelessWidget {
               AppStatusTone.accent => p.accentRim,
               AppStatusTone.danger => p.dangerRim,
               AppStatusTone.neutral => p.badgeRim,
-              AppStatusTone.warning => color.withValues(
-                alpha: p.isDark ? .22 : .14,
-              ),
+              AppStatusTone.warning => p.warningRim,
             },
           ),
         ),

@@ -119,7 +119,8 @@ class PageScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final theme = Theme.of(context).textTheme;
-    if (PlatformHooks.isDesktop && !AppMobileUi.useTouchChrome(context)) {
+    final touch = AppMobileUi.useTouchChrome(context);
+    if (PlatformHooks.isDesktop && !touch) {
       return DesktopPage(
         title: title,
         headerLeading: headerLeading,
@@ -151,8 +152,8 @@ class PageScaffold extends StatelessWidget {
                     AppSpace.pageXOf(context),
                     4,
                   ),
-                  child: SizedBox(
-                    height: 36,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: touch ? 44 : 36),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [

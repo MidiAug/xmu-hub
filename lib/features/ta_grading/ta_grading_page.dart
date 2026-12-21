@@ -417,7 +417,7 @@ class _TaCoursesState extends State<_TaCourses> {
                           item.title,
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w500,
                                 color: p.ink,
                               ),
                         );

@@ -151,11 +151,12 @@ class _CampusCalendarPageState extends State<CampusCalendarPage> {
                 child: Text(
                   '${_month.year}年${_month.month}月',
                   key: const ValueKey('calendar-month'),
-                  style: TextStyle(
-                    fontSize: AppMobileUi.useTouchChrome(context) ? 20 : 24,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -.5,
-                    color: p.ink,
+                  style: AppTypography.tabular(
+                    AppTypography.cardTitle.copyWith(
+                      fontSize: AppMobileUi.useTouchChrome(context) ? 20 : 24,
+                      letterSpacing: -.5,
+                      color: p.ink,
+                    ),
                   ),
                 ),
               ),
@@ -207,16 +208,20 @@ class _CampusCalendarPageState extends State<CampusCalendarPage> {
                   Expanded(
                     child: Text(
                       _name(term),
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                      style: AppTypography.listTitle.copyWith(
+                        fontWeight: FontWeight.w500,
                         color: _termCode == term.term ? p.dataAccent : p.ink,
                       ),
                     ),
                   ),
                   Text(
                     '${term.weeks}周',
-                    style: TextStyle(fontSize: 13, color: p.muted),
+                    style: AppTypography.tabular(
+                      AppTypography.control.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: p.muted,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Icon(
@@ -233,19 +238,27 @@ class _CampusCalendarPageState extends State<CampusCalendarPage> {
                 children: [
                   Text(
                     _date(term.monday),
-                    style: TextStyle(
-                      color: p.muted,
-                      fontSize: 13,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                    style: AppTypography.tabular(
+                      AppTypography.control.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: p.muted,
+                      ),
                     ),
                   ),
-                  Text('—', style: TextStyle(color: p.muted, fontSize: 13)),
+                  Text(
+                    '—',
+                    style: AppTypography.control.copyWith(
+                      fontWeight: FontWeight.w400,
+                      color: p.muted,
+                    ),
+                  ),
                   Text(
                     _date(term.end),
-                    style: TextStyle(
-                      color: p.muted,
-                      fontSize: 13,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                    style: AppTypography.tabular(
+                      AppTypography.control.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: p.muted,
+                      ),
                     ),
                   ),
                 ],
@@ -284,24 +297,34 @@ class _CampusCalendarPageState extends State<CampusCalendarPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('教学周进度', style: TextStyle(color: p.muted, fontSize: 13)),
+                  Text(
+                    '教学周进度',
+                    style: AppTypography.control.copyWith(
+                      fontWeight: FontWeight.w400,
+                      color: p.muted,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
-                      Text('第 ', style: TextStyle(color: p.muted)),
+                      Text(
+                        '第 ',
+                        style: AppTypography.body.copyWith(color: p.muted),
+                      ),
                       Text(
                         '${_today.difference(_term.monday).inDays ~/ 7 + 1}',
-                        style: TextStyle(
+                        style: AppTypography.metric.copyWith(
                           color: p.ink,
                           fontSize: 34,
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
                         ' / ${_term.weeks} 周',
-                        style: TextStyle(color: p.muted),
+                        style: AppTypography.tabular(
+                          AppTypography.body.copyWith(color: p.muted),
+                        ),
                       ),
                     ],
                   ),
@@ -311,7 +334,7 @@ class _CampusCalendarPageState extends State<CampusCalendarPage> {
                         (_today.difference(_term.monday).inDays ~/ 7 + 1) /
                         _term.weeks,
                     minHeight: 8,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(AppRadii.xs),
                     color: p.primary,
                     backgroundColor: p.track,
                   ),
@@ -342,22 +365,22 @@ class _CampusCalendarPageState extends State<CampusCalendarPage> {
             children: [
               Text(
                 '${_date(_term.monday)} — ${_date(_term.end)}',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: p.ink,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                style: AppTypography.tabular(
+                  AppTypography.control.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: p.ink,
+                  ),
                 ),
               ),
               Text(
                 active
                     ? '第 $currentWeek / ${_term.weeks} 周'
                     : '共 ${_term.weeks} 周',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                  color: active ? p.dataAccent : p.muted,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                style: AppTypography.tabular(
+                  AppTypography.control.copyWith(
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    color: active ? p.dataAccent : p.muted,
+                  ),
                 ),
               ),
             ],
@@ -367,7 +390,7 @@ class _CampusCalendarPageState extends State<CampusCalendarPage> {
             LinearProgressIndicator(
               value: (currentWeek / _term.weeks).clamp(0.0, 1.0),
               minHeight: 6,
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(AppRadii.pill),
               color: p.primary,
               backgroundColor: p.track,
             ),
@@ -393,7 +416,7 @@ class _CampusCalendarPageState extends State<CampusCalendarPage> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
                   '当前学年校历尚未维护，显示已收录学年。',
-                  style: TextStyle(color: p.muted),
+                  style: AppTypography.body.copyWith(color: p.muted),
                 ),
               ),
             LayoutBuilder(
@@ -463,7 +486,10 @@ class _TeachingMonth extends StatelessWidget {
               child: Text(
                 '周',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: p.muted, fontSize: 11),
+                style: AppTypography.micro.copyWith(
+                  color: p.muted,
+                  fontWeight: FontWeight.w400,
+                ),
               ),
             ),
             for (final label in ['一', '二', '三', '四', '五', '六', '日'])
@@ -471,9 +497,8 @@ class _TeachingMonth extends StatelessWidget {
                 child: Text(
                   label,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: AppTypography.caption.copyWith(
                     color: ['六', '日'].contains(label) ? p.dataAccent : p.muted,
-                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -500,7 +525,7 @@ class _TeachingMonth extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 decoration: BoxDecoration(
                   color: inCurrentWeek ? p.accentSoft : null,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppRadii.control),
                 ),
                 child: Row(
                   children: [
@@ -511,10 +536,13 @@ class _TeachingMonth extends StatelessWidget {
                             ? '$week'
                             : '',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: inCurrentWeek ? p.dataAccent : p.muted,
-                          fontSize: 11,
-                          fontWeight: inCurrentWeek ? FontWeight.w600 : null,
+                        style: AppTypography.tabular(
+                          AppTypography.micro.copyWith(
+                            color: inCurrentWeek ? p.dataAccent : p.muted,
+                            fontWeight: inCurrentWeek
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
                         ),
                       ),
                     ),
@@ -576,18 +604,16 @@ class _TeachingMonth extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: isToday ? p.primary : null,
                                     borderRadius: BorderRadius.circular(
-                                      isToday ? 10 : AppRadii.control,
+                                      AppRadii.control,
                                     ),
                                   ),
                                   child: Text(
                                     '${day.day}',
-                                    style: TextStyle(
-                                      color: dayColor,
-                                      fontSize: 14,
-                                      fontWeight: dayWeight,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
+                                    style: AppTypography.tabular(
+                                      AppTypography.body.copyWith(
+                                        color: dayColor,
+                                        fontWeight: dayWeight,
+                                      ),
                                     ),
                                   ),
                                 ),

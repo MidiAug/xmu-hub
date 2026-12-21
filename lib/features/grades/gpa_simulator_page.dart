@@ -338,8 +338,7 @@ class _GpaSimulatorPageState extends ConsumerState<GpaSimulatorPage> {
               Expanded(
                 child: Text(
                   '真实与模拟对比',
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: AppTypography.control.copyWith(
                     fontWeight: FontWeight.w600,
                     color: p.ink,
                   ),
@@ -371,19 +370,17 @@ class _GpaSimulatorPageState extends ConsumerState<GpaSimulatorPage> {
                   children: [
                     Text(
                       '真实 GPA',
-                      style: TextStyle(fontSize: 12, color: p.muted),
+                      style: AppTypography.caption.copyWith(color: p.muted),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       result.actualGpa?.toStringAsFixed(2) ?? '—',
                       key: const ValueKey('sim-actual-gpa'),
-                      style: TextStyle(
-                        fontSize: touch ? 32 : 38,
-                        height: 1.15,
-                        fontWeight: FontWeight.w600,
-                        color: result.actualGpa == null ? p.muted : p.ink,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                      style: AppTypography.tabular(AppTypography.metric)
+                          .copyWith(
+                            fontSize: touch ? 32 : 38,
+                            color: result.actualGpa == null ? p.muted : p.ink,
+                          ),
                     ),
                   ],
                 ),
@@ -395,19 +392,17 @@ class _GpaSimulatorPageState extends ConsumerState<GpaSimulatorPage> {
                   children: [
                     Text(
                       '模拟 GPA',
-                      style: TextStyle(fontSize: 12, color: p.muted),
+                      style: AppTypography.caption.copyWith(color: p.muted),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       result.simulatedGpa?.toStringAsFixed(2) ?? '—',
                       key: const ValueKey('sim-simulated-gpa'),
-                      style: TextStyle(
-                        fontSize: touch ? 32 : 38,
-                        height: 1.15,
-                        fontWeight: FontWeight.w600,
-                        color: simulatedColor,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                      style: AppTypography.tabular(AppTypography.metric)
+                          .copyWith(
+                            fontSize: touch ? 32 : 38,
+                            color: simulatedColor,
+                          ),
                     ),
                   ],
                 ),
@@ -447,22 +442,22 @@ class _GpaSimulatorPageState extends ConsumerState<GpaSimulatorPage> {
                 if (_simulation.addedCourses.isNotEmpty)
                   Text(
                     '新增 ${_simulation.addedCourses.length} 门',
-                    style: TextStyle(fontSize: 12, color: p.primary),
+                    style: AppTypography.caption.copyWith(color: p.inkBody),
                   ),
                 if (_simulation.overrides.isNotEmpty)
                   Text(
                     '改分 ${_simulation.overrides.length} 门',
-                    style: TextStyle(fontSize: 12, color: p.primary),
+                    style: AppTypography.caption.copyWith(color: p.inkBody),
                   ),
                 if (graduate)
                   Text(
                     '研究生模式按直接绩点试算',
-                    style: TextStyle(fontSize: 12, color: p.muted),
+                    style: AppTypography.caption.copyWith(color: p.muted),
                   ),
                 if (_excludeGeneral)
                   Text(
                     '已排除通识课程',
-                    style: TextStyle(fontSize: 12, color: p.muted),
+                    style: AppTypography.caption.copyWith(color: p.muted),
                   ),
               ],
             ),
@@ -493,15 +488,11 @@ class _GpaSimulatorPageState extends ConsumerState<GpaSimulatorPage> {
             children: [
               Text(
                 '新增预计课程',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: p.ink,
-                ),
+                style: AppTypography.sectionTitle.copyWith(color: p.ink),
               ),
               Text(
                 '已添加 ${_simulation.addedCourses.length} 门',
-                style: TextStyle(fontSize: 12, color: p.muted),
+                style: AppTypography.caption.copyWith(color: p.muted),
               ),
             ],
           ),
@@ -556,7 +547,7 @@ class _GpaSimulatorPageState extends ConsumerState<GpaSimulatorPage> {
               children: [
                 Text(
                   '可模拟 ${eligibleRecords.length} 门',
-                  style: TextStyle(fontSize: 12, color: p.muted),
+                  style: AppTypography.caption.copyWith(color: p.muted),
                 ),
                 if (_simulation.hasChanges)
                   AppTextLink('一键重置', onPressed: _resetSimulation),

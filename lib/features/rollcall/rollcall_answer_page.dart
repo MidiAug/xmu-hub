@@ -718,12 +718,11 @@ class _RollcallAnswerPageState extends ConsumerState<RollcallAnswerPage> {
                 AppSpace.xl,
               ),
           children: [
-            Text(
+            AppTruncatedText(
               item.courseTitle,
               style: TextStyle(
                 fontSize: 15,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.15,
+                fontWeight: FontWeight.w500,
                 color: p.ink,
               ),
             ),
@@ -977,7 +976,7 @@ class _RollcallAnswerPageState extends ConsumerState<RollcallAnswerPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            AppTruncatedText(
                               widget.item.courseTitle,
                               style: TextStyle(
                                 fontSize: 18,

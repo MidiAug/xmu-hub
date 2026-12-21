@@ -82,6 +82,11 @@ class SettingsDataPage extends ConsumerWidget {
               SettingsSection(
                 padTop: false,
                 header: '数据更新',
+                dividerIndent: AppMobileUi.useTouchChrome(context)
+                    ? AppDensity.rowPadding(context).left +
+                          30 +
+                          AppDensity.rowInnerGap(context)
+                    : null,
                 children: [
                   _TimetableRefreshRow(
                     key: ValueKey((auth.profile!.id, uid)),

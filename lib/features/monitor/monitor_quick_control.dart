@@ -154,7 +154,7 @@ class _MonitorQuickControlState extends ConsumerState<MonitorQuickControl> {
             AppIcons.play,
             size: 16,
             color: prominent && !masthead && enabled
-                ? (p.isDark ? p.canvas : Colors.white)
+                ? Theme.of(context).colorScheme.onPrimary
                 : enabled
                 ? p.ink
                 : p.muted,
@@ -168,7 +168,7 @@ class _MonitorQuickControlState extends ConsumerState<MonitorQuickControl> {
               fontWeight: FontWeight.w600,
               letterSpacing: 0,
               color: prominent && !masthead && enabled
-                  ? (p.isDark ? p.canvas : Colors.white)
+                  ? Theme.of(context).colorScheme.onPrimary
                   : enabled
                   ? p.ink
                   : p.muted,

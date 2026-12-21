@@ -83,9 +83,8 @@ class CampusContextView extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: TextStyle(
+            style: AppTypography.sectionTitle.copyWith(
               fontSize: mobile ? 17 : 16,
-              fontWeight: FontWeight.w600,
               color: p.ink,
             ),
           ),
@@ -137,15 +136,15 @@ class CampusContextView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                heading('待办事项', '查看全部', onHomework),
+                heading('作业', '查看全部', onHomework),
                 const SizedBox(height: 18),
                 if (loading)
                   const _CampusSummarySkeleton(course: false)
                 else if (pending.isEmpty)
                   Text(switch (data.homeworkCoverage) {
-                    HomeworkCacheCoverage.complete => '暂无待办事项',
+                    HomeworkCacheCoverage.complete => '暂无未交作业',
                     HomeworkCacheCoverage.partial => '部分课程尚未同步',
-                    HomeworkCacheCoverage.unknown => '打开作业查看待办',
+                    HomeworkCacheCoverage.unknown => '前往查看作业',
                   }, style: AppTypography.body.copyWith(color: p.muted))
                 else if (mobile)
                   _MobileTodoRow(
@@ -212,7 +211,7 @@ class _CampusSummarySkeleton extends StatelessWidget {
         height: height,
         decoration: BoxDecoration(
           color: p.muted.withValues(alpha: p.isDark ? .18 : .12),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(AppRadii.xs),
         ),
       ),
     );
@@ -225,7 +224,7 @@ class _CampusSummarySkeleton extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           border: Border.all(color: p.border),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadii.subWell),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,7 +258,7 @@ class _MobileTodoRow extends StatelessWidget {
       backgroundColor: Colors.transparent,
       hoverColor: p.cardHover,
       pressedColor: p.hover,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadii.subWell),
       padding: const EdgeInsets.symmetric(vertical: 12),
       onTap: onTap,
       child: Row(
@@ -270,7 +269,7 @@ class _MobileTodoRow extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: p.documentSurface,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadii.subWell),
             ),
             child: Icon(
               AppIcons.todoDocument,
@@ -286,10 +285,9 @@ class _MobileTodoRow extends StatelessWidget {
                 AppTruncatedText(
                   item.courseName.trim().isEmpty ? '课程作业' : item.courseName,
                   key: const ValueKey('todo-course-name'),
-                  style: TextStyle(
-                    fontSize: 15,
+                  style: AppTypography.listTitle.copyWith(
                     height: 1.5,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: p.ink,
                   ),
                 ),
@@ -297,7 +295,11 @@ class _MobileTodoRow extends StatelessWidget {
                 AppTruncatedText(
                   item.title,
                   key: const ValueKey('mobile-todo-title'),
-                  style: TextStyle(fontSize: 13, height: 1.5, color: p.muted),
+                  style: AppTypography.control.copyWith(
+                    height: 1.5,
+                    fontWeight: FontWeight.w400,
+                    color: p.muted,
+                  ),
                 ),
               ],
             ),
@@ -316,21 +318,23 @@ class _MobileTodoRow extends StatelessWidget {
                     parts.first,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.5,
-                      fontWeight: FontWeight.w500,
-                      color: deadline == '已截止' ? p.warning : p.ink,
+                    style: AppTypography.tabular(
+                      AppTypography.control.copyWith(
+                        height: 1.5,
+                        fontWeight: FontWeight.w500,
+                        color: deadline == '已截止' ? p.warning : p.ink,
+                      ),
                     ),
                   ),
                   if (parts.length > 1) ...[
                     const SizedBox(height: 3),
                     Text(
                       parts.last,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.5,
-                        color: p.muted,
+                      style: AppTypography.tabular(
+                        AppTypography.caption.copyWith(
+                          height: 1.5,
+                          color: p.muted,
+                        ),
                       ),
                     ),
                   ],
@@ -363,7 +367,7 @@ class _TodoPreview extends StatelessWidget {
       backgroundColor: p.surface,
       hoverColor: p.cardHover,
       pressedColor: p.hover,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadii.subWell),
       padding: const EdgeInsets.all(12),
       onTap: onTap,
       child: Column(
@@ -377,8 +381,7 @@ class _TodoPreview extends StatelessWidget {
                   key: const ValueKey('todo-course-name'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: AppTypography.caption.copyWith(
                     height: 1.5,
                     fontWeight: FontWeight.w500,
                     color: p.muted,
@@ -393,7 +396,7 @@ class _TodoPreview extends StatelessWidget {
                   color: overdue
                       ? p.danger.withValues(alpha: .08)
                       : p.surfaceHigh,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(AppRadii.xs),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -406,10 +409,12 @@ class _TodoPreview extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text(
                       deadline,
-                      style: TextStyle(
-                        fontSize: 11,
-                        height: 1.5,
-                        color: overdue ? p.danger : p.muted,
+                      style: AppTypography.tabular(
+                        AppTypography.micro.copyWith(
+                          height: 1.5,
+                          fontWeight: FontWeight.w400,
+                          color: overdue ? p.danger : p.muted,
+                        ),
                       ),
                     ),
                   ],
@@ -426,7 +431,7 @@ class _TodoPreview extends StatelessWidget {
                 height: 40,
                 decoration: BoxDecoration(
                   color: p.documentSurface,
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
                 ),
                 child: Icon(
                   AppIcons.todoDocument,
@@ -441,10 +446,8 @@ class _TodoPreview extends StatelessWidget {
                   key: const ValueKey('todo-homework-title'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.5,
-                    fontWeight: FontWeight.w600,
+                  style: AppTypography.body.copyWith(
+                    fontWeight: FontWeight.w500,
                     color: p.ink,
                   ),
                 ),
@@ -478,17 +481,19 @@ class _MeetingRow extends StatelessWidget {
             children: [
               Text(
                 hm(meeting.start),
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: current ? p.primary : p.ink,
-                  fontWeight: FontWeight.w600,
+                style: AppTypography.tabular(
+                  AppTypography.body.copyWith(
+                    color: current ? p.primary : p.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 hm(meeting.end),
-                style: TextStyle(fontSize: 12, height: 1.5, color: p.subtle),
+                style: AppTypography.tabular(
+                  AppTypography.caption.copyWith(height: 1.5, color: p.subtle),
+                ),
               ),
             ],
           ),
@@ -511,10 +516,9 @@ class _MeetingRow extends StatelessWidget {
               children: [
                 AppTruncatedText(
                   meeting.title,
-                  style: TextStyle(
-                    fontSize: 15,
+                  style: AppTypography.listTitle.copyWith(
                     height: 1.5,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: p.ink,
                   ),
                 ),

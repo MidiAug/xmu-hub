@@ -285,7 +285,7 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
                   children: [
                     Text(
                       '拉取失败',
-                      style: TextStyle(
+                      style: AppTypography.body.copyWith(
                         fontWeight: FontWeight.w600,
                         color: p.ink,
                       ),
@@ -293,7 +293,7 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
                     const SizedBox(height: 8),
                     Text(
                       requestFailureMessage(e),
-                      style: TextStyle(color: p.muted),
+                      style: AppTypography.body.copyWith(color: p.muted),
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
@@ -325,7 +325,7 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: EmptyHint(
-                      icon: Icons.assignment_turned_in_outlined,
+                      icon: AppIcons.homework,
                       title: '暂无作业',
                     ),
                   ),
@@ -354,7 +354,7 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     '部分课程暂未更新，显示已有记录',
-                    style: TextStyle(fontSize: 12, color: p.muted),
+                    style: AppTypography.caption.copyWith(color: p.muted),
                   ),
                 ),
 
@@ -451,11 +451,7 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
                 Expanded(
                   child: Text(
                     ref.watch(rollcallAccountNameProvider),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: p.ink,
-                    ),
+                    style: AppTypography.control.copyWith(color: p.ink),
                   ),
                 ),
               ],
@@ -619,7 +615,7 @@ class _TeachingCourseCard extends ConsumerWidget {
                         Expanded(
                           child: Text(
                             '暂时无法更新课程作业',
-                            style: TextStyle(fontSize: 12, color: p.muted),
+                            style: AppTypography.caption.copyWith(color: p.muted),
                           ),
                         ),
                         TextButton(
@@ -641,7 +637,7 @@ class _TeachingCourseCard extends ConsumerWidget {
                             padding: const EdgeInsets.all(16),
                             child: Text(
                               '当前没有进行中的作业',
-                              style: TextStyle(fontSize: 12, color: p.muted),
+                              style: AppTypography.caption.copyWith(color: p.muted),
                             ),
                           ),
                         for (var i = 0; i < open.length; i++) ...[

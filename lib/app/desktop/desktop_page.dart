@@ -71,12 +71,7 @@ class DesktopPageHeader extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
-                        color: p.ink,
-                      ),
+                      style: AppTypography.sectionTitle.copyWith(color: p.ink),
                     ),
               ),
             ],
@@ -97,7 +92,7 @@ class DesktopPageHeader extends StatelessWidget {
                 horizontalPad,
                 12,
                 horizontalPad,
-                compactCenter ? 10 : 10,
+                10,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

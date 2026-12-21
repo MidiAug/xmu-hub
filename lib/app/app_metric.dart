@@ -81,16 +81,14 @@ class AppMetric extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: TextStyle(color: p.muted, fontSize: 12)),
+        Text(label, style: AppTypography.caption.copyWith(color: p.muted)),
         const SizedBox(height: 5),
         Text(
           value,
-          style: TextStyle(
+          style: AppTypography.metric.copyWith(
             color: valueColor ?? p.ink,
             fontSize: valueSize,
             height: 1.25,
-            fontWeight: FontWeight.w600,
-            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],

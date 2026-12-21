@@ -8,6 +8,7 @@ import 'package:xmu_hub/features/location/place_matching.dart';
 import 'package:xmu_hub/features/location/location_validation_store.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
@@ -887,7 +888,7 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
               size: MediaQuery.textScalerOf(context).scale(
                 item.numberCode?.isNotEmpty == true ? (_desktop ? 28 : 30) : 18,
               ),
-              color: p.primary,
+              color: p.ink,
             ),
             const SizedBox(width: 8),
             Expanded(child: _codeAnchor(p, item, wide: false)),
@@ -1010,8 +1011,8 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
                             updatedLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTypography.caption.copyWith(
-                              color: p.muted,
+                            style: AppTypography.tabular(
+                              AppTypography.caption.copyWith(color: p.muted),
                             ),
                           ),
                         ],
@@ -1231,7 +1232,10 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
             : wide
             ? 32
             : 30,
-        fontFamily: _desktop ? 'Segoe UI' : null,
+        fontFamily:
+            _desktop && defaultTargetPlatform == TargetPlatform.windows
+            ? 'Segoe UI'
+            : null,
         fontWeight: _desktop ? FontWeight.w700 : FontWeight.w600,
         letterSpacing: _desktop
             ? -.7

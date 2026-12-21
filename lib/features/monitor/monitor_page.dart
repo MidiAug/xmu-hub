@@ -240,7 +240,10 @@ class _MonitorSettingsPageState extends ConsumerState<MonitorSettingsPage> {
                             children: [
                               Text(
                                 _formatTime(log.at),
-                                style: Theme.of(context).textTheme.bodySmall,
+                                style: AppTypography.tabular(
+                                  Theme.of(context).textTheme.bodySmall ??
+                                      AppTypography.caption,
+                                ),
                               ),
                               const SizedBox(height: 4),
                               Text(
@@ -324,7 +327,10 @@ class _NumberControl extends StatelessWidget {
                 child: Text(
                   valueLabel,
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: AppTypography.tabular(
+                    Theme.of(context).textTheme.bodyMedium ??
+                        AppTypography.body,
+                  ),
                 ),
               ),
               button(increase: true),
@@ -381,7 +387,9 @@ class _SliderSetting extends StatelessWidget {
             Text(
               valueLabel,
               textAlign: TextAlign.right,
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: AppTypography.tabular(
+                Theme.of(context).textTheme.bodyMedium ?? AppTypography.body,
+              ),
             ),
           ],
         ),

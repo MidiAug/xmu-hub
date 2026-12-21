@@ -92,8 +92,7 @@ class _AssistIdentityCardState extends ConsumerState<AssistIdentityCard> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.2,
+                          fontWeight: FontWeight.w500,
                           height: 1.2,
                           color: p.ink,
                         ),
@@ -278,7 +277,7 @@ class _KindBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         color: p.surfaceHigh.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(AppRadii.xs),
       ),
       child: Text(
         label,

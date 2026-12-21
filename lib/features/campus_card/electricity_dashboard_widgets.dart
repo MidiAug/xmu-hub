@@ -89,30 +89,38 @@ class ElectricityBentoMetrics extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '剩余电费',
-                        style: AppTypography.caption.copyWith(
-                          color: p.muted,
-                          fontWeight: FontWeight.w500,
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              '剩余电费',
+                              style: AppTypography.caption.copyWith(
+                                color: p.muted,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            if (isCritical || isLow)
+                              AppStatusBadge(
+                                isCritical ? '低电量' : '偏低',
+                                tone: isCritical
+                                    ? AppStatusTone.danger
+                                    : AppStatusTone.warning,
+                              ),
+                          ],
                         ),
                       ),
-                      if (isCritical || isLow) ...[
-                        const SizedBox(width: 6),
-                        AppStatusBadge(
-                          isCritical ? '低电量' : '偏低',
-                          tone: isCritical
-                              ? AppStatusTone.danger
-                              : AppStatusTone.warning,
-                        ),
-                      ],
-                      const Spacer(),
+                      const SizedBox(width: 6),
                       Container(
                         width: 28,
                         height: 28,
                         decoration: BoxDecoration(
                           color: heroIconBg,
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(AppRadii.sm),
                           border: Border.all(color: p.accentRim),
                         ),
                         child: Icon(
@@ -134,23 +142,20 @@ class ElectricityBentoMetrics extends StatelessWidget {
                       children: [
                         Text(
                           '¥',
-                          style: TextStyle(
-                            fontSize: 20,
+                          style: AppTypography.cardTitle.copyWith(
                             height: 1.1,
-                            fontWeight: FontWeight.w600,
                             color: p.ink,
                           ),
                         ),
                         const SizedBox(width: 2),
                         Text(
                           reading.balance.toStringAsFixed(2),
-                          style: TextStyle(
+                          style: AppTypography.metric.copyWith(
                             fontSize: 34,
                             height: 1.08,
                             fontWeight: FontWeight.w700,
                             letterSpacing: -0.8,
                             color: p.ink,
-                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
@@ -181,7 +186,7 @@ class ElectricityBentoMetrics extends StatelessWidget {
                             outlined: true,
                             backgroundColor: p.accentSoft,
                             borderColor: p.accentRim,
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 9,
                               vertical: 4,
@@ -318,12 +323,11 @@ class _BentoMiniCard extends StatelessWidget {
             child: Text(
               value,
               maxLines: 1,
-              style: TextStyle(
+              style: AppTypography.metric.copyWith(
                 fontSize: 20,
                 height: 1.15,
                 fontWeight: FontWeight.w700,
                 color: accent ?? p.ink,
-                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),
@@ -506,7 +510,7 @@ class _ElectricityTrendCardState extends State<ElectricityTrendCard> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: p.insetSurface,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadii.control),
               border: Border.all(color: p.divider),
             ),
             child: Row(
@@ -587,7 +591,7 @@ class _TrendBarColumn extends StatelessWidget {
                             ]
                           : [unselectedColor, unselectedColor],
                     ),
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
                   ),
                 ),
               ),
@@ -599,14 +603,14 @@ class _TrendBarColumn extends StatelessWidget {
                   ? Text(
                       _compactDayLabel(entry.date),
                       maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 11,
-                        height: 1.1,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w400,
-                        color: selected ? p.primary : p.subtle,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                      style: AppTypography.tabular(
+                        AppTypography.micro.copyWith(
+                          height: 1.1,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                          color: selected ? p.primary : p.subtle,
+                        ),
                       ),
                     )
                   : const SizedBox.shrink(),
@@ -658,7 +662,7 @@ class ElectricityRechargeCard extends StatelessWidget {
                   child: AppHoverSurface(
                     outlined: false,
                     backgroundColor: Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadii.sm),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6,
                       vertical: 3,
@@ -714,7 +718,7 @@ class _RechargeRow extends StatelessWidget {
           height: 28,
           decoration: BoxDecoration(
             color: p.successSurface,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(AppRadii.sm),
           ),
           child: Icon(
             Icons.south_west_rounded,

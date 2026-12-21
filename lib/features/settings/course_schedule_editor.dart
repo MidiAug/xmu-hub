@@ -399,7 +399,7 @@ class _CourseScheduleEditorState extends ConsumerState<CourseScheduleEditor> {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       decoration: BoxDecoration(
         color: p.surfaceHigh,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         border: Border.all(color: p.border),
       ),
       child: Column(

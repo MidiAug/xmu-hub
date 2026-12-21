@@ -38,7 +38,7 @@ class SettingsAssistPage extends ConsumerWidget {
               dividerIndent:
                   AppDensity.rowPadding(context).left +
                   32 +
-                  AppDensity.settingsInnerGap,
+                  AppDensity.rowInnerGap(context),
               children: [
                 SettingsRow(
                   leading: const AppServiceSymbol(

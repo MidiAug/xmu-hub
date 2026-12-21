@@ -505,7 +505,6 @@ class _MapAttributionControlsState extends State<MapAttributionControls> {
               children: [
                 AppIconButton(
                   tooltip: 'flutter_map',
-                  extent: 34,
                   onPressed: () => setState(() => _open = !_open),
                   icon: Image.asset(
                     'lib/assets/flutter_map_logo.png',
@@ -516,7 +515,6 @@ class _MapAttributionControlsState extends State<MapAttributionControls> {
                 ),
                 AppIconButton(
                   tooltip: _open ? '收起地图来源' : '地图来源',
-                  extent: 34,
                   onPressed: () => setState(() => _open = !_open),
                   icon: Icon(
                     _open ? AppIcons.close : AppIcons.info,

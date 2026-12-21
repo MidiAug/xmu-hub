@@ -1099,9 +1099,10 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
             flex: 3,
             child: Text(
               heading ? '学号' : student!.number,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: p.muted),
+              style: AppTypography.tabular(
+                (Theme.of(context).textTheme.bodySmall ?? AppTypography.caption)
+                    .copyWith(color: p.muted),
+              ),
             ),
           ),
           SizedBox(
@@ -1137,7 +1138,9 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
             width: 96,
             child: Text(
               heading ? '附件大小' : taAttachmentSize(student!.attachmentBytes),
-              style: TextStyle(color: p.muted, fontSize: 12),
+              style: AppTypography.tabular(
+                TextStyle(color: p.muted, fontSize: 12),
+              ),
             ),
           ),
           SizedBox(

@@ -343,6 +343,8 @@ class _DesktopQrScanWindowState extends State<DesktopQrScanWindow> {
                     painter: _FramePainter(
                       hole: hole,
                       color: p.surface,
+                      border: p.border,
+                      muted: p.muted,
                       accent: accent,
                       active: !_paused,
                       hovered: _hovering,
@@ -442,7 +444,7 @@ class _DesktopQrScanWindowState extends State<DesktopQrScanWindow> {
                                     Icon(
                                       Icons.check_circle_outline_rounded,
                                       size: 48,
-                                      color: accent,
+                                      color: p.success,
                                     ),
                                     const SizedBox(height: 12),
                                     Text(
@@ -590,12 +592,16 @@ class _FramePainter extends CustomPainter {
   const _FramePainter({
     required this.hole,
     required this.color,
+    required this.border,
+    required this.muted,
     required this.accent,
     required this.active,
     required this.hovered,
   });
   final Rect hole;
   final Color color;
+  final Color border;
+  final Color muted;
   final Color accent;
   final bool active;
   final bool hovered;
@@ -614,7 +620,7 @@ class _FramePainter extends CustomPainter {
         const Radius.circular(18),
       ),
       Paint()
-        ..color = Colors.white.withValues(alpha: 0.09)
+        ..color = border
         ..style = PaintingStyle.stroke,
     );
     canvas.drawRRect(
@@ -641,7 +647,7 @@ class _FramePainter extends CustomPainter {
     canvas.drawPath(
       corners,
       Paint()
-        ..color = active ? accent : Colors.grey
+        ..color = active ? accent : muted
         ..strokeWidth = 2.5
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
@@ -659,6 +665,8 @@ class _FramePainter extends CustomPainter {
   bool shouldRepaint(_FramePainter old) =>
       hole != old.hole ||
       color != old.color ||
+      border != old.border ||
+      muted != old.muted ||
       accent != old.accent ||
       active != old.active ||
       hovered != old.hovered;

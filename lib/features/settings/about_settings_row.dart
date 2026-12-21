@@ -15,7 +15,6 @@ class AboutSettingsRow extends ConsumerWidget {
     final version = ref.watch(
       appUpdateControllerProvider.select((c) => c.update?.version.name),
     );
-    final p = AppPalette.of(context);
     final touch = AppMobileUi.useTouchChrome(context);
     return SettingsRow(
       leading: touch
@@ -32,20 +31,10 @@ class AboutSettingsRow extends ConsumerWidget {
           if (version != null) ...[
             Semantics(
               label: '发现新版本 $version',
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: p.selected,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '有更新',
-                  style: TextStyle(
-                    color: p.primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
+              child: const AppStatusBadge(
+                '有更新',
+                tone: AppStatusTone.accent,
+                pill: true,
               ),
             ),
             const SizedBox(width: 8),

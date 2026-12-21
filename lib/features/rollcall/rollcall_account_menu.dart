@@ -74,7 +74,7 @@ class RollcallAccountMenu extends StatelessWidget {
                   foregroundColor: p.ink,
                   disabledForegroundColor: p.ink,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadii.sm),
                   ),
                 ),
                 child: Row(
@@ -130,7 +130,7 @@ class RollcallAccountMenu extends StatelessWidget {
           : Icon(
               AppIcons.person,
               size: 18,
-              color: AppPalette.of(context).primary,
+              color: AppPalette.of(context).muted,
             ),
       onChanged: identities.isEmpty
           ? null

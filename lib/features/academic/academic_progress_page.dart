@@ -707,7 +707,7 @@ class _CourseListTile extends StatelessWidget {
           code,
           style: AppTypography.tabular(
             AppTypography.caption,
-          ).copyWith(color: p.subtle),
+          ).copyWith(color: p.muted),
         ),
       if (semester.isNotEmpty)
         Text(
@@ -742,9 +742,9 @@ class _CourseListTile extends StatelessWidget {
               Expanded(
                 child: AppTruncatedText(
                   title,
-                  style: AppTypography.control.copyWith(
+                  style: AppTypography.body.copyWith(
                     color: p.ink,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),

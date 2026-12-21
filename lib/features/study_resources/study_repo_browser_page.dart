@@ -154,121 +154,91 @@ class _StudyRepoBrowserPageState extends ConsumerState<StudyRepoBrowserPage> {
         : prefs.resolveWebUrl(fallbackHtml);
     final originUri = Uri.parse(fallbackHtml);
 
-    await showDialog<void>(
+    await showAppAdaptiveModal<void>(
       context: context,
+      title: entry.name,
+      subtitle: entry.path,
+      desktopMaxWidth: 440,
       builder: (dialogContext) {
         final p = AppPalette.of(dialogContext);
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          insetPadding: const EdgeInsets.all(AppSpace.lg),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Panel(
-              padding: const EdgeInsets.all(AppSpace.lg),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          entry.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(dialogContext).textTheme.titleMedium
-                              ?.copyWith(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w600,
-                                color: p.ink,
-                              ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpace.sm),
-                      AppSheetCloseButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    entry.path,
-                    style: Theme.of(dialogContext).textTheme.bodySmall
-                        ?.copyWith(fontSize: 12, color: p.subtle),
-                  ),
-                  if (entry.sizeBytes > 0) ...[
-                    const SizedBox(height: AppSpace.sm),
-                    Text(
-                      '文件大小 ${formatStudyFileSize(entry.sizeBytes)}',
-                      style: Theme.of(dialogContext).textTheme.bodySmall
-                          ?.copyWith(fontSize: 13, color: p.muted),
+        return Padding(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (entry.sizeBytes > 0) ...[
+                Text(
+                  '文件大小 ${formatStudyFileSize(entry.sizeBytes)}',
+                  style: AppTypography.tabular(
+                    AppTypography.control.copyWith(
+                      fontWeight: FontWeight.w400,
+                      color: p.muted,
                     ),
-                  ],
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    '当前线路 ${prefs.mirrorMode.label}',
-                    style: Theme.of(dialogContext).textTheme.bodySmall
-                        ?.copyWith(fontSize: 12, color: p.muted),
                   ),
-                  const SizedBox(height: AppSpace.lg),
-                  SizedBox(
-                    width: double.infinity,
+                ),
+                const SizedBox(height: AppSpace.xs),
+              ],
+              Text(
+                '当前线路 ${prefs.mirrorMode.label}',
+                style: AppTypography.caption.copyWith(color: p.muted),
+              ),
+              const SizedBox(height: AppSpace.lg),
+              SizedBox(
+                width: double.infinity,
+                child: AppButton(
+                  label: prefs.mirrorMode == StudyMirrorMode.direct
+                      ? '打开或下载文件'
+                      : '加速打开或下载',
+                  kind: AppButtonKind.primary,
+                  onPressed: () async {
+                    Navigator.of(dialogContext).pop();
+                    await openCampusWebsite(
+                      context,
+                      title: entry.name,
+                      url: targetUri,
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: AppSpace.sm),
+              Row(
+                children: [
+                  Expanded(
                     child: AppButton(
-                      label: prefs.mirrorMode == StudyMirrorMode.direct
-                          ? '打开或下载文件'
-                          : '加速打开或下载',
-                      kind: AppButtonKind.primary,
+                      label: '复制加速链接',
+                      kind: AppButtonKind.secondary,
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: targetUri.toString()),
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop();
+                        }
+                        if (mounted) {
+                          AppToast.show(context, '已复制文件链接');
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: AppButton(
+                      label: '查看原站页面',
+                      kind: AppButtonKind.secondary,
                       onPressed: () async {
                         Navigator.of(dialogContext).pop();
                         await openCampusWebsite(
                           context,
                           title: entry.name,
-                          url: targetUri,
+                          url: originUri,
                         );
                       },
                     ),
                   ),
-                  const SizedBox(height: AppSpace.sm),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppButton(
-                          label: '复制加速链接',
-                          kind: AppButtonKind.secondary,
-                          onPressed: () async {
-                            await Clipboard.setData(
-                              ClipboardData(text: targetUri.toString()),
-                            );
-                            if (dialogContext.mounted) {
-                              Navigator.of(dialogContext).pop();
-                            }
-                            if (mounted) {
-                              AppToast.show(context, '已复制文件链接');
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: AppSpace.sm),
-                      Expanded(
-                        child: AppButton(
-                          label: '查看原站页面',
-                          kind: AppButtonKind.secondary,
-                          onPressed: () async {
-                            Navigator.of(dialogContext).pop();
-                            await openCampusWebsite(
-                              context,
-                              title: entry.name,
-                              url: originUri,
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
-            ),
+            ],
           ),
         );
       },
@@ -365,8 +335,8 @@ class _StudyRepoBrowserPageState extends ConsumerState<StudyRepoBrowserPage> {
             ],
             if (_loading) ...[
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpace.xl),
-                child: Center(child: CircularProgressIndicator()),
+                padding: EdgeInsets.symmetric(vertical: AppSpace.md),
+                child: AppSkeletonList(),
               ),
             ] else if (_error != null && listing == null) ...[
               EmptyHint(
@@ -429,7 +399,7 @@ class _StudyRepoBrowserPageState extends ConsumerState<StudyRepoBrowserPage> {
                       SettingsRow(
                         leading: AppSettingsGlyph(
                           _glyphForEntry(entry),
-                          color: entry.isDirectory ? p.primary : p.muted,
+                          color: entry.isDirectory ? p.inkBody : p.muted,
                         ),
                         title: entry.name,
                         truncateTitle: true,
@@ -439,8 +409,11 @@ class _StudyRepoBrowserPageState extends ConsumerState<StudyRepoBrowserPage> {
                             if (!entry.isDirectory && entry.sizeBytes > 0) ...[
                               Text(
                                 formatStudyFileSize(entry.sizeBytes),
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(fontSize: 12, color: p.subtle),
+                                style: AppTypography.tabular(
+                                  AppTypography.caption.copyWith(
+                                    color: p.subtle,
+                                  ),
+                                ),
                               ),
                               const SizedBox(width: AppSpace.sm),
                             ],

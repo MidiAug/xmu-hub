@@ -80,7 +80,7 @@ class _TaScoreHistoryDialogState extends State<TaScoreHistoryDialog> {
                       widget.student.name,
                       style: TextStyle(
                         color: p.ink,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
@@ -88,7 +88,9 @@ class _TaScoreHistoryDialogState extends State<TaScoreHistoryDialog> {
                   Flexible(
                     child: Text(
                       widget.student.number,
-                      style: TextStyle(color: p.muted, fontSize: 12),
+                      style: AppTypography.tabular(
+                        TextStyle(color: p.muted, fontSize: 12),
+                      ),
                     ),
                   ),
                 ],
@@ -161,18 +163,19 @@ class _TaScoreHistoryDialogState extends State<TaScoreHistoryDialog> {
                               children: [
                                 Text(
                                   _score(record.oldScore),
-                                  style: TextStyle(
-                                    color: p.muted,
-                                    fontSize: 16,
+                                  style: AppTypography.tabular(
+                                    TextStyle(color: p.muted, fontSize: 16),
                                   ),
                                 ),
                                 Icon(AppIcons.right, color: p.muted, size: 13),
                                 Text(
                                   _score(record.score),
-                                  style: TextStyle(
-                                    color: p.ink,
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w600,
+                                  style: AppTypography.tabular(
+                                    TextStyle(
+                                      color: p.ink,
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -187,9 +190,8 @@ class _TaScoreHistoryDialogState extends State<TaScoreHistoryDialog> {
                                       .toLocal()
                                       .toString()
                                       .substring(0, 16),
-                                  style: TextStyle(
-                                    color: p.muted,
-                                    fontSize: 12,
+                                  style: AppTypography.tabular(
+                                    TextStyle(color: p.muted, fontSize: 12),
                                   ),
                                 ),
                                 if (record.operatorName.isNotEmpty)

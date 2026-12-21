@@ -978,7 +978,7 @@ class _CourseTile extends StatelessWidget {
                       title,
                       style: AppTypography.body.copyWith(
                         fontSize: AppDensity.isTouch(context) ? 16 : 14,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: p.ink,
                       ),
                     ),
@@ -1001,8 +1001,10 @@ class _CourseTile extends StatelessWidget {
                               message: record.timeLabel,
                               child: Text(
                                 '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
-                                style: AppTypography.caption.copyWith(
-                                  color: p.muted,
+                                style: AppTypography.tabular(
+                                  AppTypography.caption.copyWith(
+                                    color: p.muted,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1189,9 +1191,11 @@ class _HistoryRefreshBanner extends ConsumerWidget {
               children: [
                 Text(
                   '正在刷新 ${progress.completed}/${progress.total}',
-                  style: AppTypography.caption.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: p.ink,
+                  style: AppTypography.tabular(
+                    AppTypography.caption.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: p.ink,
+                    ),
                   ),
                 ),
                 if (progress.currentCourseTitle.isNotEmpty) ...[
@@ -1208,7 +1212,7 @@ class _HistoryRefreshBanner extends ConsumerWidget {
             ),
             const SizedBox(height: 6),
             ClipRRect(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(AppRadii.pill),
               child: LinearProgressIndicator(
                 value: progress.completed == 0 ? null : ratio,
                 minHeight: 3,

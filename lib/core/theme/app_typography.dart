@@ -48,7 +48,9 @@ abstract final class AppTypography {
     fontFamilyFallback: fallbackForPlatform,
     fontSize: 17,
     height: 1.35,
-    fontWeight: FontWeight.w600,
+    fontWeight: defaultTargetPlatform == TargetPlatform.android
+        ? FontWeight.w500
+        : FontWeight.w600,
     letterSpacing: 0,
   );
   static TextStyle get sectionTitle => TextStyle(
@@ -56,7 +58,9 @@ abstract final class AppTypography {
     fontFamilyFallback: fallbackForPlatform,
     fontSize: 16,
     height: 1.4,
-    fontWeight: FontWeight.w600,
+    fontWeight: defaultTargetPlatform == TargetPlatform.android
+        ? FontWeight.w500
+        : FontWeight.w600,
     letterSpacing: 0,
   );
   static TextStyle get listTitle => TextStyle(
@@ -64,7 +68,7 @@ abstract final class AppTypography {
     fontFamilyFallback: fallbackForPlatform,
     fontSize: 15,
     height: 1.4,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w500,
     letterSpacing: 0,
   );
   static TextStyle get body => TextStyle(

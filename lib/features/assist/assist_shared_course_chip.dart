@@ -101,7 +101,7 @@ Future<void> showAssistSharedCoursesSheet(
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
                         dense: true,
-                        title: Text(
+                        title: AppTruncatedText(
                           title,
                           style: TextStyle(
                             fontSize: 14,

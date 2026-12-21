@@ -813,7 +813,7 @@ class _QrAnswerPageState extends ConsumerState<QrAnswerPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
+                              AppTruncatedText(
                                 primary?.displayName ??
                                     ref
                                         .watch(authControllerProvider)
@@ -821,10 +821,8 @@ class _QrAnswerPageState extends ConsumerState<QrAnswerPage> {
                                         ?.name ??
                                     '我',
                                 style: AppTypography.body.copyWith(
-                                  fontSize: AppDensity.isTouch(context)
-                                      ? 17
-                                      : 15,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
                                   color: _primaryDone ? p.muted : p.ink,
                                 ),
                               ),
@@ -883,13 +881,11 @@ class _QrAnswerPageState extends ConsumerState<QrAnswerPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
+                                AppTruncatedText(
                                   row.identity.displayName,
                                   style: AppTypography.body.copyWith(
-                                    fontSize: AppDensity.isTouch(context)
-                                        ? 17
-                                        : 15,
-                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
                                     color: row.canSelect ? p.ink : p.muted,
                                   ),
                                 ),

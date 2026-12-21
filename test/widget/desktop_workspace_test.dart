@@ -1089,10 +1089,10 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('今日课程'), findsOneWidget);
-        expect(find.text('待办事项'), findsOneWidget);
+        expect(find.text('作业'), findsOneWidget);
         expect(find.text('机器学习'), findsNothing);
         expect(find.byKey(const ValueKey('todo-homework-title')), findsNothing);
-        expect(find.text('暂无待办事项'), findsNothing);
+        expect(find.text('暂无未交作业'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

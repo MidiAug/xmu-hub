@@ -177,7 +177,10 @@ class _TaCsvReviewDialogState extends State<TaCsvReviewDialog> {
                     if (rows.isNotEmpty) ...[
                       Text(
                         '共 ${rows.length} 行，错误 $invalid 行，已保存 $saved 行',
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: AppTypography.tabular(
+                          Theme.of(context).textTheme.bodySmall ??
+                              AppTypography.caption,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       Expanded(
@@ -321,9 +324,12 @@ Widget _csvRow(
               cells[i],
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: error ? p.danger : p.ink,
-                fontWeight: heading ? FontWeight.w600 : FontWeight.normal,
+              style: AppTypography.tabular(
+                (Theme.of(context).textTheme.bodySmall ?? AppTypography.caption)
+                    .copyWith(
+                      color: error ? p.danger : p.ink,
+                      fontWeight: heading ? FontWeight.w600 : FontWeight.normal,
+                    ),
               ),
             ),
           ),

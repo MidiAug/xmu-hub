@@ -152,6 +152,10 @@ class AppPalette {
       isDark ? const Color(0xFF8AB4FF) : const Color(0xFF0066CC);
   Color get warning =>
       isDark ? const Color(0xFFE6BD7C) : const Color(0xFF9B6B26);
+  Color get warningSurface =>
+      isDark ? const Color(0xFF3A2F1C) : const Color(0xFFFFF6E6);
+  Color get warningRim =>
+      isDark ? const Color(0xFF6B5228) : const Color(0xFFF2D9A6);
 
   /// Touch pages separate the canvas, content cards and actionable controls.
   Color get mobileCanvas =>
@@ -367,7 +371,7 @@ abstract final class AppDensity {
 
   /// Leading/trailing gap inside [SettingsRow]-style rows.
   static double rowInnerGap(BuildContext context) =>
-      isTouch(context) ? AppSpace.sm : AppSpace.md;
+      isTouch(context) ? 14.0 : settingsInnerGap;
 }
 
 /// Restrained motion ladder (Quiet Utility visual polish).

@@ -86,9 +86,9 @@ void main() {
             );
             await tester.pumpAndSettle();
             final emptyText = switch (coverage) {
-              HomeworkCacheCoverage.complete => '暂无待办事项',
+              HomeworkCacheCoverage.complete => '暂无未交作业',
               HomeworkCacheCoverage.partial => '部分课程尚未同步',
-              HomeworkCacheCoverage.unknown => '打开作业查看待办',
+              HomeworkCacheCoverage.unknown => '前往查看作业',
             };
             expect(
               find.text(emptyText),

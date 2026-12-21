@@ -66,12 +66,7 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: _mobile,
-        titleTextStyle: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.2,
-          color: p.ink,
-        ),
+        titleTextStyle: AppTypography.sheetTitle.copyWith(color: p.ink),
       ),
       cardTheme: CardThemeData(
         color: p.surface,

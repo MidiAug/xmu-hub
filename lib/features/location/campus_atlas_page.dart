@@ -874,7 +874,6 @@ class _AtlasDirectoryState extends State<_AtlasDirectory> {
               children: [
                 AppIconButton(
                   tooltip: '返回目录',
-                  extent: 34,
                   onPressed: () => selectGroup(null),
                   icon: const Icon(AppIcons.back, size: 18),
                 ),

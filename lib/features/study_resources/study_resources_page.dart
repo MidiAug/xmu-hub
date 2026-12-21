@@ -136,101 +136,76 @@ class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage>
     final current = ref.read(studyResourcePrefsProvider).customMirrorPrefix;
     final controller = TextEditingController(text: current);
     String? errorText;
-    await showDialog<void>(
+    await showAppAdaptiveModal<void>(
       context: context,
+      title: '自定义加速镜像前缀',
+      desktopMaxWidth: 420,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) {
           final p = AppPalette.of(dialogContext);
-          return Dialog(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            insetPadding: const EdgeInsets.all(AppSpace.lg),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Panel(
-                padding: const EdgeInsets.all(AppSpace.lg),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          return Padding(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '输入支持拼接完整 GitHub 地址的 HTTPS 前缀，仅用于打开公开资料仓库，不传递任何账号凭据。',
+                  style: AppTypography.control.copyWith(
+                    fontWeight: FontWeight.w400,
+                    color: p.muted,
+                  ),
+                ),
+                const SizedBox(height: AppSpace.md),
+                TextField(
+                  controller: controller,
+                  decoration: InputDecoration(
+                    labelText: 'HTTPS 镜像前缀',
+                    hintText: 'https://gh-proxy.com/',
+                    errorText: errorText,
+                  ),
+                ),
+                const SizedBox(height: AppSpace.lg),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '自定义加速镜像前缀',
-                            style: Theme.of(dialogContext).textTheme.titleMedium
-                                ?.copyWith(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.ink,
-                                ),
-                          ),
-                        ),
-                        AppSheetCloseButton(
-                          onPressed: () => Navigator.of(dialogContext).pop(),
-                        ),
-                      ],
+                    AppButton(
+                      label: '取消',
+                      kind: AppButtonKind.secondary,
+                      onPressed: () => Navigator.of(dialogContext).pop(),
                     ),
-                    const SizedBox(height: AppSpace.sm),
-                    Text(
-                      '输入支持拼接完整 GitHub 地址的 HTTPS 前缀，仅用于打开公开资料仓库，不传递任何账号凭据。',
-                      style: Theme.of(dialogContext).textTheme.bodySmall
-                          ?.copyWith(fontSize: 13, color: p.muted),
-                    ),
-                    const SizedBox(height: AppSpace.md),
-                    TextField(
-                      controller: controller,
-                      decoration: InputDecoration(
-                        labelText: 'HTTPS 镜像前缀',
-                        hintText: 'https://gh-proxy.com/',
-                        errorText: errorText,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.lg),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        AppButton(
-                          label: '取消',
-                          kind: AppButtonKind.secondary,
-                          onPressed: () => Navigator.of(dialogContext).pop(),
-                        ),
-                        const SizedBox(width: AppSpace.sm),
-                        AppButton(
-                          label: '保存',
-                          kind: AppButtonKind.primary,
-                          onPressed: () async {
-                            final raw = controller.text.trim();
-                            final uri = Uri.tryParse(raw);
-                            if (raw.isEmpty ||
-                                uri == null ||
-                                !uri.hasScheme ||
-                                uri.scheme.toLowerCase() != 'https') {
-                              setDialogState(() {
-                                errorText = '请输入有效的 https:// 前缀';
-                              });
-                              return;
-                            }
-                            final notifier = ref.read(
-                              studyResourcePrefsProvider.notifier,
-                            );
-                            await notifier.setCustomMirrorPrefix(raw);
-                            await notifier.setMirrorMode(
-                              StudyMirrorMode.custom,
-                            );
-                            if (dialogContext.mounted) {
-                              Navigator.of(dialogContext).pop();
-                            }
-                            if (mounted) {
-                              AppToast.show(context, '已启用自定义镜像前缀');
-                            }
-                          },
-                        ),
-                      ],
+                    const SizedBox(width: AppSpace.sm),
+                    AppButton(
+                      label: '保存',
+                      kind: AppButtonKind.primary,
+                      onPressed: () async {
+                        final raw = controller.text.trim();
+                        final uri = Uri.tryParse(raw);
+                        if (raw.isEmpty ||
+                            uri == null ||
+                            !uri.hasScheme ||
+                            uri.scheme.toLowerCase() != 'https') {
+                          setDialogState(() {
+                            errorText = '请输入有效的 https:// 前缀';
+                          });
+                          return;
+                        }
+                        final notifier = ref.read(
+                          studyResourcePrefsProvider.notifier,
+                        );
+                        await notifier.setCustomMirrorPrefix(raw);
+                        await notifier.setMirrorMode(StudyMirrorMode.custom);
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop();
+                        }
+                        if (mounted) {
+                          AppToast.show(context, '已启用自定义镜像前缀');
+                        }
+                      },
                     ),
                   ],
                 ),
-              ),
+              ],
             ),
           );
         },

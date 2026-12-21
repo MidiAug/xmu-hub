@@ -329,12 +329,14 @@ class _AttendanceCountRowState extends ConsumerState<AttendanceCountRow>
                           maxLines: 1,
                           softWrap: false,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: widget.prominent ? 18 : 13,
-                            fontWeight: widget.prominent
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: p.ink,
+                          style: AppTypography.tabular(
+                            TextStyle(
+                              fontSize: widget.prominent ? 18 : 13,
+                              fontWeight: widget.prominent
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: p.ink,
+                            ),
                           ),
                         ),
                       ),
@@ -380,7 +382,9 @@ class _AttendanceCountRowState extends ConsumerState<AttendanceCountRow>
                     : _manuallyPaused
                     ? '已签到人数  未更新'
                     : '已签到人数  查询中…',
-                style: TextStyle(fontSize: 12, height: 1.4, color: p.muted),
+                style: AppTypography.tabular(
+                  TextStyle(fontSize: 12, height: 1.4, color: p.muted),
+                ),
               ),
             ),
             if (_failed && count != null) ...[

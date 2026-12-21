@@ -402,7 +402,7 @@ class _AgendaCountdownCard extends StatelessWidget {
                   child: AppTruncatedText(
                     next.title,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: p.ink,
                     ),
                   ),
@@ -450,7 +450,7 @@ class _AgendaCountdownCard extends StatelessWidget {
             ),
           ] else ...[
             Text(
-              '近期暂无待办日程',
+              '近期暂无日程',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: p.ink,
@@ -604,7 +604,7 @@ class _AgendaTimelineRow extends StatelessWidget {
                       child: AppTruncatedText(
                         item.title,
                         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: ended ? p.muted : p.ink,
                         ),
                       ),

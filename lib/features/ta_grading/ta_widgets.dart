@@ -469,15 +469,17 @@ class TaStudentRow extends StatelessWidget {
                       AppTruncatedText(
                         student.name,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         student.number,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: p.muted),
+                        style: AppTypography.tabular(
+                          (Theme.of(context).textTheme.bodySmall ??
+                                  AppTypography.caption)
+                              .copyWith(color: p.muted),
+                        ),
                       ),
                     ],
                   ),
@@ -486,10 +488,12 @@ class TaStudentRow extends StatelessWidget {
                 if (score != null)
                   Text(
                     grade,
-                    style: TextStyle(
-                      color: p.ink,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
+                    style: AppTypography.tabular(
+                      TextStyle(
+                        color: p.ink,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   )
                 else

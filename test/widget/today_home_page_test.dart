@@ -911,4 +911,133 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('TodayHomeView vertical fit and scroll behavior', () {
+    testWidgets(
+      'does not scroll when typical mobile content fits above bottom nav',
+      (tester) async {
+        final now = DateTime(2026, 11, 20, 10, 30);
+        await _pumpToday(
+          tester,
+          size: const Size(390, 844),
+          platform: TargetPlatform.iOS,
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              // Simulates status bar (47px) + AppMobileNav (122px) in AdaptiveShell.
+              padding: EdgeInsets.only(top: 47, bottom: 122),
+            ),
+            child: TodayHomeView(
+              data: CampusCachedData(
+                schedule: _sampleSchedule(),
+                homeworkCoverage: HomeworkCacheCoverage.complete,
+                homework: [
+                  HomeworkItem(
+                    id: 101,
+                    title: '体系结构设计报告',
+                    courseName: '软件工程与系统架构',
+                    dueAt: DateTime(2026, 11, 20, 23, 59),
+                  ),
+                ],
+              ),
+              now: now,
+              upcomingExams: const [],
+              onTimetable: () {},
+              onHomework: () {},
+              onOpenHomework: (_) {},
+              onAgenda: () {},
+              onRollcall: () {},
+              onClassrooms: () {},
+            ),
+          ),
+        );
+
+        final scrollable = tester.state<ScrollableState>(
+          find.byType(Scrollable),
+        );
+        expect(scrollable.position.maxScrollExtent, 0.0);
+
+        await tester.drag(
+          find.byKey(const ValueKey('today-compact-layout')),
+          const Offset(0, -120),
+        );
+        await tester.pump();
+        expect(scrollable.position.pixels, 0.0);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'scrolls normally when mobile content exceeds viewport height',
+      (tester) async {
+        final now = DateTime(2026, 11, 20, 10, 30);
+        await _pumpToday(
+          tester,
+          size: const Size(390, 844),
+          platform: TargetPlatform.iOS,
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              padding: EdgeInsets.only(top: 47, bottom: 122),
+            ),
+            child: TodayHomeView(
+              data: CampusCachedData(
+                schedule: _sampleSchedule(),
+                homeworkCoverage: HomeworkCacheCoverage.complete,
+                homework: [
+                  for (var i = 1; i <= 3; i++)
+                    HomeworkItem(
+                      id: 200 + i,
+                      title: '课程作业 $i',
+                      courseName: '软件工程与系统架构',
+                      dueAt: DateTime(2026, 11, 20 + i, 23, 59),
+                    ),
+                ],
+              ),
+              now: now,
+              upcomingExams: [
+                for (var i = 1; i <= 3; i++)
+                  AgendaItem(
+                    id: 'exam:$i',
+                    title: '期末考试 $i',
+                    subtitle: '闭卷',
+                    location: '海韵教学楼 30$i',
+                    startAt: DateTime(2026, 11, 22 + i, 9, 0),
+                    endAt: DateTime(2026, 11, 22 + i, 11, 0),
+                    kind: AgendaItemKind.exam,
+                  ),
+              ],
+              shortcuts: const [
+                TodayShortcutId.rollcall,
+                TodayShortcutId.classrooms,
+                TodayShortcutId.campusMap,
+                TodayShortcutId.lifeServices,
+                TodayShortcutId.shuttle,
+                TodayShortcutId.gpa,
+              ],
+              onTimetable: () {},
+              onHomework: () {},
+              onOpenHomework: (_) {},
+              onAgenda: () {},
+              onRollcall: () {},
+              onClassrooms: () {},
+            ),
+          ),
+        );
+
+        final scrollable = tester.state<ScrollableState>(
+          find.byType(Scrollable),
+        );
+        expect(scrollable.position.maxScrollExtent, greaterThan(0.0));
+
+        await tester.drag(
+          find.byKey(const ValueKey('today-compact-layout')),
+          const Offset(0, -240),
+        );
+        await tester.pumpAndSettle();
+        expect(scrollable.position.pixels, greaterThan(0.0));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
 }

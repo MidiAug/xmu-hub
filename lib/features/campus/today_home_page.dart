@@ -3,13 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/chrome.dart';
-import 'package:xmu_hub/app/destinations.dart';
-import 'package:xmu_hub/app/shell_navigation.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/agenda/agenda_models.dart';
 import 'package:xmu_hub/features/agenda/agenda_page.dart';
 import 'package:xmu_hub/features/agenda/agenda_providers.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/login_page.dart';
 import 'package:xmu_hub/features/campus/campus_search_page.dart';
 import 'package:xmu_hub/features/campus/campus_summary.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
@@ -155,11 +154,7 @@ class TodayHomePage extends ConsumerWidget {
       onOpenShortcut: openShortcut,
       onEditShortcuts: () => showTodayShortcutsEditor(context),
       onSettings: () => AppPageRoutes.push(context, const SettingsPage()),
-      onSignIn:
-          onSignIn ??
-          () => AppMobileUi.useTouchChrome(context)
-              ? AppPageRoutes.push(context, const SettingsPage())
-              : ShellNavigation.instance.open(AppDestination.settings),
+      onSignIn: onSignIn ?? () => showLoginDialog(context),
       onTimetable: openTimetable,
       onHomework: openHomework,
       onOpenHomework:
@@ -243,15 +238,16 @@ class TodayHomeView extends StatelessWidget {
   static const double _wideBreakpoint = 840.0;
   static const int _maxHomeworkPreview = 3;
   static const int _maxExamPreview = 3;
+  static const ScrollPhysics _scrollPhysics =
+      _ScrollOnlyWhenOverflowingPhysics();
 
   @override
   Widget build(BuildContext context) {
     final padX = AppSpace.pageXOf(context);
-    final stackGap = AppSpace.stackOf(context);
     final touch = AppMobileUi.useTouchChrome(context);
     final subtitle = formatTodayDateHeader(now, schedule: data.schedule);
-    final siblingGap = touch ? 14.0 : stackGap;
-    const sectionGap = 24.0;
+    final siblingGap = touch ? AppSpace.sm : AppSpace.md;
+    final sectionGap = touch ? AppSpace.md : AppSpace.lg;
 
     return PageScaffold(
       title: '今日',
@@ -272,17 +268,16 @@ class TodayHomeView extends StatelessWidget {
         builder: (context, contentInsets) => LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= _wideBreakpoint;
+            final bottomGap = touch
+                ? (contentInsets.bottom > 0 ? AppSpace.xs : AppSpace.lg)
+                : AppSpace.lg;
             final pagePadding =
                 contentInsets +
-                EdgeInsets.fromLTRB(
-                  padX,
-                  touch ? 14 : AppSpace.sm,
-                  padX,
-                  AppSpace.xxl,
-                );
+                EdgeInsets.fromLTRB(padX, AppSpace.sm, padX, bottomGap);
 
             if (!signedIn) {
               return SingleChildScrollView(
+                physics: _scrollPhysics,
                 padding: pagePadding,
                 child: Column(
                   key: const ValueKey('today-signed-out'),
@@ -290,10 +285,10 @@ class TodayHomeView extends StatelessWidget {
                   children: [
                     if (touch) ...[
                       _MobileEditorialDateHeader(subtitle: subtitle),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpace.sm),
                     ],
                     _SignedOutHeroCard(onSignIn: onSignIn),
-                    const SizedBox(height: sectionGap),
+                    SizedBox(height: sectionGap),
                     _QuickActionsStrip(
                       shortcuts: shortcuts,
                       resolveTap: _resolveShortcutTap,
@@ -391,13 +386,14 @@ class TodayHomeView extends StatelessWidget {
 
             if (wide) {
               return SingleChildScrollView(
+                physics: _scrollPhysics,
                 padding: pagePadding,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (touch) ...[
                       _MobileEditorialDateHeader(subtitle: subtitle),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpace.sm),
                     ],
                     Row(
                       key: const ValueKey('today-wide-layout'),
@@ -409,7 +405,7 @@ class TodayHomeView extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               courseHero,
-                              const SizedBox(height: sectionGap),
+                              SizedBox(height: sectionGap),
                               quickActions,
                             ],
                           ),
@@ -430,6 +426,7 @@ class TodayHomeView extends StatelessWidget {
             }
 
             return SingleChildScrollView(
+              physics: _scrollPhysics,
               padding: pagePadding,
               child: Column(
                 key: const ValueKey('today-compact-layout'),
@@ -437,12 +434,12 @@ class TodayHomeView extends StatelessWidget {
                 children: [
                   if (touch) ...[
                     _MobileEditorialDateHeader(subtitle: subtitle),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpace.sm),
                   ],
                   courseHero,
-                  const SizedBox(height: sectionGap),
+                  SizedBox(height: sectionGap),
                   ...taskWidgets,
-                  const SizedBox(height: sectionGap),
+                  SizedBox(height: sectionGap),
                   quickActions,
                 ],
               ),
@@ -451,6 +448,22 @@ class TodayHomeView extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Prevents phantom drag/bounce when all Today content fits inside the viewport,
+/// while preserving native platform scroll physics whenever content overflows.
+class _ScrollOnlyWhenOverflowingPhysics extends ScrollPhysics {
+  const _ScrollOnlyWhenOverflowingPhysics({super.parent});
+
+  @override
+  _ScrollOnlyWhenOverflowingPhysics applyTo(ScrollPhysics? ancestor) {
+    return _ScrollOnlyWhenOverflowingPhysics(parent: buildParent(ancestor));
+  }
+
+  @override
+  bool shouldAcceptUserOffset(ScrollMetrics position) {
+    return position.maxScrollExtent > position.minScrollExtent;
   }
 }
 
@@ -563,9 +576,10 @@ class _SignedOutHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final touch = AppMobileUi.useTouchChrome(context);
     return _TodayCardSurface(
       accentTint: true,
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(touch ? AppSpace.md : AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -621,6 +635,7 @@ class _TodayClassHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final touch = AppMobileUi.useTouchChrome(context);
     final currentSchedule = schedule;
     final summary = currentSchedule == null
         ? const CampusCourseSummary()
@@ -650,7 +665,7 @@ class _TodayClassHeroCard extends StatelessWidget {
     return _TodayCardSurface(
       key: const ValueKey('today-class-hero'),
       accentTint: current != null,
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(touch ? AppSpace.md : AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -701,7 +716,7 @@ class _TodayClassHeroCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: touch ? 10 : 14),
           if (loading)
             const _TodaySkeleton(lines: 3)
           else if (calmCopy != null)
@@ -737,7 +752,7 @@ class _TodayClassHeroCard extends StatelessWidget {
               ],
             ),
             if (ongoingProgress != null) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               ClipRRect(
                 borderRadius: BorderRadius.circular(99),
                 child: SizedBox(
@@ -757,9 +772,9 @@ class _TodayClassHeroCard extends StatelessWidget {
               ),
             ],
             if (secondary != null) ...[
-              const SizedBox(height: 16),
+              SizedBox(height: touch ? 12 : 16),
               Divider(height: 1, thickness: 1, color: p.divider),
-              const SizedBox(height: 14),
+              SizedBox(height: touch ? 10 : 14),
               Column(
                 key: const ValueKey('today-hero-secondary-class'),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -988,7 +1003,7 @@ class _QuickActionsStrip extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         if (shortcuts.isEmpty)
           DecoratedBox(
             key: const ValueKey('today-quick-actions'),
@@ -1030,7 +1045,7 @@ class _QuickActionsStrip extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < shortcuts.length; i += 2) ...[
-                if (i > 0) const SizedBox(height: 10),
+                if (i > 0) const SizedBox(height: 8),
                 if (i + 1 < shortcuts.length)
                   Row(
                     children: [
@@ -1091,7 +1106,7 @@ class _QuickActionPill extends StatelessWidget {
         hoverColor: p.hover,
         pressedColor: p.cardHover,
         borderRadius: BorderRadius.circular(16),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
             AppServiceSymbol(icon: icon, size: 34, tone: tone),
@@ -1146,7 +1161,7 @@ class _AllClearStrip extends StatelessWidget {
     return _TodayCardSurface(
       key: const ValueKey('today-all-clear'),
       radius: 20,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
           Container(
@@ -1214,7 +1229,7 @@ class _MinimalEmptyLinkStrip extends StatelessWidget {
         border: highContrast ? Border.all(color: p.borderStrong) : null,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
             Expanded(
@@ -1264,13 +1279,16 @@ class _PendingHomeworkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final touch = AppMobileUi.useTouchChrome(context);
     final activeCount = countActiveHomeworkTodos(pending, now);
     final overdueOnlyCount = pending.length - activeCount;
     final visible = pending.take(maxItems).toList(growable: false);
 
     return _TodayCardSurface(
       key: const ValueKey('today-homework-card'),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+      padding: touch
+          ? const EdgeInsets.fromLTRB(16, 14, 16, 10)
+          : const EdgeInsets.fromLTRB(18, 16, 18, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1307,7 +1325,7 @@ class _PendingHomeworkCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           if (loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 6),
@@ -1415,7 +1433,7 @@ class _HomeworkTodoTile extends StatelessWidget {
       hoverColor: p.hover,
       pressedColor: p.cardHover,
       borderRadius: BorderRadius.circular(12),
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -1467,11 +1485,14 @@ class _UpcomingExamsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final touch = AppMobileUi.useTouchChrome(context);
     final visible = exams.take(maxItems).toList(growable: false);
 
     return _TodayCardSurface(
       key: const ValueKey('today-exams-card'),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+      padding: touch
+          ? const EdgeInsets.fromLTRB(16, 14, 16, 10)
+          : const EdgeInsets.fromLTRB(18, 16, 18, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1491,7 +1512,7 @@ class _UpcomingExamsCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           if (visible.isEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
@@ -1543,7 +1564,7 @@ class _ExamAgendaTile extends StatelessWidget {
       hoverColor: p.hover,
       pressedColor: p.cardHover,
       borderRadius: BorderRadius.circular(12),
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [

@@ -222,6 +222,17 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
           );
         }
 
+        final todayColIndex = days.indexWhere(isToday);
+        final nowLineY = todayColIndex >= 0
+            ? _timetableNowOffsetY(
+                now: DateTime.now(),
+                rows: rows,
+                yOfRow: yOfRow,
+                periodH: periodH,
+                breakH: breakH,
+              )
+            : null;
+
         final dayGrid = RepaintBoundary(
           child: SizedBox(
             width: gridW - axisW,
@@ -268,6 +279,19 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
                   ],
                 ),
                 ...blockWidgets,
+                if (nowLineY != null)
+                  Positioned(
+                    key: const ValueKey('timetable-now-line'),
+                    left: todayColIndex * dayW,
+                    width: dayW,
+                    top: (nowLineY - 5).clamp(0.0, math.max(0.0, bodyH - 10)),
+                    height: 10,
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _TimetableNowLinePainter(color: p.primary),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1144,9 +1168,15 @@ class _TimetableDayHeading extends StatelessWidget {
       ),
       decoration: isToday
           ? BoxDecoration(
-              color: p.accentSoft,
-              border: Border.all(color: p.accentRim),
-              borderRadius: BorderRadius.circular(8),
+              color: p.primary,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: [
+                BoxShadow(
+                  color: p.primary.withValues(alpha: p.isDark ? 0.34 : 0.24),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             )
           : null,
       child: Flex(
@@ -1159,8 +1189,8 @@ class _TimetableDayHeading extends StatelessWidget {
             softWrap: false,
             style: AppTypography.control.copyWith(
               fontSize: AppDensity.isTouch(context) ? 12 : 13,
-              fontWeight: isToday ? FontWeight.w600 : FontWeight.w500,
-              color: isToday ? p.primary : p.ink,
+              fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+              color: isToday ? Colors.white : p.ink,
             ),
           ),
           if (date != null) ...[
@@ -1171,7 +1201,9 @@ class _TimetableDayHeading extends StatelessWidget {
               maxLines: 1,
               softWrap: false,
               style: AppTypography.caption.copyWith(
-                color: isToday ? p.primary : p.muted,
+                color: isToday
+                    ? Colors.white.withValues(alpha: 0.88)
+                    : p.muted,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -1180,4 +1212,69 @@ class _TimetableDayHeading extends StatelessWidget {
       ),
     );
   }
+}
+
+double? _timetableNowOffsetY({
+  required DateTime now,
+  required List<TimetableAxisRow> rows,
+  required double Function(int) yOfRow,
+  required double periodH,
+  required double breakH,
+}) {
+  final nowMin = now.hour * 60 + now.minute;
+  int? prevEndMin;
+  double? prevEndY;
+  for (var i = 0; i < rows.length; i++) {
+    final row = rows[i];
+    if (row.isBreak || row.start == null || row.end == null) continue;
+    final startMin = row.start!.hour * 60 + row.start!.minute;
+    final endMin = row.end!.hour * 60 + row.end!.minute;
+    final topY = yOfRow(i);
+    if (nowMin < startMin) {
+      if (prevEndMin == null || prevEndY == null) return null;
+      final gap = math.max(1, startMin - prevEndMin);
+      final t = ((nowMin - prevEndMin) / gap).clamp(0.0, 1.0);
+      return prevEndY + (topY - prevEndY) * t;
+    }
+    if (nowMin <= endMin) {
+      final span = math.max(1, endMin - startMin);
+      final t = ((nowMin - startMin) / span).clamp(0.0, 1.0);
+      return topY + periodH * t;
+    }
+    prevEndMin = endMin;
+    prevEndY = topY + periodH;
+  }
+  return null;
+}
+
+class _TimetableNowLinePainter extends CustomPainter {
+  const _TimetableNowLinePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cy = size.height / 2;
+    canvas.drawLine(
+      Offset(3, cy),
+      Offset(size.width, cy),
+      Paint()
+        ..color = color
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(
+      Offset(3.5, cy),
+      5.0,
+      Paint()..color = color.withValues(alpha: 0.22),
+    );
+    canvas.drawCircle(
+      Offset(3.5, cy),
+      3.0,
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TimetableNowLinePainter old) => old.color != color;
 }

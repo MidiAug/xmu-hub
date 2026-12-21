@@ -469,7 +469,7 @@ class _ScrollOnlyWhenOverflowingPhysics extends ScrollPhysics {
   }
 }
 
-/// Editorial mobile date header: bold date beside calm muted weekday & week.
+/// Editorial mobile date header: bold date beside a crisp hairline metadata pill.
 class _MobileEditorialDateHeader extends StatelessWidget {
   const _MobileEditorialDateHeader({required this.subtitle});
 
@@ -480,39 +480,57 @@ class _MobileEditorialDateHeader extends StatelessWidget {
     final p = AppPalette.of(context);
     final splitAt = subtitle.indexOf(' ');
     final datePart = splitAt > 0 ? subtitle.substring(0, splitAt) : subtitle;
-    final metaPart = splitAt > 0 ? subtitle.substring(splitAt) : '';
+    final metaPart = splitAt > 0 ? subtitle.substring(splitAt).trim() : '';
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: datePart,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Text(
+              datePart,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: AppTypography.cardTitle.copyWith(
-                fontSize: 22,
-                height: 1.2,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.4,
+                fontSize: 24,
+                height: 1.15,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
                 color: p.ink,
               ),
             ),
-            if (metaPart.isNotEmpty)
-              TextSpan(
-                text: metaPart,
-                style: AppTypography.control.copyWith(color: p.muted),
+          ),
+          if (metaPart.isNotEmpty) ...[
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: p.surface.withValues(alpha: p.isDark ? 0.8 : 0.92),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: p.divider.withValues(alpha: p.isDark ? 0.9 : 0.85),
+                ),
               ),
+              child: Text(
+                metaPart,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: p.muted,
+                ),
+              ),
+            ),
           ],
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+        ],
       ),
     );
   }
 }
 
-/// Unified calm surface for Today dashboard cards: hairline border,
-/// single soft ambient shadow, and optional porcelain tint for active hero.
+/// Unified surface for Today dashboard cards: hairline border, soft ambient
+/// shadow, optional porcelain tint, or high-contrast obsidian spotlight anchor.
 class _TodayCardSurface extends StatelessWidget {
   const _TodayCardSurface({
     super.key,
@@ -520,24 +538,45 @@ class _TodayCardSurface extends StatelessWidget {
     this.padding = const EdgeInsets.all(18),
     this.radius = 20,
     this.accentTint = false,
+    this.spotlight = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
   final bool accentTint;
+  final bool spotlight;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final highContrast = MediaQuery.highContrastOf(context);
     final borderRadius = BorderRadius.circular(radius);
+    final useSpotlight = spotlight && !highContrast;
 
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
-        color: highContrast || !accentTint ? p.surface : null,
-        gradient: !highContrast && accentTint
+        color: highContrast || (!accentTint && !useSpotlight)
+            ? p.surface
+            : null,
+        gradient: useSpotlight
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: p.isDark
+                    ? const [
+                        Color(0xFF1E325C),
+                        Color(0xFF162440),
+                        Color(0xFF111827),
+                      ]
+                    : const [
+                        Color(0xFF131D33),
+                        Color(0xFF1B2D52),
+                        Color(0xFF14213D),
+                      ],
+              )
+            : !highContrast && accentTint
             ? LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -549,12 +588,24 @@ class _TodayCardSurface extends StatelessWidget {
         border: Border.all(
           color: highContrast
               ? p.borderStrong
+              : useSpotlight
+              ? Colors.white.withValues(alpha: 0.14)
               : accentTint
               ? p.heroRim
               : p.divider.withValues(alpha: 0.65),
         ),
         boxShadow: highContrast
             ? null
+            : useSpotlight
+            ? [
+                BoxShadow(
+                  color: const Color(0xFF112244).withValues(
+                    alpha: p.isDark ? 0.42 : 0.22,
+                  ),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ]
             : [
                 BoxShadow(
                   color: Colors.black.withValues(
@@ -664,9 +715,19 @@ class _TodayClassHeroCard extends StatelessWidget {
       }
     }
 
+    final spotlight = current != null && !MediaQuery.highContrastOf(context);
+    final heroInk = spotlight ? Colors.white : p.ink;
+    final heroMuted = spotlight
+        ? Colors.white.withValues(alpha: 0.72)
+        : p.muted;
+    final heroDivider = spotlight
+        ? Colors.white.withValues(alpha: 0.14)
+        : p.divider;
+
     return _TodayCardSurface(
       key: const ValueKey('today-class-hero'),
       accentTint: current != null,
+      spotlight: spotlight,
       padding: EdgeInsets.all(touch ? AppSpace.md : AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -688,7 +749,12 @@ class _TodayClassHeroCard extends StatelessWidget {
                           trailing: _formatOngoingRemaining(
                             current.end.difference(now),
                           ),
-                          color: p.primary,
+                          color: spotlight
+                              ? const Color(0xFF7CB8FF)
+                              : p.primary,
+                          trailingColor: spotlight
+                              ? Colors.white.withValues(alpha: 0.84)
+                              : null,
                           glow: true,
                         )
                       : next != null
@@ -714,6 +780,12 @@ class _TodayClassHeroCard extends StatelessWidget {
               AppTextLink(
                 '课表',
                 key: const ValueKey('today-open-timetable'),
+                textStyle: spotlight
+                    ? AppTypography.control.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF93C5FD),
+                      )
+                    : null,
                 onPressed: onTimetable,
               ),
             ],
@@ -731,7 +803,7 @@ class _TodayClassHeroCard extends StatelessWidget {
                 height: 1.25,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.3,
-                color: p.ink,
+                color: heroInk,
               ),
             ),
             const SizedBox(height: 8),
@@ -746,10 +818,12 @@ class _TodayClassHeroCard extends StatelessWidget {
                       '${_formatHm(primary.start)}–${_formatHm(primary.end)}',
                   highlight: current != null,
                   tabular: true,
+                  onDark: spotlight,
                 ),
                 _MetaChip(
                   icon: AppIcons.location,
                   label: primary.room.isEmpty ? '教室未提供' : primary.room,
+                  onDark: spotlight,
                 ),
               ],
             ),
@@ -758,14 +832,16 @@ class _TodayClassHeroCard extends StatelessWidget {
               AppMicroGauge(
                 progress: ongoingProgress,
                 height: 4,
-                fillColor: p.primary,
-                trackColor: p.accentSoft,
+                fillColor: spotlight ? const Color(0xFF60A5FA) : p.primary,
+                trackColor: spotlight
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : p.accentSoft,
                 livePulse: true,
               ),
             ],
             if (secondary != null) ...[
               SizedBox(height: touch ? 12 : 16),
-              Divider(height: 1, thickness: 1, color: p.divider),
+              Divider(height: 1, thickness: 1, color: heroDivider),
               SizedBox(height: touch ? 10 : 14),
               Column(
                 key: const ValueKey('today-hero-secondary-class'),
@@ -773,7 +849,7 @@ class _TodayClassHeroCard extends StatelessWidget {
                 children: [
                   Text(
                     current != null ? '随后' : '之后',
-                    style: AppTypography.control.copyWith(color: p.muted),
+                    style: AppTypography.control.copyWith(color: heroMuted),
                   ),
                   const SizedBox(height: 6),
                   Row(
@@ -781,14 +857,16 @@ class _TodayClassHeroCard extends StatelessWidget {
                       Expanded(
                         child: AppTruncatedText(
                           secondary.title,
-                          style: AppTypography.listTitle.copyWith(color: p.ink),
+                          style: AppTypography.listTitle.copyWith(
+                            color: heroInk,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Text(
                         '${_formatHm(secondary.start)}–${_formatHm(secondary.end)}',
                         style: AppTypography.tabular(
-                          AppTypography.control.copyWith(color: p.muted),
+                          AppTypography.control.copyWith(color: heroMuted),
                         ),
                       ),
                     ],
@@ -801,7 +879,7 @@ class _TodayClassHeroCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.control.copyWith(
                         fontWeight: FontWeight.w400,
-                        color: p.muted,
+                        color: heroMuted,
                       ),
                     ),
                   ],
@@ -820,12 +898,14 @@ class _LiveStatusEyebrow extends StatelessWidget {
     required this.label,
     required this.trailing,
     required this.color,
+    this.trailingColor,
     this.glow = false,
   });
 
   final String label;
   final String trailing;
   final Color color;
+  final Color? trailingColor;
   final bool glow;
 
   @override
@@ -870,7 +950,9 @@ class _LiveStatusEyebrow extends StatelessWidget {
           trailing,
           style: AppTypography.tabular(
             AppTypography.control.copyWith(
-              color: glow ? color.withValues(alpha: 0.85) : p.muted,
+              color:
+                  trailingColor ??
+                  (glow ? color.withValues(alpha: 0.85) : p.muted),
             ),
           ),
         ),
@@ -919,20 +1001,31 @@ class _MetaChip extends StatelessWidget {
     required this.label,
     this.highlight = false,
     this.tabular = false,
+    this.onDark = false,
   });
 
   final IconData icon;
   final String label;
   final bool highlight;
   final bool tabular;
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final fg = highlight ? p.primary : p.muted;
+    final fg = onDark
+        ? (highlight
+              ? const Color(0xFF93C5FD)
+              : Colors.white.withValues(alpha: 0.72))
+        : (highlight ? p.primary : p.muted);
+    final textColor = onDark
+        ? (highlight
+              ? const Color(0xFFDBEAFE)
+              : Colors.white.withValues(alpha: 0.88))
+        : (highlight ? p.primary : p.inkBody);
     final style = AppTypography.control.copyWith(
       fontWeight: highlight ? FontWeight.w600 : FontWeight.w500,
-      color: highlight ? p.primary : p.inkBody,
+      color: textColor,
     );
     return Row(
       mainAxisSize: MainAxisSize.min,

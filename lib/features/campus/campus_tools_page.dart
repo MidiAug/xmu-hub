@@ -8,6 +8,8 @@ import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/app/shell_tab_scope.dart';
 import 'package:xmu_hub/app/shell_destination_scope.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/widgets/app_animated_metric.dart';
+import 'package:xmu_hub/core/widgets/app_tactile_surface.dart';
 import 'package:xmu_hub/features/academic/academic_progress_page.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
 import 'package:xmu_hub/features/campus/campus_alert_provider.dart';
@@ -738,82 +740,100 @@ class _CampusBalanceCard extends StatelessWidget {
     final radius = BorderRadius.circular(AppMobileUi.panelRadius);
     return Semantics(
       button: true,
-      child: Panel(
-        padding: EdgeInsets.zero,
-        child: AppHoverSurface(
-          outlined: false,
-          backgroundColor: Colors.transparent,
-          borderRadius: radius,
-          padding: const EdgeInsets.all(14),
-          onTap: onPressed,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  AppServiceSymbol(icon: icon, size: 34, tone: tone),
-                  const Spacer(),
-                  if (badge != null) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: badgeWarn
-                            ? p.warning.withValues(alpha: p.isDark ? 0.22 : 0.14)
-                            : p.pillMuted,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        badge!,
-                        maxLines: 1,
-                        style: AppTypography.caption.copyWith(
-                          fontSize: 11,
-                          fontWeight: badgeWarn
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: badgeWarn ? p.warning : p.muted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                  ],
-                  ExcludeSemantics(
-                    child: Icon(AppIcons.right, size: 14, color: p.subtle),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 20,
-                    height: 1.15,
-                    fontWeight: hasValue ? FontWeight.w600 : FontWeight.w400,
-                    color: hasValue ? p.ink : p.subtle,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: p.muted,
-                ),
+      child: AppTactileSurface(
+        haptic: AppHapticTier.light,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: p.heroColors,
+            ),
+            border: Border.all(color: p.heroRim),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: p.isDark ? 0.24 : 0.04),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
             ],
+          ),
+          child: AppHoverSurface(
+            outlined: false,
+            backgroundColor: Colors.transparent,
+            borderRadius: radius,
+            padding: const EdgeInsets.all(14),
+            onTap: onPressed,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    AppServiceSymbol(icon: icon, size: 34, tone: tone),
+                    const Spacer(),
+                    if (badge != null) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badgeWarn
+                              ? p.warning.withValues(
+                                  alpha: p.isDark ? 0.22 : 0.14,
+                                )
+                              : p.pillMuted,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          badge!,
+                          maxLines: 1,
+                          style: AppTypography.caption.copyWith(
+                            fontSize: 11,
+                            fontWeight: badgeWarn
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: badgeWarn ? p.warning : p.muted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    ExcludeSemantics(
+                      child: Icon(AppIcons.right, size: 14, color: p.subtle),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: AppAnimatedMetric(
+                    value: value,
+                    shrinkDecimal: hasValue,
+                    style: AppTypography.cardTitle.copyWith(
+                      height: 1.15,
+                      fontWeight: hasValue ? FontWeight.w700 : FontWeight.w400,
+                      color: hasValue ? p.ink : p.subtle,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: p.muted,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -148,10 +148,13 @@ void main() {
             );
             expect(find.text('正在上课'), findsOneWidget);
             expect(find.text('今日课程'), findsNothing);
-            expect(find.text('11月20日 周五  第11周'), findsOneWidget);
             if (width < 600) {
+              expect(find.text('11月20日'), findsOneWidget);
+              expect(find.text('周五  第11周'), findsOneWidget);
               expect(find.text('今日'), findsNothing);
               expect(find.byType(AppSettingsActionButton), findsNothing);
+            } else {
+              expect(find.text('11月20日 周五  第11周'), findsOneWidget);
             }
             expect(
               find.ancestor(
@@ -206,7 +209,8 @@ void main() {
 
       expect(find.byType(AppSettingsActionButton), findsNothing);
       expect(find.text('今日'), findsNothing);
-      expect(find.text('11月20日 周五  第11周'), findsOneWidget);
+      expect(find.text('11月20日'), findsOneWidget);
+      expect(find.text('周五  第11周'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

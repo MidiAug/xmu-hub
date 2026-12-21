@@ -436,8 +436,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Panel(
-                padding: EdgeInsets.zero,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: p.heroColors,
+                  ),
+                  border: Border.all(color: p.heroRim),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: p.isDark ? 0.28 : 0.045,
+                      ),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -454,9 +471,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                           : showLoginDialog(context),
                       child: Row(
                         children: [
-                          AppIdentityAvatar(
-                            name: auth.isSignedIn ? auth.profile?.name : null,
-                            size: 52,
+                          Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: p.primary.withValues(
+                                  alpha: p.isDark ? 0.35 : 0.22,
+                                ),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: AppIdentityAvatar(
+                              name: auth.isSignedIn ? auth.profile?.name : null,
+                              size: 50,
+                            ),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -495,9 +524,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                       ),
                     ),
                     if (auth.isSignedIn) ...[
-                      Divider(height: 1, thickness: 1, color: p.divider),
+                      Divider(height: 1, thickness: 1, color: p.heroRim),
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 6,
+                        ),
                         child: Row(
                           children: [
                             Expanded(

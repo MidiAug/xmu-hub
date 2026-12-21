@@ -640,7 +640,8 @@ class ElectricityRechargeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final visible = recharges.take(5).toList();
+    final sorted = sortElectricRechargesDescending(recharges);
+    final visible = sorted.take(5).toList();
 
     return Panel(
       outlined: true,
@@ -787,7 +788,8 @@ class ElectricityRechargesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final total = recharges.fold<double>(0, (sum, e) => sum + e.amountYuan);
+    final sorted = sortElectricRechargesDescending(recharges);
+    final total = sorted.fold<double>(0, (sum, e) => sum + e.amountYuan);
 
     return SubpageScaffold(
       title: '充值记录',
@@ -832,7 +834,7 @@ class ElectricityRechargesPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpace.md),
-            if (recharges.isEmpty)
+            if (sorted.isEmpty)
               const EmptyHint(icon: AppIcons.info, title: '暂无充值记录')
             else
               Panel(
@@ -840,10 +842,10 @@ class ElectricityRechargesPage extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
-                    for (var i = 0; i < recharges.length; i++) ...[
+                    for (var i = 0; i < sorted.length; i++) ...[
                       if (i > 0)
                         Divider(height: 18, thickness: 1, color: p.divider),
-                      _RechargeRow(record: recharges[i]),
+                      _RechargeRow(record: sorted[i]),
                     ],
                   ],
                 ),

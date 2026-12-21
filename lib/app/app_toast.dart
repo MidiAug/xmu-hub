@@ -188,11 +188,12 @@ class _AppToastViewState extends State<_AppToastView>
 
   @override
   Widget build(BuildContext context) {
-    final background = widget.error
-        ? widget.danger.withValues(alpha: 0.94)
-        : widget.isDark
-        ? const Color(0xF2323744)
+    final background = widget.isDark
+        ? const Color(0xF22D323E)
         : const Color(0xEB1E222B);
+    final borderColor = widget.error
+        ? const Color(0x47FF7B7B)
+        : Colors.white.withValues(alpha: .12);
     return FadeTransition(
       opacity: _opacity,
       child: SlideTransition(
@@ -205,9 +206,7 @@ class _AppToastViewState extends State<_AppToastView>
               decoration: BoxDecoration(
                 color: background,
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: widget.error ? .18 : .12),
-                ),
+                border: Border.all(color: borderColor),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(
@@ -226,23 +225,36 @@ class _AppToastViewState extends State<_AppToastView>
                 ],
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
+                padding: EdgeInsets.symmetric(
+                  horizontal: widget.error ? 15 : 18,
                   vertical: 11,
                 ),
-                child: Text(
-                  widget.message,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.35,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: -0.1,
-                    decoration: TextDecoration.none,
-                    color: widget.error
-                        ? Colors.white
-                        : const Color(0xFFF4F4F5),
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.error) ...[
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        size: 16,
+                        color: Color(0xFFFF8585),
+                      ),
+                      const SizedBox(width: 7),
+                    ],
+                    Flexible(
+                      child: Text(
+                        widget.message,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          height: 1.35,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -0.1,
+                          decoration: TextDecoration.none,
+                          color: Color(0xFFF4F4F5),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

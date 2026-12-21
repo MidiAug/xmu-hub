@@ -90,6 +90,38 @@ class ElectricDailyUsage {
       );
 }
 
+DateTime? parseElectricRechargeTime(String raw) {
+  final m = RegExp(
+    r'(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})(?:[日\sT]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?',
+  ).firstMatch(raw.trim());
+  if (m == null) return null;
+  final y = int.tryParse(m.group(1)!);
+  final mo = int.tryParse(m.group(2)!);
+  final d = int.tryParse(m.group(3)!);
+  if (y == null || mo == null || d == null) return null;
+  final h = m.group(4) == null ? 0 : (int.tryParse(m.group(4)!) ?? 0);
+  final mi = m.group(5) == null ? 0 : (int.tryParse(m.group(5)!) ?? 0);
+  final s = m.group(6) == null ? 0 : (int.tryParse(m.group(6)!) ?? 0);
+  return DateTime(y, mo, d, h, mi, s);
+}
+
+int compareElectricRechargeTimeDesc(
+  ElectricRechargeRecord a,
+  ElectricRechargeRecord b,
+) {
+  final ta = parseElectricRechargeTime(a.time);
+  final tb = parseElectricRechargeTime(b.time);
+  if (ta != null && tb != null) {
+    final cmp = tb.compareTo(ta);
+    if (cmp != 0) return cmp;
+  }
+  return b.time.compareTo(a.time);
+}
+
+List<ElectricRechargeRecord> sortElectricRechargesDescending(
+  Iterable<ElectricRechargeRecord> records,
+) => records.toList()..sort(compareElectricRechargeTimeDesc);
+
 class ElectricRechargeRecord {
   const ElectricRechargeRecord({
     required this.time,
@@ -453,7 +485,7 @@ ElectricReading parseElectricReading(String html, CardElectricRoom room) {
       }
     }
   }
-  recharges.sort((a, b) => b.time.compareTo(a.time));
+  recharges.sort(compareElectricRechargeTimeDesc);
 
   return ElectricReading(
     room: room,
@@ -942,7 +974,7 @@ class ElectricityClient {
                 '${rec.time}|${rec.amountYuan.toStringAsFixed(2)}|${rec.channel}';
             if (seen.add(key)) merged.add(rec);
           }
-          merged.sort((a, b) => b.time.compareTo(a.time));
+          merged.sort(compareElectricRechargeTimeDesc);
           return ElectricReading(
             room: reading.room,
             balance: reading.balance,

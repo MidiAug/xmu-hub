@@ -9,7 +9,7 @@ import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'campus_card_providers.dart';
 import 'campus_card_page_session.dart';
 import 'campus_card_cashier.dart';
-import 'electricity_client.dart';
+import 'electricity_provider.dart';
 
 class CampusCardPaymentPage extends ConsumerStatefulWidget {
   const CampusCardPaymentPage({super.key, this.room, this.roomKind});
@@ -21,16 +21,65 @@ class CampusCardPaymentPage extends ConsumerStatefulWidget {
 }
 
 class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
-    with CampusCardPageSession<CampusCardPaymentPage> {
+    with CampusCardPageSession<CampusCardPaymentPage>, WidgetsBindingObserver {
   final form = GlobalKey<FormState>();
   final amount = TextEditingController();
   CardPaymentOrder? order;
   bool uncertain = false;
+  bool _awaitingCashierReturn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     amount.dispose();
     super.dispose();
   }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _awaitingCashierReturn &&
+        mounted &&
+        current &&
+        !busy) {
+      _awaitingCashierReturn = false;
+      unawaited(_verifyAfterPayment(auto: true));
+    }
+  }
+
+  Future<void> _verifyAfterPayment({bool auto = false}) => perform(() async {
+    final isElectricity = widget.room != null;
+    if (isElectricity) {
+      await Future.wait([
+        ref
+            .read(electricityProvider.notifier)
+            .refresh(afterMutation: true)
+            .catchError((Object _) {}),
+        ref
+            .read(campusCardInfoProvider.notifier)
+            .refresh(afterMutation: true)
+            .catchError((Object _) {}),
+      ]);
+    } else {
+      await ref
+          .read(campusCardInfoProvider.notifier)
+          .refresh(afterMutation: true);
+    }
+    if (!mounted || !context.mounted || !current) return;
+    if (auto) {
+      AppToast.show(
+        context,
+        isElectricity ? '已更新电费记录，电表余额通常 1–3 分钟同步' : '已更新校园卡余额',
+      );
+    }
+    Navigator.of(context).pop();
+  });
 
   Future<void> pay() async {
     if (!campusCardCanPayOn(Theme.of(context).platform)) return;
@@ -58,6 +107,7 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
         );
         if (!mounted || !current) return;
         if (opened) {
+          _awaitingCashierReturn = true;
           AppToast.show(context, '已打开支付宝收银台');
         } else {
           error = '未能打开收银台，可点击继续支付';
@@ -309,14 +359,7 @@ class _CampusCardPaymentPageState extends ConsumerState<CampusCardPaymentPage>
                     label: '付款后核对余额',
                     kind: AppButtonKind.secondary,
                     busy: busy,
-                    onPressed: () => perform(() async {
-                      await ref
-                          .read(campusCardInfoProvider.notifier)
-                          .refresh(afterMutation: true);
-                      if (context.mounted && current) {
-                        Navigator.of(context).pop();
-                      }
-                    }),
+                    onPressed: () => _verifyAfterPayment(),
                   ),
                 ),
               ),

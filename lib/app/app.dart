@@ -43,6 +43,7 @@ class XmuHubApp extends ConsumerStatefulWidget {
 class _XmuHubAppState extends ConsumerState<XmuHubApp>
     with WidgetsBindingObserver {
   bool _lockedPhoneOrientation = false;
+  DateTime? _lastResumeAuthRetryAt;
   final _routeLogObserver = AppRouteLogObserver();
 
   @override
@@ -85,7 +86,12 @@ class _XmuHubAppState extends ConsumerState<XmuHubApp>
       unawaited(ref.read(appUpdateControllerProvider).check());
       final auth = ref.read(authControllerProvider);
       if (auth.isSignedIn && auth.errorMessage != null) {
-        unawaited(ref.read(authControllerProvider.notifier).bootstrap());
+        final now = DateTime.now();
+        final last = _lastResumeAuthRetryAt;
+        if (last == null || now.difference(last) >= const Duration(seconds: 60)) {
+          _lastResumeAuthRetryAt = now;
+          unawaited(ref.read(authControllerProvider.notifier).bootstrap());
+        }
       }
     }
   }

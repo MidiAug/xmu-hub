@@ -218,6 +218,8 @@ class HostRateGate {
   static const String ssoHost = 'ids.xmu.edu.cn';
 
   final Map<String, RateLimiter> _limiters = {};
+  final Map<String, int> _activeByHost = {};
+  final Map<String, Queue<Completer<void>>> _waitersByHost = {};
 
   RateLimiter limiterForHost(String rawHost) {
     final host = rawHost.trim().toLowerCase();
@@ -247,6 +249,51 @@ class HostRateGate {
     });
   }
 
+  Future<void> acquireHostSlot(
+    String rawHost, {
+    CancelToken? cancelToken,
+    RequestPriority priority = RequestPriority.normal,
+  }) async {
+    final host = rawHost.trim().toLowerCase();
+    if (host.isEmpty) return;
+    final limiter = limiterForHost(host);
+    while ((_activeByHost[host] ?? 0) >= limiter.maxConcurrent) {
+      if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+      final waiter = Completer<void>();
+      final queue = _waitersByHost.putIfAbsent(host, Queue<Completer<void>>.new);
+      queue.addLast(waiter);
+      final cancelSub = cancelToken?.whenCancel.then((err) {
+        if (!waiter.isCompleted) {
+          queue.remove(waiter);
+          waiter.completeError(err);
+        }
+      });
+      if (cancelSub != null) unawaited(cancelSub);
+      await waiter.future;
+    }
+    _activeByHost[host] = (_activeByHost[host] ?? 0) + 1;
+    try {
+      await limiter.waitForStart(cancelToken: cancelToken, priority: priority);
+    } catch (_) {
+      releaseHostSlot(host);
+      rethrow;
+    }
+  }
+
+  void releaseHostSlot(String rawHost) {
+    final host = rawHost.trim().toLowerCase();
+    if (host.isEmpty) return;
+    final current = _activeByHost[host] ?? 0;
+    if (current > 0) {
+      _activeByHost[host] = current - 1;
+    }
+    final queue = _waitersByHost[host];
+    if (queue != null && queue.isNotEmpty) {
+      final next = queue.removeFirst();
+      if (!next.isCompleted) next.complete();
+    }
+  }
+
   Future<void> waitForHost(
     String host, {
     CancelToken? cancelToken,
@@ -259,16 +306,35 @@ class HostRateGate {
   }
 
   @visibleForTesting
-  void reset() => _limiters.clear();
+  void reset() {
+    _limiters.clear();
+    _activeByHost.clear();
+    for (final q in _waitersByHost.values) {
+      while (q.isNotEmpty) {
+        final c = q.removeFirst();
+        if (!c.isCompleted) c.complete();
+      }
+    }
+    _waitersByHost.clear();
+  }
 }
 
 /// Dio interceptor enforcing [HostRateGate] on real IO connections.
 class HostRateLimitInterceptor extends Interceptor {
+  static const _slotHeldKey = '_hostRateSlotHost';
+
   HostRateLimitInterceptor(this._dio, {HostRateGate? gate})
     : _gate = gate ?? HostRateGate.instance;
 
   final Dio _dio;
   final HostRateGate _gate;
+
+  void _release(RequestOptions options) {
+    final host = options.extra.remove(_slotHeldKey) as String?;
+    if (host != null) {
+      _gate.releaseHostSlot(host);
+    }
+  }
 
   @override
   Future<void> onRequest(
@@ -276,18 +342,37 @@ class HostRateLimitInterceptor extends Interceptor {
     RequestInterceptorHandler handler,
   ) async {
     // Skip synthetic mock adapters in unit tests; enforce on all real sockets.
-    if (_dio.httpClientAdapter is! IOHttpClientAdapter) {
+    if (_dio.httpClientAdapter is! IOHttpClientAdapter ||
+        options.extra['skipHostRateGate'] == true) {
       return handler.next(options);
     }
+    final host = options.uri.host;
+    final priority =
+        options.extra['requestPriority'] as RequestPriority? ??
+        RequestPriority.normal;
     try {
-      await _gate.waitForHost(
-        options.uri.host,
+      await _gate.acquireHostSlot(
+        host,
         cancelToken: options.cancelToken,
+        priority: priority,
       );
+      options.extra[_slotHeldKey] = host;
       handler.next(options);
     } on DioException catch (e) {
       handler.reject(e);
     }
+  }
+
+  @override
+  void onResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
+    _release(response.requestOptions);
+    handler.next(response);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    _release(err.requestOptions);
+    handler.next(err);
   }
 }
 

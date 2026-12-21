@@ -37,6 +37,7 @@ class AuthController extends StateNotifier<AuthState> {
   int _generation = 0;
   bool _canAutoRelogin = false;
   bool _silentReloginInFlight = false;
+  Future<void>? _bootstrapFlight;
   DateTime? _lastSilentReloginFailureAt;
 
   bool isSignedInAs(int userId) =>
@@ -187,7 +188,20 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 
-  Future<void> bootstrap() async {
+  Future<void> bootstrap() {
+    final existing = _bootstrapFlight;
+    if (existing != null) return existing;
+    final flight = _runBootstrap();
+    _bootstrapFlight = flight;
+    flight.whenComplete(() {
+      if (identical(_bootstrapFlight, flight)) {
+        _bootstrapFlight = null;
+      }
+    });
+    return flight;
+  }
+
+  Future<void> _runBootstrap() async {
     final generation = ++_generation;
     bool current() => mounted && generation == _generation;
     state = state.copyWith(

@@ -74,8 +74,15 @@ class BackoffInterceptor extends Interceptor {
       }
       final token = opts.cancelToken;
       if (token?.isCancelled == true) throw token!.cancelError!;
+      final priority =
+          opts.extra['requestPriority'] as RequestPriority? ??
+          RequestPriority.normal;
       if (rateLimiter != null) {
-        await rateLimiter!.pauseDuringBackoff(retryDelay, cancelToken: token);
+        await rateLimiter!.pauseDuringBackoff(
+          retryDelay,
+          cancelToken: token,
+          priority: priority,
+        );
       } else {
         await Future.any<void>([
           Future<void>.delayed(retryDelay),
@@ -85,6 +92,7 @@ class BackoffInterceptor extends Interceptor {
       }
       if (token?.isCancelled == true) throw token!.cancelError!;
       opts.extra['backoff_attempt'] = prior + 1;
+      opts.extra['skipHostRateGate'] = true;
       final response = await _dio.fetch(opts);
       return handler.resolve(response);
     } on DioException catch (e) {

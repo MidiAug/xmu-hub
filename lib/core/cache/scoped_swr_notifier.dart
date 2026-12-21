@@ -273,6 +273,25 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
     _flight = completer.future;
     try {
       return await _fetchAndPersist(revision, automatic: false);
+    } catch (e) {
+      if (isCurrent(revision)) {
+        DateTime? nextBackoff;
+        final runtime = _runtimeOrNull();
+        if (runtime != null) {
+          runtime.consecutiveAutoFailures++;
+          final delay = CachePolicy.autoFailureBackoff(
+            runtime.consecutiveAutoFailures,
+          );
+          if (delay > Duration.zero) {
+            nextBackoff = now().add(delay);
+            runtime.backoffUntil = nextBackoff;
+          }
+        }
+        ref
+            .read(cacheTelemetryProvider)
+            .recordFetchFailure(domain, at: now(), backoffUntil: nextBackoff);
+      }
+      rethrow;
     } finally {
       if (!completer.isCompleted) {
         completer.complete();

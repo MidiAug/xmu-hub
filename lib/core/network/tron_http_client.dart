@@ -195,7 +195,7 @@ class TronHttpClient {
     return _schedule(
       (token, id, waitMs) => _dio.getUri<T>(
         uri,
-        options: _trackedOptions(options, id, waitMs),
+        options: _trackedOptions(options, id, waitMs, uri, priority),
         cancelToken: token,
       ),
       uri: uri,
@@ -216,7 +216,7 @@ class TronHttpClient {
       (token, id, waitMs) => _dio.postUri<T>(
         uri,
         data: data,
-        options: _trackedOptions(options, id, waitMs),
+        options: _trackedOptions(options, id, waitMs, uri, priority),
         cancelToken: token,
       ),
       uri: uri,
@@ -241,7 +241,13 @@ class TronHttpClient {
         return _dio.putUri<T>(
           uri,
           data: data,
-          options: _trackedOptions(options, id, waitMs),
+          options: _trackedOptions(
+            options,
+            id,
+            waitMs,
+            uri,
+            RequestPriority.submission,
+          ),
           cancelToken: token,
         );
       },
@@ -293,10 +299,24 @@ class TronHttpClient {
     }
   }
 
-  Options _trackedOptions(Options? options, String id, int waitMs) =>
-      (options ?? Options()).copyWith(
-        extra: {...?options?.extra, 'requestId': id, 'queueMs': waitMs},
-      );
+  Options _trackedOptions(
+    Options? options,
+    String id,
+    int waitMs,
+    Uri uri,
+    RequestPriority priority,
+  ) => (options ?? Options()).copyWith(
+    extra: {
+      ...?options?.extra,
+      'requestId': id,
+      'queueMs': waitMs,
+      'requestPriority': priority,
+      // lnt.xmu.edu.cn is already gated by this client's _limiter; avoid
+      // double-throttling in HostRateLimitInterceptor while keeping global
+      // SSO concurrency enforcement on ids.xmu.edu.cn.
+      if (uri.host == 'lnt.xmu.edu.cn') 'skipHostRateGate': true,
+    },
+  );
 
   Future<Response<T>> _schedule<T>(
     Future<Response<T>> Function(CancelToken, String, int) action, {

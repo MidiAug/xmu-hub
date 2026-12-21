@@ -62,63 +62,149 @@ class _LifeServicesPageState extends ConsumerState<LifeServicesPage>
     final canPay = campusCardCanPayOn(Theme.of(context).platform);
     final desktop = !AppDensity.isTouch(context);
 
-    Widget buildCardHero(CampusCardInfo card) => AppGlassSurface(
-      hero: true,
-      blur: 0,
-      opacity: 1,
-      padding: EdgeInsets.all(desktop ? AppSpace.lg : AppSpace.md),
+    Widget buildCardHero(CampusCardInfo card) => Container(
+      padding: EdgeInsets.all(desktop ? AppSpace.lg : 18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [palette.heroColors.first, palette.heroColors.last],
+        ),
+        borderRadius: BorderRadius.circular(AppMobileUi.panelRadius),
+        border: Border.all(color: palette.heroRim),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text('校园卡余额', style: TextStyle(color: palette.muted)),
-              const Spacer(),
-              if (card.lost)
-                const AppStatusBadge('已挂失', tone: AppStatusTone.danger),
-              if (card.frozen)
-                const AppStatusBadge('已冻结', tone: AppStatusTone.warning),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: palette.accentSoft,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: palette.accentRim),
+                ),
+                child: Center(
+                  child: AppSettingsGlyph(
+                    AppSettingsGlyphKind.wallet,
+                    size: 15,
+                    color: palette.primary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '校园卡余额',
+                      style: AppTypography.caption.copyWith(
+                        color: palette.muted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (card.unsettledCents != 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.accentSoft,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: palette.accentRim),
+                        ),
+                        child: Text(
+                          '待领取 ¥${(card.unsettledCents / 100).toStringAsFixed(2)}',
+                          style: AppTypography.caption.copyWith(
+                            fontSize: 11,
+                            height: 1.2,
+                            color: palette.primary,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (card.lost || card.frozen) ...[
+                const SizedBox(width: AppSpace.sm),
+                if (card.lost)
+                  const AppStatusBadge('已挂失', tone: AppStatusTone.danger),
+                if (card.lost && card.frozen) const SizedBox(width: 6),
+                if (card.frozen)
+                  const AppStatusBadge('已冻结', tone: AppStatusTone.warning),
+              ],
             ],
           ),
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            '¥${card.balanceYuan.toStringAsFixed(2)}',
-            style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          if (notifier!.fetchedAt != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.xs),
-              child: Text(
-                '上次核对 ${notifier.fetchedAt!.toLocal().toString().substring(0, 16)}',
-                style: AppTypography.caption.copyWith(color: palette.muted),
-              ),
-            ),
-          if (card.unsettledCents != 0)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.xs),
-              child: Text(
-                '待领取 ¥${(card.unsettledCents / 100).toStringAsFixed(2)}',
-                style: TextStyle(color: palette.muted),
-              ),
-            ),
-          const SizedBox(height: AppSpace.lg),
+          const SizedBox(height: 16),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '¥${card.balanceYuan.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 36,
+                      height: 1.08,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.9,
+                      color: palette.ink,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.md),
               AppButton(
                 label: '充值',
                 icon: AppIcons.add,
-                compact: desktop,
+                compact: true,
                 onPressed: canPay
                     ? () => open(const CampusCardPaymentPage())
                     : null,
               ),
-              if (!canPay) ...[
-                const SizedBox(width: AppSpace.md),
-                Text(
-                  '请在手机端充值',
-                  style: AppTypography.caption.copyWith(color: palette.muted),
+            ],
+          ),
+          Divider(height: 24, thickness: 1, color: palette.divider),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  !canPay
+                      ? '请在手机端充值'
+                      : card.account.isEmpty
+                      ? '本人校园卡'
+                      : '卡号 ${card.account}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption.copyWith(
+                    color: palette.muted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              if (notifier!.fetchedAt != null) ...[
+                const SizedBox(width: AppSpace.sm),
+                Flexible(
+                  child: Text(
+                    '上次核对 ${notifier.fetchedAt!.toLocal().toString().substring(5, 16)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption.copyWith(
+                      color: palette.subtle,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ),
               ],
             ],

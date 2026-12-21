@@ -230,16 +230,15 @@ class TaGradingRepository {
   }
 
   Future<List<TaStudent>> students(int courseId, int activityId) async {
-    final roster = taRows(
-      await _get('/api/course/$courseId/students', {'ignore_avatar': 'false'}),
-      'students',
-    );
-    final submissions = taRows(
-      await _get('/api/homework/$activityId/student-submissions', {
+    final responses = await Future.wait([
+      _get('/api/course/$courseId/students', {'ignore_avatar': 'false'}),
+      _get('/api/homework/$activityId/student-submissions', {
         'need_uploads_size': 'true',
       }),
-      'submissions',
-    );
+      _get('/api/activities/$activityId/homework-scores'),
+    ]);
+    final roster = taRows(responses[0], 'students');
+    final submissions = taRows(responses[1], 'submissions');
     final submitted = <int>{};
     final sizes = <int, int>{};
     for (final row in submissions) {
@@ -254,10 +253,7 @@ class TaGradingRepository {
     // Final grades can differ from instructor_score (including students whose
     // submission has no instructor score). Join the complete grade response.
     final scores = <int, double?>{};
-    for (final row in taRows(
-      await _get('/api/activities/$activityId/homework-scores'),
-      'homework_scores',
-    )) {
+    for (final row in taRows(responses[2], 'homework_scores')) {
       final id = taId(row['student_id']);
       if (taId(row['activity_id']) != activityId ||
           scores.containsKey(id) ||

@@ -316,7 +316,7 @@ class RollcallRepository {
           options: Options(extra: const {'retrySafe': true}),
           priority: RequestPriority.background,
           data: {
-            'fields': _catalogFields,
+            'fields': 'id',
             'conditions': {
               'classify_type': 'recently_started',
               'role': roles,
@@ -332,11 +332,12 @@ class RollcallRepository {
         };
       }
 
-      final assistants = await memberships([
-        'student_assistant',
-        'instructor_assistant',
+      final roleSets = await Future.wait([
+        memberships(['student_assistant', 'instructor_assistant']),
+        memberships(['instructor']),
       ]);
-      final instructors = await memberships(['instructor']);
+      final assistants = roleSets[0];
+      final instructors = roleSets[1];
       final courses = [
         for (final c in catalog.courses)
           c.withRoles([

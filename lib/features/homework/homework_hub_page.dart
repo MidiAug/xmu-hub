@@ -45,7 +45,6 @@ Future<void> _refreshHomework(
   if (!(ShellTabScope.maybeOf(ref.context)?.isActive(host) ?? true)) {
     return;
   }
-  if (!force && refreshStatuses) ref.invalidate(homeworkSubmissionProvider);
   List<CatalogCourse> courses;
   try {
     courses = await ref.read(currentTeachingCoursesProvider.future);

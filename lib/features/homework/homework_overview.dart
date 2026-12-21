@@ -367,10 +367,15 @@ final homeworkSubmissionProvider = FutureProvider.autoDispose
           key.dueAt != null &&
           key.dueAt!.isAfter(disk.fetchedAt) &&
           !key.dueAt!.isAfter(DateTime.now());
-      if (cached != null &&
-          !deadlinePassed &&
-          disk!.isFresh(ttl) &&
-          (requestedAt == null || !disk.fetchedAt.isBefore(requestedAt))) {
+      final isSettledHistory =
+          cached?.grading == HomeworkGrading.graded ||
+          (key.closed && cached != null);
+      final manualBypass =
+          !isSettledHistory &&
+          requestedAt != null &&
+          disk != null &&
+          disk.fetchedAt.isBefore(requestedAt);
+      if (cached != null && !deadlinePassed && disk!.isFresh(ttl) && !manualBypass) {
         return cached;
       }
       final failedAt = ref.read(failureProvider);

@@ -166,12 +166,18 @@ class _AttendanceCountRowState extends ConsumerState<AttendanceCountRow>
     }
   }
 
+  int _consecutiveFailures = 0;
+
   void _schedule() {
     _timer?.cancel();
     _countdownTimer?.cancel();
-    _nextAt = _now.add(Duration(seconds: _seconds));
+    final backoffFactor = _consecutiveFailures == 0
+        ? 1
+        : (1 << _consecutiveFailures.clamp(0, 3));
+    final delaySec = (_seconds * backoffFactor).clamp(_seconds, 180);
+    _nextAt = _now.add(Duration(seconds: delaySec));
     if (_active) {
-      _timer = Timer(Duration(seconds: _seconds), _load);
+      _timer = Timer(Duration(seconds: delaySec), _load);
       _startCountdown();
     }
   }
@@ -204,6 +210,7 @@ class _AttendanceCountRowState extends ConsumerState<AttendanceCountRow>
       setState(() {
         _count = result;
         _failed = false;
+        _consecutiveFailures = 0;
         _updatedAt = _now;
       });
       if (_manuallyPaused) {
@@ -214,6 +221,7 @@ class _AttendanceCountRowState extends ConsumerState<AttendanceCountRow>
       }
     } catch (_) {
       if (!mounted || revision != _revision) return;
+      _consecutiveFailures++;
       setState(() => _failed = true);
     } finally {
       if (mounted && revision == _revision) {

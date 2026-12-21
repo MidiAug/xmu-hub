@@ -50,45 +50,51 @@ class CoursewareRepository {
     var modulesSucceeded = false;
     var activitiesSucceeded = false;
 
-    try {
-      bulletins = await _fetchBulletins(courseId, cancelToken: cancelToken);
-      bulletinsSucceeded = true;
-      succeeded++;
-    } catch (error, stack) {
-      if (_isCancelled(error)) rethrow;
-      firstError ??= error;
-      firstStack ??= stack;
-      partialErrors.add('课程公告暂不可用');
-    }
+    await Future.wait([
+      () async {
+        try {
+          bulletins = await _fetchBulletins(courseId, cancelToken: cancelToken);
+          bulletinsSucceeded = true;
+          succeeded++;
+        } catch (error, stack) {
+          if (_isCancelled(error)) rethrow;
+          firstError ??= error;
+          firstStack ??= stack;
+          partialErrors.add('课程公告暂不可用');
+        }
+      }(),
+      () async {
+        try {
+          modules = await _fetchModules(courseId, cancelToken: cancelToken);
+          modulesSucceeded = true;
+          succeeded++;
+        } catch (error, stack) {
+          if (_isCancelled(error)) rethrow;
+          firstError ??= error;
+          firstStack ??= stack;
+          partialErrors.add('章节目录暂不可用');
+        }
+      }(),
+      () async {
+        try {
+          activities = await _fetchActivities(
+            courseId,
+            cancelToken: cancelToken,
+          );
+          activitiesSucceeded = true;
+          succeeded++;
+        } catch (error, stack) {
+          if (_isCancelled(error)) rethrow;
+          firstError ??= error;
+          firstStack ??= stack;
+          partialErrors.add('课件资料暂不可用');
+        }
+      }(),
+    ]);
 
-    await _pause(cancelToken);
-
-    try {
-      modules = await _fetchModules(courseId, cancelToken: cancelToken);
-      modulesSucceeded = true;
-      succeeded++;
-    } catch (error, stack) {
-      if (_isCancelled(error)) rethrow;
-      firstError ??= error;
-      firstStack ??= stack;
-      partialErrors.add('章节目录暂不可用');
-    }
-
-    await _pause(cancelToken);
-
-    try {
-      activities = await _fetchActivities(courseId, cancelToken: cancelToken);
-      activitiesSucceeded = true;
-      succeeded++;
-    } catch (error, stack) {
-      if (_isCancelled(error)) rethrow;
-      firstError ??= error;
-      firstStack ??= stack;
-      partialErrors.add('课件资料暂不可用');
-    }
-
-    if (succeeded == 0 && firstError != null) {
-      Error.throwWithStackTrace(firstError, firstStack ?? StackTrace.current);
+    final err = firstError;
+    if (succeeded == 0 && err != null) {
+      Error.throwWithStackTrace(err, firstStack ?? StackTrace.current);
     }
 
     return CourseContentFetchResult(
@@ -189,18 +195,6 @@ class CoursewareRepository {
         if (raw is Map)
           CourseMaterialActivity.fromJson(Map<String, dynamic>.from(raw)),
     ];
-  }
-
-  Future<void> _pause(CancelToken? cancelToken) async {
-    if (cancelToken?.isCancelled ?? false) {
-      throw DioException.requestCancelled(
-        requestOptions: RequestOptions(path: ''),
-        reason: 'cancelled',
-      );
-    }
-    if (requestGap > Duration.zero) {
-      await Future<void>.delayed(requestGap);
-    }
   }
 
   bool _isCancelled(Object error) =>

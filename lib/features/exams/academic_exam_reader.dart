@@ -111,13 +111,12 @@ class AcademicExamReader {
       if (role['success'] != true && '${role['success']}' != '1') {
         throw const FormatException('考试应用初始化失败');
       }
-      final arranged = await readAcademicExams(session, student, term);
-      final unarranged = await readAcademicExams(
-        session,
-        student,
-        term,
-        unarranged: true,
-      );
+      final examLists = await Future.wait([
+        readAcademicExams(session, student, term),
+        readAcademicExams(session, student, term, unarranged: true),
+      ]);
+      final arranged = examLists[0];
+      final unarranged = examLists[1];
       final undatedCodes = arranged
           .where((e) => e.date == null && e.courseCode.isNotEmpty)
           .map((e) => e.courseCode)

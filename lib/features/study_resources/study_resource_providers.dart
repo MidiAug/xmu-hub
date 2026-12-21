@@ -352,14 +352,32 @@ class StudyRepoMetaController extends StateNotifier<StudyRepoMetaState> {
         if (manual) _cache.put(attemptKey, true);
         state = state.copyWith(refreshing: true);
         try {
-          for (final item in studyResourceCatalog) {
-            if (!_current(revision)) break;
-            await ensureRepoMeta(item, force: manual);
-            final until = _studyRuntime(telemetry).backoffUntil;
-            if (until != null &&
-                _ref.read(cacheClockProvider)().isBefore(until)) {
-              break;
+          if (studyResourceCatalog.isNotEmpty) {
+            // Probe the first repository before fanning out so offline / rate-limited
+            // sessions trip global backoff after 1 attempt instead of 3.
+            await ensureRepoMeta(studyResourceCatalog.first, force: manual);
+          }
+          var nextIdx = 1;
+          const maxWorkers = 3;
+          Future<void> worker() async {
+            while (nextIdx < studyResourceCatalog.length) {
+              if (!_current(revision)) break;
+              final until = _studyRuntime(telemetry).backoffUntil;
+              if (until != null &&
+                  _ref.read(cacheClockProvider)().isBefore(until)) {
+                break;
+              }
+              final item = studyResourceCatalog[nextIdx++];
+              await ensureRepoMeta(item, force: manual);
             }
+          }
+
+          final remaining = studyResourceCatalog.length - nextIdx;
+          if (remaining > 0) {
+            final workerCount = remaining < maxWorkers ? remaining : maxWorkers;
+            await Future.wait([
+              for (var i = 0; i < workerCount; i++) worker(),
+            ]);
           }
         } finally {
           if (_current(revision)) state = state.copyWith(refreshing: false);

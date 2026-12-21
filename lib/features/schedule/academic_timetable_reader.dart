@@ -69,10 +69,17 @@ class AcademicTimetableReader {
         monday = manual;
         anchorFromUser = true;
       }
-      final periods = await session.json(
-        '${base}wdkcb/queryXsskjc.do',
-        data: {'XNXQDM': term, 'XH': student},
-      );
+      final timetableData = await Future.wait([
+        session.json(
+          '${base}wdkcb/queryXsskjc.do',
+          data: {'XNXQDM': term, 'XH': student},
+        ),
+        session.json(
+          '${base}wdkcb/queryXspkjg.do',
+          data: {'XNXQDM': term, 'XH': student},
+        ), // No ZC: entire semester.
+      ]);
+      final periods = timetableData[0];
       final clock = <int, ({int start, int end})>{
         for (final p in periods['data'] as List? ?? const [])
           academicInt((p as Map)['DM']): (
@@ -80,10 +87,7 @@ class AcademicTimetableReader {
             end: academicMinute(p['JSSJ']),
           ),
       };
-      final payload = await session.json(
-        '${base}wdkcb/queryXspkjg.do',
-        data: {'XNXQDM': term, 'XH': student},
-      ); // No ZC: entire semester.
+      final payload = timetableData[1];
       final schedule = AcademicSchedule.parse(
         term: term,
         monday: monday,

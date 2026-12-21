@@ -262,16 +262,20 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
     var successCount = 0;
     var failureCount = 0;
 
-    await Future.wait(
-      targetIds.map((sourceId) async {
+    var nextIdx = 0;
+    const maxWorkers = 3;
+    Future<void> worker() async {
+      while (nextIdx < targetIds.length) {
+        if (!mounted || gen != _generation) return;
+        final sourceId = targetIds[nextIdx++];
         final source = noticeSourceById(sourceId);
-        if (source == null) return;
+        if (source == null) continue;
         try {
           final fetched = await _fetchSource(sourceId);
           if (!mounted ||
               gen != _generation ||
               !_ref.read(noticeSubscribedSourcesProvider).contains(sourceId)) {
-            return;
+            continue;
           }
           final now = _ref.read(campusNoticeClockProvider)();
           _bySource[sourceId] = fetched;
@@ -284,8 +288,13 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
           failureCount++;
           nextErrors[sourceId] = '${source.title}暂不可达';
         }
-      }),
-    );
+      }
+    }
+
+    final workerCount = targetIds.length < maxWorkers
+        ? targetIds.length
+        : maxWorkers;
+    await Future.wait([for (var i = 0; i < workerCount; i++) worker()]);
 
     if (!mounted || gen != _generation) return NoticeRefreshOutcome.updated;
     final merged = _mergeSources(activeSourceIds);
@@ -394,19 +403,13 @@ final noticeBodyProvider = FutureProvider.autoDispose.family<String, String>((
   url,
 ) async {
   final cache = ref.read(_noticeBodyCacheProvider);
-  final hit = cache.get<String>(url)?.data;
-  if (hit != null && hit.isNotEmpty) return hit;
-
   final uri = Uri.tryParse(url);
   if (uri == null) {
     throw const FormatException('通知链接无效');
   }
-  final bus = ref.read(cacheInvalidationBusProvider);
-  final revision = bus.revisionFor(CacheDomain.campusNotices);
-  final body = await ref.read(campusNoticeClientProvider).fetchNoticeBody(uri);
-  if (body.isNotEmpty &&
-      revision == bus.revisionFor(CacheDomain.campusNotices)) {
-    cache.put(url, body);
-  }
-  return body;
+  return cache.getOrFetch<String>(
+    url,
+    ttl: const Duration(hours: 6),
+    fetch: () => ref.read(campusNoticeClientProvider).fetchNoticeBody(uri),
+  );
 });

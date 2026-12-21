@@ -49,7 +49,7 @@ class _ExamPageState extends ConsumerState<ExamPage>
         TickerMode.valuesOf(context).enabled &&
         ModalRoute.of(context)?.isCurrent == true &&
         ref.read(authControllerProvider).isSignedIn) {
-      ref.invalidate(examSnapshotProvider);
+      unawaited(ref.read(examSnapshotProvider.notifier).checkForUpdates());
       setState(() {});
     }
   }

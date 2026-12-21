@@ -54,9 +54,15 @@ class LectureRequirementNotifier
     final raw = p.getString(lectureRequirementKey(identity));
     if (raw == null) return null;
     try {
-      final cached = LectureRequirement.fromJson(
-        Map<String, dynamic>.from(jsonDecode(raw) as Map),
-      );
+      final map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      if (map['none'] == true) {
+        final stamp = DateTime.tryParse('${map['fetchedAt'] ?? ''}');
+        if (stamp != null) {
+          return ScopedCacheHit(value: null, fetchedAt: stamp);
+        }
+        return null;
+      }
+      final cached = LectureRequirement.fromJson(map);
       return ScopedCacheHit(value: cached, fetchedAt: cached.fetchedAt);
     } on FormatException {
       /* Read damaged cache again from the owning source. */
@@ -102,9 +108,15 @@ class LectureRequirementNotifier
     LectureRequirement? value,
     DateTime fetchedAt,
   ) async {
-    if (value == null) return;
     final p = await SharedPreferences.getInstance();
     if (!isCurrent(revision)) throw StateError('账号已切换');
+    if (value == null) {
+      await p.setString(
+        lectureRequirementKey(identity),
+        jsonEncode({'none': true, 'fetchedAt': fetchedAt.toIso8601String()}),
+      );
+      return;
+    }
     await p.setString(
       lectureRequirementKey(identity),
       jsonEncode(value.toJson()),

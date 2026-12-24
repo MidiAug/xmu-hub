@@ -28,8 +28,20 @@ class AppSidebar extends StatelessWidget {
       width: AppLayout.sidebarWidthOf(context),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: p.sidebar,
-          border: Border(right: BorderSide(color: p.sidebarBorder)),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: p.isDark
+                ? const [Color(0xFF141D2F), Color(0xFF0E1523)]
+                : const [Color(0xFFF3F7FD), Color(0xFFE8EEF8)],
+          ),
+          border: Border(
+            right: BorderSide(
+              color: p.isDark
+                  ? Colors.white.withValues(alpha: 0.09)
+                  : const Color(0xFFD5DFEE),
+            ),
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(10, AppSpace.xs, 10, 14),

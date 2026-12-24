@@ -294,8 +294,10 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
     return PageScaffold(
       title: '校园',
       showHeader: false,
-      child: ColoredBox(
-        color: p.pageBackground(context),
+      child: DecoratedBox(
+        decoration: touch
+            ? BoxDecoration(color: p.pageBackground(context))
+            : p.desktopAmbientDecoration,
         child: AppPageViewport(
           maxWidth: AppLayout.workspaceMaxWidth,
           builder: (context, contentInsets) => LayoutBuilder(
@@ -456,6 +458,8 @@ class _CampusToolsPageState extends ConsumerState<CampusToolsPage>
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            const _CampusLifeQuickRow(),
+                            const SizedBox(height: AppSpace.md),
                             group('校园生活', lifeEntries),
                             const SizedBox(height: AppSpace.md),
                             group('校务与资讯', affairsAndInfoEntries),

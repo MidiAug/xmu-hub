@@ -226,8 +226,10 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
     return PageScaffold(
       title: '学习',
       showHeader: false,
-      child: ColoredBox(
-        color: p.pageBackground(context),
+      child: DecoratedBox(
+        decoration: touch
+            ? BoxDecoration(color: p.pageBackground(context))
+            : p.desktopAmbientDecoration,
         child: AppPageViewport(
           maxWidth: AppLayout.workspaceMaxWidth,
           builder: (context, contentInsets) => SingleChildScrollView(
@@ -539,9 +541,87 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                   );
                 }
 
+                final overviewStrip = AppGlassSurface(
+                  hero: true,
+                  borderRadius: BorderRadius.circular(AppRadii.hero),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '待交作业',
+                              style: AppTypography.caption.copyWith(
+                                color: p.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              homeworkCount > 0 ? '$homeworkCount 项未交' : '暂无待交',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.tabular(
+                                AppTypography.cardTitle,
+                              ).copyWith(color: p.ink),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 32,
+                        margin: const EdgeInsets.symmetric(horizontal: 16),
+                        color: p.heroRim,
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '教室定位',
+                              style: AppTypography.caption.copyWith(
+                                color: p.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              missingPlaces > 0 ? '$missingPlaces 处待定位' : '已全部定位',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.tabular(
+                                AppTypography.cardTitle,
+                              ).copyWith(color: p.ink),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      AppButton(
+                        label: '完整课表',
+                        icon: AppIcons.serviceCalendar,
+                        kind: AppButtonKind.secondary,
+                        compact: true,
+                        onPressed: () => AppPageRoutes.push(
+                          context,
+                          timetableEntry.page(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    overviewStrip,
+                    const SizedBox(height: AppSpace.md),
                     group('日常学习', dailyEntries),
                     if (hasTaCourses) ...[
                       const SizedBox(height: AppSpace.md),

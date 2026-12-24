@@ -21,9 +21,11 @@ class DesktopWorkspace extends StatelessWidget {
   final List<Widget> actions;
   final Widget? contextPanel;
   @override
-  Widget build(BuildContext context) => Material(
-    color: AppPalette.of(context).canvas,
-    child: LayoutBuilder(
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: AppPalette.of(context).desktopAmbientDecoration,
+    child: Material(
+      type: MaterialType.transparency,
+      child: LayoutBuilder(
       builder: (context, bounds) {
         final main = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -61,6 +63,7 @@ class DesktopWorkspace extends StatelessWidget {
           ],
         );
       },
+    ),
     ),
   );
 }

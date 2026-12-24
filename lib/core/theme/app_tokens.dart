@@ -79,10 +79,22 @@ class AppPalette {
   Color get weekBandRim =>
       isDark ? const Color(0xFF3C5B88) : const Color(0xFFD2E1FA);
   Color get heroRim =>
-      isDark ? const Color(0xFF3C5276) : const Color(0xFFD4E2FA);
+      isDark ? const Color(0xFF3E5988) : const Color(0xFFC5DBFF);
   List<Color> get heroColors => isDark
-      ? const [Color(0xFF242C3A), Color(0xFF25344B), Color(0xFF243D5F)]
-      : const [Color(0xFFFFFFFF), Color(0xFFF6F9FF), Color(0xFFE9F1FE)];
+      ? const [Color(0xFF1F2D49), Color(0xFF1B2945), Color(0xFF182540)]
+      : const [Color(0xF5FFFFFF), Color(0xF2F4F8FF), Color(0xEDE6F0FF)];
+
+  /// Soft radial ambient mist backdrop for Windows/desktop workspaces (Plan B).
+  BoxDecoration get desktopAmbientDecoration => BoxDecoration(
+    gradient: RadialGradient(
+      center: const Alignment(-0.82, -0.88),
+      radius: 1.55,
+      colors: isDark
+          ? const [Color(0xFF1A2746), Color(0xFF0E1422), Color(0xFF0A0E17)]
+          : const [Color(0xFFE2EEFF), Color(0xFFEEF3FA), Color(0xFFF5F7FB)],
+      stops: const [0.0, 0.48, 1.0],
+    ),
+  );
   Color get subWell =>
       isDark ? const Color(0xCC202B3D) : const Color(0xCCFFFFFF);
   Color get subWellRim =>

@@ -85,10 +85,23 @@ class AppGlassSurface extends StatelessWidget {
     final backdropBlur = hero ? 0.0 : blur;
     final opaque = hero || (blur == 0 && opacity >= 1);
     final fill = elevated ? p.popoverSurface : p.surface;
+    final desktopFrosted =
+        !highContrast &&
+        opaque &&
+        !hero &&
+        !elevated &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.windows;
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        color: highContrast || (opaque && !hero) ? fill : null,
+        color: highContrast || (opaque && !hero && !desktopFrosted)
+            ? fill
+            : desktopFrosted
+            ? (p.isDark
+                  ? const Color(0xFF162033).withValues(alpha: .78)
+                  : Colors.white.withValues(alpha: .84))
+            : null,
         gradient: hero && !highContrast
             ? LinearGradient(
                 begin: Alignment.topLeft,
@@ -131,6 +144,10 @@ class AppGlassSurface extends StatelessWidget {
               : liquidGlass
               ? (p.isDark
                     ? Colors.white.withValues(alpha: .15)
+                    : Colors.white.withValues(alpha: .94))
+              : desktopFrosted
+              ? (p.isDark
+                    ? Colors.white.withValues(alpha: .11)
                     : Colors.white.withValues(alpha: .94))
               : elevated
               ? p.popoverBorder

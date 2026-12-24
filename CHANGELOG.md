@@ -31,6 +31,9 @@
 
 ### Changed
 
+- 界面质感与桌面/移动端体验打磨（`exp/ui-craft`）：
+  - 引入滚动数字里程表（`AppAnimatedMetric`）、实时微进度条（`AppMicroGauge`）与弹簧触感卡片（`AppTactileSurface`，带 `kTouchSlop` 滚动防误触），重塑「今日」曜石深蓝聚光灯主卡、杂志感日期头、课表实时当前时间线与桌面/移动校园卡余额通卡；
+  - 统一「学习」桌面端按组自然列数网格（消除单卡孤行）、「GPA」桌面左栏等高子指标卡、桌面签到顶栏启用态按钮层级与 480px 课表详情弹窗。
 - 品牌与全栈工程标识蜕变为 **鹭汐（`MidiAug/xmu-hub`）**：从早期单一畅课签到工具正式升级为厦门大学第三方开源跨端校园助手；统一 Dart 包名 `xmu_hub`、跨平台应用标识 `io.github.midiaug.xmu_hub`、Windows 主程序 `xmu_hub.exe` 与安装包前缀 `xmu-hub-*`，加固应用内更新器对 GitHub API 仓库 ID 301 跳转的兼容，并全面重写 `README` 与项目官网（`site/`）。
 - 收敛待办作业与日程派生口径（`P2-1`）：将本地磁盘提交状态叠加下沉至 `homework_cache`，统一「今日」首页、上下文面板与底部待办角标的分类排序源（`selectPendingHomeworkTodos` / `countActiveHomeworkTodos`，今日卡片明确区分有效待办数与刚逾期数），并将日程（`agendaMinuteProvider`）默认复用到同一分钟对齐时钟源（`campusClockProvider`），消除双定时器并发。
 - 统一工具工作台与子页交互：整合「学业成绩」「课程与资料」「日程与考试」「通知与动态」四大聚合中枢（`AppWorkspaceHub`），统一桌面端面包屑子页顶栏与自适应弹窗/命令面板（`AppAdaptiveModal` / `showAppCommandPalette`），并修复学工办事快捷服务、教室预约/反馈、宿舍电费、学习资料与 GitHub 授权弹窗中的分组间距问题。
@@ -59,6 +62,11 @@
 
 ### Fixed
 
+- 全量安全隔离、底层缓存与双端平台加固：
+  - **跨账号与 WebView 安全隔离**：退出或切号时彻底清理协助名单/凭据/Cookie、`CampusSsoCookiePool`、学籍/讲座安全缓存、GitHub 令牌与移动端共享 WebView Cookie/WebStorage（Windows 同步清理 `web_profiles/`）；为校园卡 `cardBridge` JS 桥接增加域名白名单与外部浏览器分流，并支持 Android WebView 返回键导航；
+  - **认证竞态、缓存与框架稳定性**：修复冷启静默重登竞态、`AppShellSelect`/`AppActionMenu` 构建期同步隐藏 `OverlayPortal` 导致的框架断言崩溃、成绩页后台刷新未更新 UI、`ScopedSwrNotifier` 15 秒手动节流在 `autoDispose` 重建后丢失及过期命中重复发包，补齐日志敏感凭据脱敏与 `course_schedule_v1_` 注册；
+  - **核心业务与性能**：修复检测时段外手动扫码签到被误拦、助教批量打分逐人 N+1 请求、研究生助教管理多页截断、首页每分钟读盘重建日程、海外夏令时日期偏移、后勤/教室/学工会话过期卡死、通知单条坏链接异常与扫码相机死锁；为网络大图补充 `cacheWidth` 与 README 200KB 流式限流；
+  - **Windows 桌面与更新器**：新增 Windows 单实例互斥锁与托盘窗口唤醒、修复 `Runner.rc` Unicode 代码页与卸载脚本清理开机启动项、兼容空/`0` 构建号并自动清理旧更新安装包缓存。
 - 系统性修复缓存与请求一致性缺陷：
   - 教务多应用 Cookie 按作用域合并持久化并保留 `expires`/`Max-Age` 有效期，公共通知与学习资料客户端在销毁时正确关闭并限制通知正文为 40 条 LRU 缓存；
   - 课件、财务与学工办事多接口部分失败时保留已有缓存字段与原成功时间，学工办事补齐申请/待办分页加载更多，课件刷新改为按尝试记录节流；

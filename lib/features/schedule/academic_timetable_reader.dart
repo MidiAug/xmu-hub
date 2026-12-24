@@ -40,9 +40,16 @@ class AcademicTimetableReader {
         '${base}modules/xskcb/kfdxnxqcx.do',
         data: {},
       );
-      final available =
-          ((terms['datas'] as Map?)?['kfdxnxqcx'] as Map?)?['rows'] as List?;
-      final term = selectAcademicTerm(available ?? [], now);
+      final datas = terms['datas'];
+      final block = datas is Map ? datas['kfdxnxqcx'] : null;
+      final available = block is Map ? block['rows'] : null;
+      if (available != null && available is! List) {
+        throw const FormatException('教务学期列表格式异常');
+      }
+      final term = selectAcademicTerm(
+        available is List ? available : const [],
+        now,
+      );
       final week = await session.json(
         '${base}wdkcb/getZcxx.do',
         data: {'XNXQDM': term},
@@ -80,13 +87,20 @@ class AcademicTimetableReader {
         ), // No ZC: entire semester.
       ]);
       final periods = timetableData[0];
-      final clock = <int, ({int start, int end})>{
-        for (final p in periods['data'] as List? ?? const [])
-          academicInt((p as Map)['DM']): (
-            start: academicMinute(p['KSSJ']),
-            end: academicMinute(p['JSSJ']),
-          ),
-      };
+      final rawPeriods = periods['data'];
+      if (rawPeriods != null && rawPeriods is! List) {
+        throw const FormatException('教务节次时间格式异常');
+      }
+      final clock = <int, ({int start, int end})>{};
+      for (final p in rawPeriods is List ? rawPeriods : const []) {
+        if (p is! Map) {
+          throw const FormatException('教务节次时间格式异常');
+        }
+        clock[academicInt(p['DM'])] = (
+          start: academicMinute(p['KSSJ']),
+          end: academicMinute(p['JSSJ']),
+        );
+      }
       final payload = timetableData[1];
       final schedule = AcademicSchedule.parse(
         term: term,
@@ -121,16 +135,17 @@ String selectAcademicTerm(List rows, DateTime now) {
   if (known.isNotEmpty && academicMondays.containsKey('$year$season')) {
     ceiling = known.last.key;
   }
-  final codes =
-      rows
-          .map((r) => academicText((r as Map)['XNXQDM']))
-          .where(
-            (c) =>
-                RegExp(r'^\d{4}[123]$').hasMatch(c) &&
-                c.compareTo(ceiling) <= 0,
-          )
-          .toList()
-        ..sort();
+  final codes = <String>[];
+  for (final r in rows) {
+    if (r is! Map) {
+      throw const FormatException('教务学期列表格式异常');
+    }
+    final c = academicText(r['XNXQDM']);
+    if (RegExp(r'^\d{4}[123]$').hasMatch(c) && c.compareTo(ceiling) <= 0) {
+      codes.add(c);
+    }
+  }
+  codes.sort();
   if (codes.isEmpty || codes.last != ceiling) {
     throw const FormatException('本学期课表尚未开放，请稍后刷新');
   }

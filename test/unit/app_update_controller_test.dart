@@ -152,4 +152,28 @@ void main() {
       expect(controller.update, update);
     },
   );
+  test(
+    'check handles empty or zero buildNumber gracefully',
+    () async {
+      for (final build in ['', '0']) {
+        controller.dispose();
+        service = FakeUpdateService()..result = update;
+        controller = AppUpdateController(
+          service: service,
+          package: () async => PackageInfo(
+            appName: 'test',
+            packageName: 'io.github.midiaug.xmu_hub',
+            version: '0.1.1',
+            buildNumber: build,
+          ),
+          target: UpdateTarget.windows,
+          now: () => now,
+        );
+        await controller.check();
+        expect(controller.status, UpdateCheckStatus.available);
+        expect(controller.error, isNull);
+        expect(service.checks, 1);
+      }
+    },
+  );
 }

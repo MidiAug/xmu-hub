@@ -54,8 +54,14 @@ class SemesterInfo {
   final DateTime? fetchedAt;
   String weekLabel(DateTime now) {
     if (start == null) return '设置第一周日期';
-    if (semesterDate(now).isBefore(start!)) return '尚未开课';
-    final week = semesterDate(now).difference(start!).inDays ~/ 7 + 1;
+    final today = semesterDate(now);
+    if (today.isBefore(start!)) return '尚未开课';
+    final days = DateTime.utc(
+      today.year,
+      today.month,
+      today.day,
+    ).difference(DateTime.utc(start!.year, start!.month, start!.day)).inDays;
+    final week = days ~/ 7 + 1;
     return week > semesterWeeks(term) ? '学期已结束' : '第$week周';
   }
 }

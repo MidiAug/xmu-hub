@@ -14,6 +14,9 @@ class TaManagementClient {
   TaManagementClient(this.session);
   final AcademicSession session;
 
+  static const _overviewPageSize = 100;
+  static const _maxOverviewPages = 20;
+
   Future<TaManagementSnapshot> fetchOverview({
     required int uid,
     CookieJar? sso,
@@ -28,20 +31,20 @@ class TaManagementClient {
       username: username,
       password: password,
     );
-    var batchRows = await _query('modules/zjkhsq/pcsz_lbcx.do', 'pcsz_lbcx');
-    if (batchRows.rows.isEmpty) {
-      batchRows = await _query('*default/index/pcsz_lbcx.do', 'pcsz_lbcx');
+    var batchRows = await _queryAll('modules/zjkhsq/pcsz_lbcx.do', 'pcsz_lbcx');
+    if (batchRows.isEmpty) {
+      batchRows = await _queryAll('*default/index/pcsz_lbcx.do', 'pcsz_lbcx');
     }
-    final batches = batchRows.rows.map(TaBatchSetting.fromJson).toList();
-    final applications = await _query(
+    final batches = batchRows.map(TaBatchSetting.fromJson).toList();
+    final applications = await _queryAll(
       'modules/zjsq/zjsq_wdsq_lbcx.do',
       'zjsq_wdsq_lbcx',
     );
-    final assessments = await _query(
+    final assessments = await _queryAll(
       'modules/zjkhsq/zjkhsq_lbcx.do',
       'zjkhsq_lbcx',
     );
-    final credits = await _query(
+    final credits = await _queryAll(
       'modules/zjxfrdsq/zjxfrdsqcx.do',
       'zjxfrdsqcx',
     );
@@ -56,14 +59,40 @@ class TaManagementClient {
       fetchedAt: now ?? DateTime.now(),
       activeBatch: active,
       batches: batches,
-      applications: applications.rows
-          .map(TaApplicationRecord.fromJson)
-          .toList(),
-      assessments: assessments.rows.map(TaAssessmentRecord.fromJson).toList(),
-      creditRecognitions: credits.rows
+      applications: applications.map(TaApplicationRecord.fromJson).toList(),
+      assessments: assessments.map(TaAssessmentRecord.fromJson).toList(),
+      creditRecognitions: credits
           .map(TaCreditRecognitionRecord.fromJson)
           .toList(),
     );
+  }
+
+  Future<List<Map<String, dynamic>>> _queryAll(
+    String path,
+    String block,
+  ) async {
+    final all = <Map<String, dynamic>>[];
+    for (var page = 1; page <= _maxOverviewPages; page++) {
+      final result = await _query(
+        path,
+        block,
+        data: {'pageNumber': page, 'pageSize': _overviewPageSize},
+        paginated: true,
+      );
+      all.addAll(result.rows);
+      final total = result.totalSize;
+      if (total < 0) return all;
+      if (all.length >= total) {
+        if (all.length != total) {
+          throw FormatException('助教管理响应不完整：$block');
+        }
+        return all;
+      }
+      if (result.rows.isEmpty) {
+        throw FormatException('助教管理响应不完整：$block');
+      }
+    }
+    throw FormatException('助教管理响应不完整：$block');
   }
 
   Future<TaTeachingClassPage> fetchTeachingClasses({

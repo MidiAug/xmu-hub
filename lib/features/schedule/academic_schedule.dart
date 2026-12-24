@@ -59,7 +59,10 @@ class AcademicSchedule {
     final rows = <AcademicCourseRow>[];
     // The current published timetable already includes historical changes.
     for (final raw in payload['pkjgList'] as List) {
-      final source = raw as Map;
+      if (raw is! Map) {
+        throw const FormatException('教务课表记录格式异常');
+      }
+      final source = raw;
       final start = clock[academicInt(source['KSJCDM'])];
       final end = clock[academicInt(source['JSJCDM'])];
       if (start == null || end == null) {
@@ -118,7 +121,11 @@ class AcademicSchedule {
               dates: {
                 for (final w in weeks)
                   TimetableSlot.dateKey(
-                    monday.add(Duration(days: (w - 1) * 7 + day - 1)),
+                    DateTime(
+                      monday.year,
+                      monday.month,
+                      monday.day + (w - 1) * 7 + day - 1,
+                    ),
                   ),
               },
             ),

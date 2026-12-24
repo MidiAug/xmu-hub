@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/text/html_plain_text.dart';
@@ -16,7 +18,7 @@ class CampusNoticeClient {
             BaseOptions(
               connectTimeout: const Duration(seconds: 8),
               receiveTimeout: const Duration(seconds: 10),
-              responseType: ResponseType.plain,
+              responseType: ResponseType.bytes,
               followRedirects: true,
               headers: const <String, Object>{
                 'User-Agent':
@@ -94,26 +96,31 @@ class CampusNoticeClient {
     '学术动态',
   };
 
+  static String _decodeHtmlBytes(List<int>? bytes) {
+    if (bytes == null || bytes.isEmpty) return '';
+    return utf8.decode(bytes, allowMalformed: true);
+  }
+
   /// Fetches and parses a notice list page for [source].
   Future<List<CampusNoticeItem>> fetchNoticeList(
     NoticeSource source, {
     int limit = 30,
   }) async {
-    final response = await _dio.get<String>(
+    final response = await _dio.get<List<int>>(
       source.listUrl,
-      options: Options(responseType: ResponseType.plain),
+      options: Options(responseType: ResponseType.bytes),
     );
-    final html = response.data ?? '';
+    final html = _decodeHtmlBytes(response.data);
     return parseNoticeListHtml(html, source, limit: limit);
   }
 
   /// Fetches a notice article URL and extracts safe plain text only.
   Future<String> fetchNoticeBody(Uri url) async {
-    final response = await _dio.get<String>(
+    final response = await _dio.get<List<int>>(
       url.toString(),
-      options: Options(responseType: ResponseType.plain),
+      options: Options(responseType: ResponseType.bytes),
     );
-    final html = response.data ?? '';
+    final html = _decodeHtmlBytes(response.data);
     return extractNoticeBodyText(html);
   }
 
@@ -228,7 +235,12 @@ class CampusNoticeClient {
     }
     final base = Uri.tryParse(baseUrl);
     if (base == null) return null;
-    final resolved = base.resolve(trimmed);
+    final Uri resolved;
+    try {
+      resolved = base.resolve(trimmed);
+    } on FormatException {
+      return null;
+    }
     if (resolved.scheme != 'http' && resolved.scheme != 'https') {
       return null;
     }

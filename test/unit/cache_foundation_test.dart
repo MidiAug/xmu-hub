@@ -126,6 +126,11 @@ void main() {
           'courseware_v1_',
           'finance_v1_',
           'student_affairs_v1_',
+          'ta_management_v1_',
+          'study_resources_v1_',
+          'announcements_v1_',
+          'campus_notices_v1_',
+          'course_schedule_v1_',
         ]),
       );
       expect(prefixes, isNot(contains('term_start_v1_')));

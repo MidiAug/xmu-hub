@@ -75,6 +75,10 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
     }
   }
 
+  String _recordKey(CardRecord row) => row.number.isNotEmpty
+      ? '${row.kind}|${row.number}|${row.time}|${row.amount}'
+      : '${row.kind}|${row.time}|${row.title}|${row.amount}|${row.balance ?? ''}|${row.note}';
+
   Future<void> load({bool more = false}) => perform(() async {
     if (more && nextPage == null) return;
     _loadingMore = more;
@@ -85,8 +89,18 @@ class _CampusCardRecordsPageState extends ConsumerState<CampusCardRecordsPage>
         .read(campusCardInfoProvider.notifier)
         .run((client) => client.records(widget.kind, more ? nextPage! : 1));
     if (!current || generation != _generation) return;
-    if (!more) rows.clear();
-    rows.addAll(result.rows);
+    if (!more) {
+      rows
+        ..clear()
+        ..addAll(result.rows);
+    } else {
+      final seen = rows.map(_recordKey).toSet();
+      for (final row in result.rows) {
+        if (seen.add(_recordKey(row))) {
+          rows.add(row);
+        }
+      }
+    }
     nextPage = result.nextPage;
     loaded = true;
     ref.read(featureSessionCacheProvider).put(_cacheKey, (

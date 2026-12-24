@@ -71,9 +71,17 @@ class TodayHomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final auth = ref.watch(authControllerProvider);
+    final auth = ref.watch(
+      authControllerProvider.select(
+        (s) => (
+          isSignedIn: s.isSignedIn,
+          uid: s.profile?.id,
+          name: s.profile?.name,
+        ),
+      ),
+    );
     final scope = ref.watch(selectedRollcallAccountProvider);
-    final uid = scope ?? auth.profile?.id;
+    final uid = scope ?? auth.uid;
     final scheduleSyncing =
         auth.isSignedIn &&
         uid != null &&
@@ -150,7 +158,7 @@ class TodayHomePage extends ConsumerWidget {
       signedIn: auth.isSignedIn,
       loading: auth.isSignedIn && cached.isLoading && !cached.hasValue,
       scheduleSyncing: scheduleSyncing,
-      accountName: auth.profile?.name,
+      accountName: auth.name,
       hasUpdate: hasUpdate,
       shortcuts: shortcuts,
       onOpenShortcut: openShortcut,
@@ -503,22 +511,27 @@ class _MobileEditorialDateHeader extends StatelessWidget {
           ),
           if (metaPart.isNotEmpty) ...[
             const SizedBox(width: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: p.surface.withValues(alpha: p.isDark ? 0.8 : 0.92),
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-                border: Border.all(
-                  color: p.divider.withValues(alpha: p.isDark ? 0.9 : 0.85),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
                 ),
-              ),
-              child: Text(
-                metaPart,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.caption.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: p.muted,
+                decoration: BoxDecoration(
+                  color: p.surface.withValues(alpha: p.isDark ? 0.8 : 0.92),
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                  border: Border.all(
+                    color: p.divider.withValues(alpha: p.isDark ? 0.9 : 0.85),
+                  ),
+                ),
+                child: Text(
+                  metaPart,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: p.muted,
+                  ),
                 ),
               ),
             ),
@@ -1039,7 +1052,14 @@ class _MetaChip extends StatelessWidget {
       children: [
         Icon(icon, size: 14, color: fg),
         const SizedBox(width: 5),
-        Text(label, style: tabular ? AppTypography.tabular(style) : style),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: tabular ? AppTypography.tabular(style) : style,
+          ),
+        ),
       ],
     );
   }

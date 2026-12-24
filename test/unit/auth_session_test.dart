@@ -9,7 +9,14 @@ import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/session/assist_identity.dart';
+import 'package:xmu_hub/core/session/assist_identity_store.dart';
+import 'package:xmu_hub/core/session/assist_service.dart';
+import 'package:xmu_hub/core/session/session_client_registry.dart';
+import 'package:xmu_hub/core/session/session_credential.dart';
+import 'package:xmu_hub/core/session/session_key.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
 import 'package:xmu_hub/features/assist/assist_controller.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/auth_models.dart';
@@ -338,6 +345,75 @@ void main() {
       expect(auth.state.errorMessage, isNot(contains('Dio')));
       auth.dispose();
       dio.close();
+    },
+  );
+
+  test(
+    'AuthRepository.signOut purges assist roster, credentials, cookies, and GitHub tokens',
+    () async {
+      final store = SecureStore.memory({
+        SecureStore.keyUserId: '101',
+        SecureStore.keyOwnerPassword: 'owner-secret',
+        SecureStore.keyGithubAccessToken: 'ghp_secret',
+        SecureStore.keyGithubLogin: 'octocat',
+        SecureStore.keyGithubAvatarUrl: 'https://example.com/a.png',
+        AcademicSession.credentialKey(101): 'owner-jw',
+        'lecture_session_v1_101_101': 'owner-lecture',
+        'academic_student_profile_v1_101': 'owner-profile',
+        AssistService.accountCredKey(202): '{"username":"202","password":"p"}',
+        SessionKey.assist(202).secureCookieKey: 'assist-cookies',
+        AcademicSession.credentialKey(202): 'assist-jw',
+        'lecture_session_v1_101_202': 'assist-lecture',
+        'academic_student_profile_v1_202': 'assist-profile',
+      });
+      final roster = AssistIdentityStore(store);
+      await roster.upsert(
+        const AssistIdentity(
+          userId: 202,
+          displayName: 'Assist',
+          kind: AssistCredentialKind.account,
+          studentNo: '20260002',
+        ),
+      );
+      final registry = SessionClientRegistry(
+        store: store,
+        rateLimiter: RateLimiter(minInterval: Duration.zero),
+        createClient: ({
+          required store,
+          required sessionKey,
+          required rateLimiter,
+        }) => TronHttpClient(
+          store: store,
+          sessionKey: sessionKey,
+          cookieJar: CookieJar(),
+          rateLimiter: rateLimiter,
+        ),
+      );
+      final authRepo = AuthRepository(
+        http: registry.owner(),
+        store: store,
+        registry: registry,
+      );
+
+      await authRepo.signOut();
+
+      expect(await roster.list(), isEmpty);
+      expect(await store.read(AssistIdentityStore.rosterKey), isNull);
+      expect(await store.read(AssistService.accountCredKey(202)), isNull);
+      expect(
+        await store.read(SessionKey.assist(202).secureCookieKey),
+        isNull,
+      );
+      expect(await store.read(AcademicSession.credentialKey(101)), isNull);
+      expect(await store.read(AcademicSession.credentialKey(202)), isNull);
+      expect(await store.read('lecture_session_v1_101_101'), isNull);
+      expect(await store.read('lecture_session_v1_101_202'), isNull);
+      expect(await store.read('academic_student_profile_v1_101'), isNull);
+      expect(await store.read('academic_student_profile_v1_202'), isNull);
+      expect(await store.read(SecureStore.keyOwnerPassword), isNull);
+      expect(await store.read(SecureStore.keyGithubAccessToken), isNull);
+      expect(await store.read(SecureStore.keyGithubLogin), isNull);
+      expect(await store.read(SecureStore.keyGithubAvatarUrl), isNull);
     },
   );
 }

@@ -180,11 +180,13 @@ class ClassroomClient {
             ? {'x-platform': 'wecom'}
             : null,
       );
-      if (response.statusCode == 401) {
+      final status = response.statusCode;
+      if (status == 401 || const {301, 302, 303, 307, 308}.contains(status)) {
         _token = null;
+        if (write) throw const ClassroomWriteUncertain();
         throw const FormatException('教室会话已过期，请更新');
       }
-      if (response.statusCode != 200) {
+      if (status != 200) {
         if (write) throw const ClassroomWriteUncertain();
         throw const FormatException('厦大教室暂时不可用');
       }

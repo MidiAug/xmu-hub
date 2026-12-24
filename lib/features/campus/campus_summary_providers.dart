@@ -101,9 +101,13 @@ final campusCachedDataProvider = FutureProvider.autoDispose<CampusCachedData>((
   ref.watch(academicRevisionProvider);
   ref.watch(homeworkCacheRevisionProvider);
   ref.watch(homeworkSubmissionRevisionProvider);
-  final auth = ref.watch(authControllerProvider);
+  final auth = ref.watch(
+    authControllerProvider.select(
+      (s) => (isSignedIn: s.isSignedIn, uid: s.profile?.id),
+    ),
+  );
   final scope = ref.watch(selectedRollcallAccountProvider);
-  final uid = scope ?? auth.profile?.id;
+  final uid = scope ?? auth.uid;
   if (!auth.isSignedIn || uid == null) return const CampusCachedData();
   final scheduleFuture = ref.watch(academicCachedScheduleProvider(uid).future);
   final rawCatalogFuture = CourseCatalogStore.read(uid);

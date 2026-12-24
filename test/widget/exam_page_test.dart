@@ -145,7 +145,7 @@ void main() {
     'background reload on lifecycle resume keeps rendered exams without loading flicker',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
-      var now = DateTime(2026, 11, 10, 9);
+      var now = DateTime(2026, 11, 9, 9);
       final adapter = ExamAdapter();
       final container = ProviderContainer(
         overrides: [
@@ -189,7 +189,7 @@ void main() {
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(examCacheKey(1, 1, '20261'));
-      now = now.add(const Duration(seconds: 16));
+      now = now.add(const Duration(hours: 7));
       adapter.gate = Completer<void>();
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -197,7 +197,7 @@ void main() {
       await tester.pump();
 
       final reloading = container.read(examSnapshotProvider);
-      expect(reloading.isLoading, isTrue);
+      expect(container.read(examSnapshotProvider.notifier).updating, isTrue);
       expect(reloading.hasValue, isTrue);
       expect(find.text('已排课程'), findsOneWidget);
       expect(find.text('测试楼A101'), findsOneWidget);
@@ -458,8 +458,8 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text('日程与时间'), findsOneWidget);
-          expect(find.text('学业档案'), findsOneWidget);
+          expect(find.text('校园生活'), findsOneWidget);
+          expect(find.text('校务与资讯'), findsOneWidget);
           expect(tester.takeException(), isNull);
           await capture('tools');
           await tester.pumpWidget(const SizedBox.shrink());

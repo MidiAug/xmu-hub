@@ -51,6 +51,15 @@ class _ScanState extends ConsumerState<ClassroomScanPage>
     super.dispose();
   }
 
+  Future<void> _startCamera() async {
+    try {
+      await camera?.start();
+    } catch (_) {
+      if (!mounted || !current) return;
+      setState(() => error = '摄像头启动失败，请检查相机权限或改用手动输入');
+    }
+  }
+
   Future<void> open(String raw) async {
     if (opening || !current) return;
     final room = classroomRoomFromQr(raw);
@@ -62,12 +71,21 @@ class _ScanState extends ConsumerState<ClassroomScanPage>
       opening = true;
       error = null;
     });
-    await camera?.stop();
-    if (!mounted || !current) return;
-    await AppPageRoutes.push<void>(context, ClassroomDetailPage(id: room));
-    if (current) {
-      setState(() => opening = false);
-      await camera?.start();
+    try {
+      try {
+        await camera?.stop();
+      } catch (_) {
+        // Ignore stop errors so navigation is not blocked.
+      }
+      if (!mounted || !current) return;
+      await AppPageRoutes.push<void>(context, ClassroomDetailPage(id: room));
+    } finally {
+      if (mounted && current) {
+        setState(() => opening = false);
+      }
+    }
+    if (mounted && current) {
+      await _startCamera();
     }
   }
 
@@ -94,8 +112,12 @@ class _ScanState extends ConsumerState<ClassroomScanPage>
                       MobileScanner(
                         controller: camera!,
                         onDetect: (c) {
+                          if (opening) return;
                           for (final b in c.barcodes) {
-                            if (b.rawValue != null) open(b.rawValue!);
+                            if (b.rawValue != null) {
+                              open(b.rawValue!);
+                              break;
+                            }
                           }
                         },
                       ),
@@ -111,13 +133,15 @@ class _ScanState extends ConsumerState<ClassroomScanPage>
                 label: '打开摄像头',
                 onPressed: () async {
                   if (camera == null) {
-                    setState(
-                      () => camera = MobileScannerController(
+                    setState(() {
+                      error = null;
+                      camera = MobileScannerController(
                         formats: const [BarcodeFormat.qrCode],
-                      ),
-                    );
+                      );
+                    });
                   } else {
-                    await camera!.start();
+                    setState(() => error = null);
+                    await _startCamera();
                   }
                 },
               ),

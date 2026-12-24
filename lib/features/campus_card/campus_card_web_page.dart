@@ -103,6 +103,33 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
   bool get _current =>
       mounted && ref.read(browserIdentityProvider) == _identity;
 
+  Set<String> get _allowedCardHosts => {
+    Uri.parse(campusCardH5Origin).host.toLowerCase(),
+    _entry.host.toLowerCase(),
+  };
+
+  Set<String> get _allowedNavigationHosts => {
+    ..._allowedCardHosts,
+    'ecardias.xmu.edu.cn',
+    'ids.xmu.edu.cn',
+  };
+
+  bool _isAllowedCardOrigin(Uri? uri) {
+    if (uri == null) return false;
+    if (!const {'http', 'https'}.contains(uri.scheme.toLowerCase())) {
+      return false;
+    }
+    return _allowedCardHosts.contains(uri.host.toLowerCase());
+  }
+
+  bool _isAllowedNavigationOrigin(Uri? uri) {
+    if (uri == null) return false;
+    if (!const {'http', 'https'}.contains(uri.scheme.toLowerCase())) {
+      return false;
+    }
+    return _allowedNavigationHosts.contains(uri.host.toLowerCase());
+  }
+
   Future<void> _prepare() async {
     if (_preparing) return;
     _preparing = true;
@@ -116,6 +143,9 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
         );
         if (!_current) return;
         _environment = environment;
+      } else {
+        await ensureNonWindowsWebViewIsolation(_identity);
+        if (!_current) return;
       }
       if (_current) {
         setState(() {
@@ -139,6 +169,9 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
 
   Future<dynamic> _onBridge(List<dynamic> args) async {
     if (!_current) return null;
+    final currentWebUri = await _controller?.getUrl();
+    final currentUri = Uri.tryParse(currentWebUri?.toString() ?? '');
+    if (!_isAllowedCardOrigin(currentUri)) return null;
     final name = args.isNotEmpty ? '${args.first}' : '';
     final payload = args.length > 1 && args[1] != null ? '${args[1]}' : '';
     switch (name) {
@@ -327,7 +360,11 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
       return NavigationActionPolicy.CANCEL;
     }
     if (const {'http', 'https'}.contains(uri.scheme)) {
-      return NavigationActionPolicy.ALLOW;
+      if (_isAllowedNavigationOrigin(uri)) {
+        return NavigationActionPolicy.ALLOW;
+      }
+      await _openExternal(uri);
+      return NavigationActionPolicy.CANCEL;
     }
     if (const {'alipays', 'weixin', 'mailto', 'tel'}.contains(uri.scheme)) {
       await _openExternal(uri);
@@ -348,32 +385,49 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
         }
       });
     });
-    return CampusWebFrame(
-      title: '校园卡',
-      onBack: () => Navigator.of(context).pop(),
-      child: Stack(
-        children: [
-          if (_ready)
-            InAppWebView(
-              webViewEnvironment: _environment,
-              initialUrlRequest: URLRequest(url: WebUri('$_entry')),
-              initialSettings: InAppWebViewSettings(
-                javaScriptEnabled: true,
-                domStorageEnabled: true,
-                databaseEnabled: true,
-                thirdPartyCookiesEnabled: true,
-                sharedCookiesEnabled: true,
-                useShouldOverrideUrlLoading: true,
-                supportMultipleWindows: true,
-                javaScriptCanOpenWindowsAutomatically: false,
-                isInspectable: false,
-              ),
-              initialUserScripts: UnmodifiableListView<UserScript>([
-                UserScript(
-                  source: _cardBridgeShim,
-                  injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final controller = _controller;
+        if (controller != null && await controller.canGoBack()) {
+          await controller.goBack();
+          return;
+        }
+        if (context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: CampusWebFrame(
+        title: '校园卡',
+        onBack: () => Navigator.of(context).pop(),
+        child: Stack(
+          children: [
+            if (_ready)
+              InAppWebView(
+                webViewEnvironment: _environment,
+                initialUrlRequest: URLRequest(url: WebUri('$_entry')),
+                initialSettings: InAppWebViewSettings(
+                  javaScriptEnabled: true,
+                  domStorageEnabled: true,
+                  databaseEnabled: true,
+                  thirdPartyCookiesEnabled: true,
+                  sharedCookiesEnabled: true,
+                  useShouldOverrideUrlLoading: true,
+                  supportMultipleWindows: true,
+                  javaScriptCanOpenWindowsAutomatically: false,
+                  isInspectable: false,
                 ),
-              ]),
+                initialUserScripts: UnmodifiableListView<UserScript>([
+                  UserScript(
+                    source: _cardBridgeShim,
+                    injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+                    allowedOriginRules: {
+                      for (final host in _allowedCardHosts) 'https://$host',
+                      if (_entry.scheme == 'http') 'http://${_entry.host}',
+                    },
+                  ),
+                ]),
               onWebViewCreated: (controller) {
                 _controller = controller;
                 controller.addJavaScriptHandler(
@@ -473,6 +527,7 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
             ),
         ],
       ),
+    ),
     );
   }
 }

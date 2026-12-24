@@ -80,17 +80,7 @@ abstract class AcademicCacheNotifier<T> extends ScopedSwrNotifier<T> {
   Future<T> build() async {
     // A new identity or invalidation must not carry the prior AsyncValue.
     state = AsyncLoading<T>();
-    final pending = super.build();
-    final revision = currentRevision;
-    try {
-      return await pending;
-    } catch (_) {
-      // Cold builds bypass the base refresh error handler.
-      if (isCurrent(revision) && identity.userId != null) {
-        ref.read(cacheTelemetryProvider).recordFetchFailure(domain, at: now());
-      }
-      rethrow;
-    }
+    return super.build();
   }
 
   @override

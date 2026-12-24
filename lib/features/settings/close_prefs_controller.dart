@@ -15,9 +15,11 @@ class ClosePrefsController extends StateNotifier<ClosePrefs> {
   static const _kToTray = 'close_to_tray';
   static const _kPrefSet = 'close_pref_set';
   static const _kRememberUsed = 'close_remember_default_used';
+  bool _mutated = false;
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted || _mutated) return;
     state = ClosePrefs(
       closeToTray: prefs.getBool(_kToTray) ?? true,
       closePrefSet: prefs.getBool(_kPrefSet) ?? false,
@@ -26,6 +28,7 @@ class ClosePrefsController extends StateNotifier<ClosePrefs> {
   }
 
   Future<void> setMode(CloseMode mode) async {
+    _mutated = true;
     final next = ClosePrefs.fromMode(
       mode,
       rememberUsed: state.closeRememberDefaultUsed,
@@ -38,6 +41,7 @@ class ClosePrefsController extends StateNotifier<ClosePrefs> {
     required bool toTray,
     required bool remember,
   }) async {
+    _mutated = true;
     final next = state.afterAskChoice(toTray: toTray, remember: remember);
     state = next;
     await _persist(next);
@@ -47,6 +51,7 @@ class ClosePrefsController extends StateNotifier<ClosePrefs> {
   /// (e.g. ask dialog action with remember unchecked while still ask mode).
   Future<void> markRememberDefaultUsed() async {
     if (state.closeRememberDefaultUsed) return;
+    _mutated = true;
     final next = state.copyWith(closeRememberDefaultUsed: true);
     state = next;
     await _persist(next);

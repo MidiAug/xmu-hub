@@ -266,6 +266,7 @@ class LogisticsImages extends ConsumerWidget {
                   uri.toString(),
                   width: 120,
                   height: 90,
+                  cacheWidth: (120 * MediaQuery.devicePixelRatioOf(context)).round(),
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => const SizedBox(
                     width: 120,

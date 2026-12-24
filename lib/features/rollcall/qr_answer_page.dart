@@ -199,7 +199,7 @@ class _QrAnswerPageState extends ConsumerState<QrAnswerPage> {
             identity: identity,
             loadDetectionWindow: DetectionWindowStore.read,
           );
-          final active = await repo.fetchActive();
+          final active = await repo.fetchActive(manual: true);
           _checkSession();
           if (!active.any(
                 (item) => item.rollcallId == widget.item.rollcallId,
@@ -500,7 +500,7 @@ class _QrAnswerPageState extends ConsumerState<QrAnswerPage> {
       );
       // Recheck immediately before submission: the classroom may have ended
       // or this person may have signed since the selection was prepared.
-      final active = await repo.fetchActive();
+      final active = await repo.fetchActive(manual: true);
       _checkSession();
       final current = active
           .where((item) => item.rollcallId == widget.item.rollcallId)

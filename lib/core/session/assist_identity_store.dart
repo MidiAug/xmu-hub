@@ -82,4 +82,9 @@ class AssistIdentityStore {
       );
     }
   });
+
+  Future<void> clear() => _mutate(() async {
+    await _store.delete(rosterKey);
+    await _store.delete(corruptBackupKey);
+  });
 }

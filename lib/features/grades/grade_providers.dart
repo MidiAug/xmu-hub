@@ -40,7 +40,11 @@ class GradeNotifier extends AutoDisposeAsyncNotifier<GradeSnapshot> {
     final cache = ref.read(_gradeCacheProvider.notifier);
     ref.listen(_gradeCacheProvider, (_, next) {
       warning = cache.warning;
-      if (!next.hasValue) ref.invalidateSelf();
+      if (next.hasValue) {
+        state = next;
+      } else {
+        ref.invalidateSelf();
+      }
     });
     return ref.watch(_gradeCacheProvider.future);
   }
@@ -64,6 +68,11 @@ class _GradeCacheNotifier extends AcademicCacheNotifier<GradeSnapshot> {
   DateTime now() => ref.read(gradeClockProvider)();
   @override
   String get throttleWarning => '请稍后再更新成绩';
+  @override
+  String formatError(Object error) {
+    final msg = super.formatError(error);
+    return error is FormatException ? msg : '成绩更新失败，已保留本地缓存';
+  }
   @override
   void onIdentityReset(BrowserIdentity next) {
     _cache = null;

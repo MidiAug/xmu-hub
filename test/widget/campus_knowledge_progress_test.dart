@@ -19,6 +19,7 @@ import 'package:xmu_hub/features/campus/campus_search_index.dart';
 import 'package:xmu_hub/features/campus/campus_search_page.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
 import 'package:xmu_hub/features/campus/campus_tools_page.dart';
+import 'package:xmu_hub/features/campus/study_hub_page.dart';
 import 'package:xmu_hub/features/homework/homework_providers.dart';
 import '../fixtures/desktop_ui_capture.dart';
 
@@ -256,29 +257,26 @@ void main() {
             ],
           );
           addTearDown(container.dispose);
-          await tester.pumpWidget(
-            UncontrolledProviderScope(
-              container: container,
-              child: MaterialApp(
-                theme: desktopCaptureTheme(
-                  (dark ? AppTheme.dark() : AppTheme.light()).copyWith(
-                    platform: width < 500
-                        ? TargetPlatform.android
-                        : TargetPlatform.windows,
-                  ),
+          Widget buildHost(Widget home) => UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: desktopCaptureTheme(
+                (dark ? AppTheme.dark() : AppTheme.light()).copyWith(
+                  platform: width < 500
+                      ? TargetPlatform.android
+                      : TargetPlatform.windows,
                 ),
-                builder: (_, child) => RepaintBoundary(
-                  key: const ValueKey('desktop-ui-capture'),
-                  child: child!,
-                ),
-                home: const CampusToolsPage(),
               ),
+              builder: (_, child) => RepaintBoundary(
+                key: const ValueKey('desktop-ui-capture'),
+                child: child!,
+              ),
+              home: home,
             ),
           );
+          await tester.pumpWidget(buildHost(const StudyHubPage()));
           await tester.pumpAndSettle();
-          await tester.ensureVisible(find.text('学业档案'));
-          await tester.tap(find.text('学业档案'));
-          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('培养进度'));
           await tester.tap(find.text('培养进度'));
           await tester.pumpAndSettle();
           expect(find.byType(AcademicProgressPage), findsOneWidget);
@@ -417,6 +415,8 @@ void main() {
             dark ? graduateProgressApp : undergraduateProgressApp,
           );
           await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          await tester.pumpWidget(buildHost(const CampusToolsPage()));
           await tester.pumpAndSettle();
           await tester.ensureVisible(find.text('厦大指南'));
           await tester.tap(find.text('厦大指南'));
@@ -729,12 +729,12 @@ void main() {
                   child: child!,
                 ),
               ),
-              home: const CampusToolsPage(),
+              home: const StudyHubPage(),
             ),
           ),
         );
         await tester.pumpAndSettle();
-        final tile = find.byKey(const ValueKey('tool-academic-hub'));
+        final tile = find.byKey(const ValueKey('study-progress'));
         expect(tile, findsOneWidget);
         if (width < 500) {
           expect(

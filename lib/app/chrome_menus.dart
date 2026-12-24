@@ -170,6 +170,13 @@ class _AppShellSelectState<T> extends State<AppShellSelect<T>>
       return;
     }
     if (!_portal.isShowing) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _hide(restoreFocus: restoreFocus, immediate: immediate);
+      });
+      return;
+    }
     final animateOut =
         !immediate &&
         mounted &&
@@ -222,7 +229,11 @@ class _AppShellSelectState<T> extends State<AppShellSelect<T>>
         widget.items.isEmpty ||
         widget.value != oldWidget.value ||
         !listEquals(widget.items, oldWidget.items)) {
-      _hide(restoreFocus: false, immediate: true);
+      if (_sheetOpen || _portal.isShowing) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _hide(restoreFocus: false, immediate: true);
+        });
+      }
     }
   }
 

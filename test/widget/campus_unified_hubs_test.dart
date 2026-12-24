@@ -47,32 +47,26 @@ void main() {
           await tester.pumpAndSettle();
 
           for (final id in [
-            'schedule-hub',
-            'academic-hub',
-            'study-hub',
             'notices-hub',
-            'life-services',
             'finance',
             'classrooms',
             'shuttle',
             'campus-atlas',
             'logistics',
             'student-affairs',
+            'campus-calendar',
+            'campus-guides',
           ]) {
             expect(find.byKey(ValueKey('tool-$id')), findsOneWidget);
           }
 
           if (width < 500) {
-            expect(find.text('常用网站'), findsNothing);
-            expect(find.byKey(const ValueKey('tool-campus-guides')), findsOneWidget);
-            final lifeRect = tester.getRect(
-              find.byKey(const ValueKey('tool-life-services')),
-            );
-            final financeRect = tester.getRect(
-              find.byKey(const ValueKey('tool-finance')),
-            );
-            expect(lifeRect.width, greaterThan(financeRect.width * 1.5));
+            expect(find.byKey(const ValueKey('campus-quick-card')), findsOneWidget);
+            expect(find.byKey(const ValueKey('campus-quick-power')), findsOneWidget);
+            expect(find.text('常用网站'), findsOneWidget);
           } else {
+            expect(find.byKey(const ValueKey('tool-life-services')), findsOneWidget);
+            expect(find.byKey(const ValueKey('tool-dorm-power')), findsOneWidget);
             expect(find.text('常用网站'), findsOneWidget);
             expect(find.text('厦大指南'), findsOneWidget);
           }
@@ -98,7 +92,46 @@ void main() {
         ],
         child: MaterialApp(
           theme: AppTheme.light().copyWith(platform: TargetPlatform.windows),
-          home: const Scaffold(body: CampusToolsPage()),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CampusScheduleHubPage(),
+                      ),
+                    ),
+                    child: const Text('日程与时间'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CampusAcademicHubPage(),
+                      ),
+                    ),
+                    child: const Text('学业档案'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CampusStudyHubPage(),
+                      ),
+                    ),
+                    child: const Text('课程与资料'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CampusNoticesHubPage(),
+                      ),
+                    ),
+                    child: const Text('通知与公告'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

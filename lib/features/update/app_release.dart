@@ -18,7 +18,7 @@ class AppVersion implements Comparable<AppVersion> {
 
   factory AppVersion.parse(String value) {
     final match = RegExp(
-      r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\+([1-9]\d*))?$',
+      r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\+(0|[1-9]\d*))?$',
     ).firstMatch(value);
     if (match == null) throw const UpdateException('版本格式不受支持，请查看发布页');
     return AppVersion(

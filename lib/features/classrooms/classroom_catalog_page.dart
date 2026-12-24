@@ -830,6 +830,7 @@ class _DetailState extends ConsumerState<ClassroomDetailPage>
                       aspectRatio: 16 / 10,
                       child: Image.network(
                         validImages[i],
+                        cacheWidth: 1080,
                         fit: BoxFit.cover,
                         loadingBuilder: (context, child, progress) {
                           if (progress == null) return child;

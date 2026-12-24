@@ -542,26 +542,29 @@ class _GpaPageState extends ConsumerState<GpaPage> {
       valueSize: AppMobileUi.useTouchChrome(context) ? 46 : 56,
       valueColor: summary.gpa == null ? p.muted : p.ink,
     );
-    final secondary = Row(
-      children: [
-        Expanded(
-          child: AppMetric(
-            label: '加权均分',
-            valueSize: 28,
-            inset: true,
-            value: summary.average?.toStringAsFixed(2) ?? '—',
+    final secondary = IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: AppMetric(
+              label: '加权均分',
+              valueSize: 28,
+              inset: true,
+              value: summary.average?.toStringAsFixed(2) ?? '—',
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: AppMetric(
-            label: '计入学分',
-            valueSize: 28,
-            inset: true,
-            value: summary.credits.toStringAsFixed(1),
+          const SizedBox(width: 12),
+          Expanded(
+            child: AppMetric(
+              label: '计入学分',
+              valueSize: 28,
+              inset: true,
+              value: summary.credits.toStringAsFixed(1),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
     final touch = AppMobileUi.useTouchChrome(context);
     final scopeBadge = Container(

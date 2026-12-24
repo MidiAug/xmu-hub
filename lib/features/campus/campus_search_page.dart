@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/config/app_capabilities.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
@@ -121,7 +122,10 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
     final data = cached.isLoading ? null : cached.valueOrNull;
     final q = _query.text.trim();
     final wantsHelp = q.contains(RegExp('怎么|如何|说明|帮助'));
-    final features = campusSearchFeatures(scope);
+    final features = campusSearchFeatures(
+      scope,
+      capabilities: ref.watch(appCapabilitiesProvider),
+    );
     final guides = campusSearchGuides;
     final matchedFeatures = features
         .where(

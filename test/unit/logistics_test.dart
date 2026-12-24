@@ -19,6 +19,7 @@ import '../fixtures/logistics_fixture.dart';
 class _Adapter implements HttpClientAdapter {
   final calls = <RequestOptions>[];
   String account = 'fixture';
+  ResponseBody? Function(RequestOptions)? customResponse;
   @override
   Future<ResponseBody> fetch(
     RequestOptions o,
@@ -26,6 +27,8 @@ class _Adapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     calls.add(o);
+    final custom = customResponse?.call(o);
+    if (custom != null) return custom;
     if (o.uri.host == 'ids.xmu.edu.cn') {
       return ResponseBody.fromString(
         '',
@@ -468,6 +471,66 @@ void main() {
       expect(location?.address, '测试楼101');
       expect(client.pages, [1]);
       expect(client.messageRequests, 1);
+    },
+  );
+  test(
+    '3xx redirect and HTML login responses clear token and trigger reconnect; non-200 write is uncertain',
+    () async {
+      final adapter = _Adapter();
+      final client = LogisticsClient(
+        dio: Dio()..httpClientAdapter = adapter,
+        limiter: RateLimiter(minInterval: Duration.zero),
+      );
+      addTearDown(client.dio.close);
+      await client.connect(username: 'fixture');
+
+      // 302 redirect clears _token so next connect() re-authenticates.
+      adapter.customResponse = (o) => o.uri.path == '/api/repair/oneNetPublish/myList'
+          ? ResponseBody.fromString(
+              '',
+              302,
+              headers: {
+                'location': ['https://ids.xmu.edu.cn/authserver/login'],
+              },
+            )
+          : null;
+      await expectLater(client.repairs(1), throwsFormatException);
+      adapter.customResponse = null;
+      final before302Reconnect = adapter.calls.length;
+      await client.connect(username: 'fixture');
+      expect(
+        adapter.calls.skip(before302Reconnect).map((c) => c.uri.path),
+        contains('/api/auth/login/auto'),
+      );
+
+      // HTTP 200 HTML login page clears _token so next connect() re-authenticates.
+      adapter.customResponse = (o) => o.uri.path == '/api/repair/oneNetPublish/myList'
+          ? ResponseBody.fromString(
+              '<!doctype html><html><title>统一身份认证</title><input id="pwdEncryptSalt" value="x"></html>',
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+              },
+            )
+          : null;
+      await expectLater(client.repairs(1), throwsFormatException);
+      adapter.customResponse = null;
+      final beforeHtmlReconnect = adapter.calls.length;
+      await client.connect(username: 'fixture');
+      expect(
+        adapter.calls.skip(beforeHtmlReconnect).map((c) => c.uri.path),
+        contains('/api/auth/login/auto'),
+      );
+
+      // Non-200 response on a write throws LogisticsWriteUncertain.
+      adapter.customResponse = (o) =>
+          o.uri.path == '/api/manager/systemPersonalWait/statusMessage'
+          ? ResponseBody.fromString('not found', 404)
+          : null;
+      await expectLater(
+        client.markMessageRead('msg-1'),
+        throwsA(isA<LogisticsWriteUncertain>()),
+      );
     },
   );
 }

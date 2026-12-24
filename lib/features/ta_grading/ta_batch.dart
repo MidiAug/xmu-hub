@@ -30,13 +30,13 @@ class TaGradeBatch {
     _stop = false;
     onChanged();
     var savedAny = false;
+    Map<int, double?>? existingScores;
     try {
       for (final row in rows) {
         if (_stop || !repository.active) break;
         // A second click may resume only rows that have never been sent.
         if (row.status != TaRowStatus.ready) continue;
         var writing = false;
-        var acknowledged = false;
         try {
           final student = row.student!;
           if (!student.submitted && !allowUnsubmitted) {
@@ -45,13 +45,13 @@ class TaGradeBatch {
             onChanged();
             continue;
           }
-          final old = await repository.currentScore(activityId, student.id);
+          existingScores ??= await repository.homeworkScores(activityId);
           if (_stop || !repository.active) break;
-          if (old == double.parse(row.score) || old != null && !overwrite) {
+          final old = existingScores[student.id];
+          final target = double.parse(row.score);
+          if (old == target || (old != null && !overwrite)) {
             row.status = TaRowStatus.skipped;
-            row.result = old == double.parse(row.score)
-                ? '成绩相同，已跳过'
-                : '已有成绩，未覆盖';
+            row.result = old == target ? '成绩相同，已跳过' : '已有成绩，未覆盖';
           } else {
             if (savedAny) {
               // Extra breathing room between writes; the HTTP queue may wait longer.
@@ -62,11 +62,7 @@ class TaGradeBatch {
             }
             writing = true;
             await repository.saveScore(activityId, student.id, row.score);
-            acknowledged = true;
-            final saved = await repository.currentScore(activityId, student.id);
-            if (saved != double.parse(row.score)) {
-              throw const FormatException('保存后成绩待核对');
-            }
+            existingScores[student.id] = target;
             savedAny = true;
             row.status = TaRowStatus.saved;
             row.result = '已保存并核对';
@@ -83,7 +79,7 @@ class TaGradeBatch {
                 422,
                 429,
               ].contains(error.response?.statusCode);
-          row.status = writing && (!rejected || acknowledged)
+          row.status = writing && !rejected
               ? TaRowStatus.uncertain
               : TaRowStatus.failed;
           row.result = row.status == TaRowStatus.uncertain

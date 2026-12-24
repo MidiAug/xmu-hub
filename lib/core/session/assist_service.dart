@@ -7,6 +7,7 @@ import 'package:xmu_hub/core/network/request_failure.dart';
 
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:uuid/uuid.dart';
+import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/network/tron_http_client.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
@@ -16,6 +17,7 @@ import 'package:xmu_hub/core/session/session_credential.dart';
 import 'package:xmu_hub/core/session/session_credential_crypto.dart';
 import 'package:xmu_hub/core/session/session_key.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
 import 'package:xmu_hub/features/auth/auth_repository.dart';
 
 class AssistProfileSnapshot {
@@ -442,8 +444,29 @@ class AssistService {
 
   Future<void> removeIdentity(int userId) async {
     _validated.remove(userId);
+    final list = await _roster.list();
+    final target = list.where((e) => e.userId == userId).firstOrNull;
+    var studentNo = target?.studentNo;
+    if (studentNo == null) {
+      final raw = await _store.read(accountCredKey(userId));
+      if (raw != null) {
+        try {
+          studentNo = (jsonDecode(raw) as Map)['username'] as String?;
+        } catch (_) {}
+      }
+    }
+    CampusSsoCookiePool.clear(userId);
+    if (studentNo != null && studentNo.isNotEmpty) {
+      CampusSsoCookiePool.clearAccount(studentNo);
+    }
     await registry.disposeAssist(userId);
     await _store.delete(accountCredKey(userId));
+    await _store.delete(AcademicSession.credentialKey(userId));
+    final ownerId = int.tryParse(await _store.read(SecureStore.keyUserId) ?? '');
+    if (ownerId != null) {
+      await _store.delete('lecture_session_v1_${ownerId}_$userId');
+    }
+    await _store.delete('academic_student_profile_v1_$userId');
     await _roster.remove(userId);
   }
 

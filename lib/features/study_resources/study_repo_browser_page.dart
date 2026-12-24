@@ -161,7 +161,7 @@ class _StudyRepoBrowserPageState extends ConsumerState<StudyRepoBrowserPage> {
       desktopMaxWidth: 440,
       builder: (dialogContext) {
         final p = AppPalette.of(dialogContext);
-        return Padding(
+        return SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpace.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,

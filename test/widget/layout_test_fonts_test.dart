@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/core/theme/app_typography.dart';
@@ -10,11 +11,19 @@ void main() {
   testWidgets(
     'layout fixtures resolve platform text families to readable fonts',
     (tester) async {
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        expect(AppTypography.family, isNull);
+      } else {
+        expect(AppTypography.family, isNotNull);
+      }
       double width(String text) {
         final painter = TextPainter(
           text: TextSpan(
             text: text,
-            style: AppTypography.body.copyWith(fontSize: 20),
+            style: AppTypography.body.copyWith(
+              fontSize: 20,
+              fontFamily: AppTypography.family ?? 'Roboto',
+            ),
           ),
           textDirection: TextDirection.ltr,
         )..layout();

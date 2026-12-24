@@ -27,6 +27,7 @@ class _LogisticsMessagesPageState extends ConsumerState<LogisticsMessagesPage>
 
   final rows = <LogisticsMessage>[];
   int page = 0, total = 0;
+  bool _loadingMore = false;
   @override
   void initState() {
     super.initState();
@@ -75,6 +76,7 @@ class _LogisticsMessagesPageState extends ConsumerState<LogisticsMessagesPage>
   }
 
   Future<void> load({bool more = false}) => perform(() async {
+    _loadingMore = more;
     final next = more ? page + 1 : 1;
     final result = await ref
         .read(logisticsProvider.notifier)
@@ -83,10 +85,21 @@ class _LogisticsMessagesPageState extends ConsumerState<LogisticsMessagesPage>
         .map((v) => LogisticsMessage(v as Map<String, dynamic>))
         .toList();
     if (!current) return;
-    if (!more) rows.clear();
-    rows.addAll(parsed);
+    if (!more) {
+      rows
+        ..clear()
+        ..addAll(parsed);
+    } else {
+      final seen = rows.map((r) => r.id).where((id) => id.isNotEmpty).toSet();
+      for (final item in parsed) {
+        if (item.id.isEmpty || seen.add(item.id)) {
+          rows.add(item);
+        }
+      }
+    }
     page = next;
     total = (result['total'] as num).toInt();
+    _loadingMore = false;
     ref.read(featureSessionCacheProvider).put(_cacheKey, (
       rows: List<LogisticsMessage>.of(rows),
       page: page,
@@ -112,7 +125,7 @@ class _LogisticsMessagesPageState extends ConsumerState<LogisticsMessagesPage>
               child: AppErrorState(
                 message: error!,
                 busy: busy,
-                onRetry: load,
+                onRetry: () => load(more: _loadingMore),
               ),
             ),
           if (rows.isEmpty && busy) const AppSkeletonList(),
@@ -461,6 +474,7 @@ class _LogisticsFeedbackPageState extends ConsumerState<LogisticsFeedbackPage>
 
   final rows = <LogisticsFeedback>[];
   int page = 0, total = 0;
+  bool _loadingMore = false;
   @override
   void initState() {
     super.initState();
@@ -509,6 +523,7 @@ class _LogisticsFeedbackPageState extends ConsumerState<LogisticsFeedbackPage>
   }
 
   Future<void> load({bool more = false}) => perform(() async {
+    _loadingMore = more;
     final next = more ? page + 1 : 1;
     final result = await ref
         .read(logisticsProvider.notifier)
@@ -517,10 +532,21 @@ class _LogisticsFeedbackPageState extends ConsumerState<LogisticsFeedbackPage>
         .map((v) => LogisticsFeedback(v as Map<String, dynamic>))
         .toList();
     if (!current) return;
-    if (!more) rows.clear();
-    rows.addAll(parsed);
+    if (!more) {
+      rows
+        ..clear()
+        ..addAll(parsed);
+    } else {
+      final seen = rows.map((r) => r.id).where((id) => id.isNotEmpty).toSet();
+      for (final item in parsed) {
+        if (item.id.isEmpty || seen.add(item.id)) {
+          rows.add(item);
+        }
+      }
+    }
     page = next;
     total = (result['total'] as num).toInt();
+    _loadingMore = false;
     ref.read(featureSessionCacheProvider).put(_cacheKey, (
       rows: List<LogisticsFeedback>.of(rows),
       page: page,
@@ -586,7 +612,7 @@ class _LogisticsFeedbackPageState extends ConsumerState<LogisticsFeedbackPage>
               child: AppErrorState(
                 message: error!,
                 busy: busy,
-                onRetry: load,
+                onRetry: () => load(more: _loadingMore),
               ),
             ),
           if (rows.isEmpty && busy) const AppSkeletonList(),

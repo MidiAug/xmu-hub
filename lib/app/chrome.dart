@@ -6,6 +6,7 @@ import 'app_glass_surface.dart';
 import 'app_dialogs.dart';
 import 'package:flutter/gestures.dart' show kBackMouseButton;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 export 'status_badge.dart';
 export 'app_form_controls.dart';
 export 'app_metric.dart';

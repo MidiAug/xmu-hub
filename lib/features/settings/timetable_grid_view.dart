@@ -65,9 +65,13 @@ class _ScrollableTimetableGrid extends StatefulWidget {
       _ScrollableTimetableGridState();
 }
 
-class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
+class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid>
+    with WidgetsBindingObserver {
   final _vertical = ScrollController();
   final _horizontal = ScrollController();
+  DateTime _now = DateTime.now();
+  Timer? _nowTimer;
+  AppLifecycleState? _lifecycleState;
   late List<int> _days;
   late List<TimetableAxisRow> _rows;
   late Map<int, int> _seqIndex;
@@ -92,10 +96,46 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
     _periodCount = _rows.length - _breakCount;
   }
 
+  void _cancelNowTimer() {
+    _nowTimer?.cancel();
+    _nowTimer = null;
+  }
+
+  void _scheduleNowTick() {
+    _cancelNowTimer();
+    if (!widget.showDates) return;
+    if (_lifecycleState != null &&
+        _lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    final now = DateTime.now();
+    final delayMs = 60000 - now.millisecondsSinceEpoch % 60000;
+    _nowTimer = Timer(Duration(milliseconds: delayMs), () {
+      if (!mounted) return;
+      setState(() => _now = DateTime.now());
+      _scheduleNowTick();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _recomputeGridData();
+    _scheduleNowTick();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _lifecycleState = state;
+    if (state == AppLifecycleState.resumed) {
+      if (mounted && widget.showDates) {
+        setState(() => _now = DateTime.now());
+      }
+      _scheduleNowTick();
+    } else {
+      _cancelNowTimer();
+    }
   }
 
   @override
@@ -106,10 +146,16 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
         oldWidget.showDates != widget.showDates) {
       _recomputeGridData();
     }
+    if (oldWidget.showDates != widget.showDates) {
+      _now = DateTime.now();
+      _scheduleNowTick();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _cancelNowTimer();
     _vertical.dispose();
     _horizontal.dispose();
     super.dispose();
@@ -134,14 +180,15 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
     // Switching the displayed range must not shift the timetable's first row.
     // Reserve the date line even when semester mode omits specific dates.
     final headerH = (touch ? 48.0 : 52.0) * scale;
-    final reference = widget.referenceDate ?? DateTime.now();
+    final reference = widget.referenceDate ?? _now;
     final monday = DateTime(
       reference.year,
       reference.month,
       reference.day - reference.weekday + 1,
     );
-    final today = TimetableSlot.dateKey(DateTime.now());
-    DateTime dateOf(int day) => monday.add(Duration(days: day - 1));
+    final today = TimetableSlot.dateKey(_now);
+    DateTime dateOf(int day) =>
+        DateTime(monday.year, monday.month, monday.day + day - 1);
     bool isToday(int day) =>
         widget.showDates && TimetableSlot.dateKey(dateOf(day)) == today;
 
@@ -225,7 +272,7 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
         final todayColIndex = days.indexWhere(isToday);
         final nowLineY = todayColIndex >= 0
             ? _timetableNowOffsetY(
-                now: DateTime.now(),
+                now: _now,
                 rows: rows,
                 yOfRow: yOfRow,
                 periodH: periodH,
@@ -491,10 +538,10 @@ class _ScrollableTimetableGridState extends State<_ScrollableTimetableGrid> {
         context: context,
         barrierColor: Colors.black.withValues(alpha: .40),
         builder: (_) => AppDialogFrame(
-          maxWidth: 440,
+          maxWidth: 480,
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxWidth: 440,
+              maxWidth: 480,
               maxHeight: MediaQuery.sizeOf(context).height * .85,
             ),
             child: detail,

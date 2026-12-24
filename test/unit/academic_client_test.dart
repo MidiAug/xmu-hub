@@ -403,6 +403,7 @@ void main() {
         final requests = <RequestOptions>[];
         var appEntries = 0;
         final dio = Dio();
+        dio.options.extra['skipHostRateGate'] = true;
         dio.interceptors.add(
           InterceptorsWrapper(
             onRequest: (r, handler) {
@@ -664,6 +665,7 @@ void main() {
       final store = SecureStore.memory({SecureStore.keyUserId: '7'});
       await SemesterPreferences.save(7, '20271', DateTime(2027, 9, 6));
       final dio = Dio();
+      dio.options.extra['skipHostRateGate'] = true;
       dio.interceptors.add(
         InterceptorsWrapper(
           onRequest: (r, handler) {

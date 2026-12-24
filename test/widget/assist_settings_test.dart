@@ -397,7 +397,7 @@ void main() {
           section.dividerIndent,
           AppDensity.rowPadding(sectionContext).left +
               32 +
-              AppDensity.settingsInnerGap,
+              AppDensity.rowInnerGap(sectionContext),
         );
 
         await captureAssistUi(tester, key, spec.name);

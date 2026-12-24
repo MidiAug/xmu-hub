@@ -56,8 +56,24 @@ class WindowsStartup {
             ]
           : ['delete', registryKey, '/v', valueName, '/f'],
     );
-    if (result.exitCode != 0 || await isEnabled() != enabled) {
-      throw StateError('开机启动设置未能保存，请重试');
+    if (enabled) {
+      if (result.exitCode != 0 || !await isEnabled()) {
+        throw StateError('开机启动设置未能保存，请重试');
+      }
+    } else {
+      if (result.exitCode != 0) {
+        final err = result.stderr.toString().toLowerCase();
+        final missing =
+            err.contains('unable to find') ||
+            err.contains('not found') ||
+            err.contains('找不到');
+        if (!missing) {
+          throw StateError('开机启动设置未能保存，请重试');
+        }
+      }
+      if (await isEnabled()) {
+        throw StateError('开机启动设置未能保存，请重试');
+      }
     }
   }
 }

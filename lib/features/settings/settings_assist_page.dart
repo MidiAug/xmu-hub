@@ -43,6 +43,7 @@ class SettingsAssistPage extends ConsumerWidget {
                 SettingsRow(
                   leading: const AppServiceSymbol(
                     size: 32,
+                    iconSize: 16,
                     child: AppSettingsGlyph(
                       AppSettingsGlyphKind.link,
                       size: 16,
@@ -63,6 +64,7 @@ class SettingsAssistPage extends ConsumerWidget {
                 SettingsRow(
                   leading: const AppServiceSymbol(
                     size: 32,
+                    iconSize: 16,
                     child: AppSettingsGlyph(
                       AppSettingsGlyphKind.trayDown,
                       size: 16,
@@ -78,6 +80,7 @@ class SettingsAssistPage extends ConsumerWidget {
                 SettingsRow(
                   leading: const AppServiceSymbol(
                     size: 32,
+                    iconSize: 16,
                     child: AppSettingsGlyph(
                       AppSettingsGlyphKind.user,
                       size: 16,

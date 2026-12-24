@@ -481,54 +481,63 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                   );
                 }
 
-                final columns = bounds.maxWidth >= 760
-                    ? 3
-                    : bounds.maxWidth >= 520
-                    ? 2
-                    : 1;
                 const gap = AppSpace.sm;
-                final tileWidth =
-                    (bounds.maxWidth - gap * (columns - 1)) / columns;
 
-                Widget group(String title, List<_StudyEntry> entries) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                      child: Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: p.muted,
+                Widget group(String title, List<_StudyEntry> entries) {
+                  final singleBanner = entries.length == 1;
+                  final groupColumns = singleBanner
+                      ? 1
+                      : bounds.maxWidth < 520
+                      ? 1
+                      : (entries.length == 2 || entries.length == 4)
+                      ? 2
+                      : bounds.maxWidth >= 760
+                      ? 3
+                      : 2;
+                  final groupTileWidth =
+                      (bounds.maxWidth - gap * (groupColumns - 1)) /
+                      groupColumns;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                        child: Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: p.muted,
+                              ),
                         ),
                       ),
-                    ),
-                    Wrap(
-                      spacing: gap,
-                      runSpacing: gap,
-                      children: [
-                        for (final entry in entries)
-                          SizedBox(
-                            width: tileWidth,
-                            child: AppServiceTile(
-                              key: ValueKey(entry.id),
-                              title: entry.title,
-                              description: entry.description,
-                              icon: entry.icon,
-                              tone: entry.tone,
-                              trailing: entry.trailing,
-                              compact: false,
-                              showDescription: entry.description.isNotEmpty,
-                              onPressed: () => AppPageRoutes.push(
-                                context,
-                                entry.page(context),
+                      Wrap(
+                        spacing: gap,
+                        runSpacing: gap,
+                        children: [
+                          for (final entry in entries)
+                            SizedBox(
+                              width: groupTileWidth,
+                              child: AppServiceTile(
+                                key: ValueKey(entry.id),
+                                title: entry.title,
+                                description: entry.description,
+                                icon: entry.icon,
+                                tone: entry.tone,
+                                trailing: entry.trailing,
+                                compact: singleBanner,
+                                showDescription: entry.description.isNotEmpty,
+                                onPressed: () => AppPageRoutes.push(
+                                  context,
+                                  entry.page(context),
+                                ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                  ],
-                );
+                        ],
+                      ),
+                    ],
+                  );
+                }
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

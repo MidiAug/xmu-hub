@@ -41,9 +41,14 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
 
   late BrowserIdentity _identity;
   int _revision = 0;
+  int _refreshSeq = 0;
   Future<void>? _flight;
-  DateTime? _attempt;
   StreamSubscription<CacheInvalidationEvent>? _busSub;
+
+  DateTime? get _attempt => _runtimeOrNull()?.lastAttemptAt;
+  set _attempt(DateTime? value) {
+    _runtimeOrNull()?.lastAttemptAt = value;
+  }
 
   @protected
   BrowserIdentity get identity => _identity;
@@ -173,7 +178,6 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
     _busSub = null;
 
     _flight = null;
-    _attempt = null;
     fetchedAt = null;
     updating = false;
     warning = null;
@@ -190,7 +194,6 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
       if (!event.refreshActive) {
         _revision++;
         _flight = null;
-        _attempt = null;
         fetchedAt = null;
         updating = false;
         warning = null;
@@ -251,9 +254,10 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
       if (backoffUntil != null && currentNow.isBefore(backoffUntil)) {
         telemetry.recordBackoffSkip(domain);
       } else {
+        final seq = _refreshSeq;
         unawaited(
           Future<void>(() async {
-            if (isCurrent(revision)) {
+            if (isCurrent(revision) && _refreshSeq == seq) {
               await refresh(automatic: true);
             }
           }),
@@ -367,6 +371,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
       runtime?.lastMutationAt = currentNow;
     }
 
+    _refreshSeq++;
     onRefreshStarted();
     final revision = _revision;
     return _flight = _runRefresh(revision, automatic: automatic).whenComplete(

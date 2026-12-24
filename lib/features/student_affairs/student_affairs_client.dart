@@ -307,6 +307,27 @@ class StudentAffairsClient {
     await CampusSsoCookiePool.captureFromJar(jar, username: username);
   }
 
+  static bool _looksLikeLoginBounce(
+    Response<dynamic> response,
+    String rawText,
+  ) {
+    final lowerText = rawText.toLowerCase();
+    final contentType = (response.headers.value(Headers.contentTypeHeader) ?? '')
+        .toLowerCase();
+    final trimmed = rawText.trimLeft();
+    final isHtml =
+        contentType.contains('text/html') ||
+        trimmed.startsWith('<') ||
+        lowerText.contains('<!doctype') ||
+        lowerText.contains('<html');
+    if (!isHtml) return false;
+    return rawText.contains('pwdEncryptSalt') ||
+        lowerText.contains('authserver/login') ||
+        lowerText.contains('/login/cas/') ||
+        lowerText.contains('ids.xmu.edu.cn') ||
+        rawText.contains('统一身份认证');
+  }
+
   Future<Object?> _getJson(String path, {Map<String, String>? query}) async {
     final uri = origin.resolve(path).replace(queryParameters: query);
     final response = await _hop('GET', uri);
@@ -320,6 +341,11 @@ class StudentAffairsClient {
     }
     if (response.statusCode != 200) {
       throw const FormatException('学工平台暂时不可用');
+    }
+    final rawText = response.data is String ? response.data as String : '';
+    if (_looksLikeLoginBounce(response, rawText)) {
+      _authenticated = false;
+      throw const FormatException('学工会话已过期，请刷新重试');
     }
     return response.data;
   }

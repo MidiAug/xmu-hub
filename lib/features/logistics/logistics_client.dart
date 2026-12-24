@@ -174,6 +174,28 @@ class LogisticsClient {
     }
   }
 
+  static bool _looksLikeLoginHtml(String rawText, String lowerText) =>
+      rawText.contains('pwdEncryptSalt') ||
+      lowerText.contains('authserver/login') ||
+      lowerText.contains('/cas/login') ||
+      lowerText.contains('/account/login') ||
+      lowerText.contains('/appaccount/login') ||
+      rawText.contains('统一身份认证');
+
+  static bool _looksLikeHtmlResponse(
+    Response<dynamic> response,
+    String rawText,
+    String lowerText,
+  ) {
+    final contentType = (response.headers.value(Headers.contentTypeHeader) ?? '')
+        .toLowerCase();
+    if (contentType.contains('text/html')) return true;
+    final trimmed = rawText.trimLeft();
+    return trimmed.startsWith('<') ||
+        lowerText.contains('<!doctype') ||
+        lowerText.contains('<html');
+  }
+
   Future<Object?> _api(
     String path,
     Object? data, {
@@ -214,8 +236,28 @@ class LogisticsClient {
                 ),
               },
       );
-      if (response.statusCode != 200) {
+      final status = response.statusCode;
+      if (status == 401 ||
+          status == 403 ||
+          const {301, 302, 303, 307, 308}.contains(status)) {
+        _token = null;
+        if (write) throw const LogisticsWriteUncertain();
+        throw const FormatException('后勤会话已过期，请刷新重试');
+      }
+      if (status != 200) {
+        if (write) throw const LogisticsWriteUncertain();
         throw const FormatException('后勤服务暂不可用，请稍后重试');
+      }
+      final rawText = response.data is String ? response.data as String : '';
+      final lowerText = rawText.toLowerCase();
+      if (_looksLikeHtmlResponse(response, rawText, lowerText)) {
+        if (_looksLikeLoginHtml(rawText, lowerText)) {
+          _token = null;
+          if (write) throw const LogisticsWriteUncertain();
+          throw const FormatException('后勤会话已过期，请刷新重试');
+        }
+        if (write) throw const LogisticsWriteUncertain();
+        throw const FormatException('后勤服务返回了非预期页面，请稍后重试');
       }
       late Map<String, dynamic> body;
       try {

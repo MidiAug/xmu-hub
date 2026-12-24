@@ -454,4 +454,33 @@ void main() {
       },
     );
   });
+
+  group('CampusNoticeClient malformed href resilience', () {
+    test('skips malformed href without crashing notice list parsing', () {
+      const source = NoticeSource(
+        id: 'jwc',
+        title: '教务处',
+        category: NoticeSourceCategory.university,
+        baseUrl: 'https://jwc.xmu.edu.cn/',
+        listUrl: 'https://jwc.xmu.edu.cn/tzgg.htm',
+      );
+      expect(
+        CampusNoticeClient.resolveNoticeUrl(
+          'http://[invalid-host/path',
+          source.baseUrl,
+        ),
+        isNull,
+      );
+      const html = '''
+        <ul>
+          <li><a href="http://[invalid-host/broken">损坏链接通知</a><span>2026-12-02</span></li>
+          <li><a href="/info/1002/9999.htm">2026年期末考试安排通知</a><span>2026-12-01</span></li>
+        </ul>
+      ''';
+      final items = CampusNoticeClient.parseNoticeListHtml(html, source);
+      expect(items, hasLength(1));
+      expect(items.single.title, '2026年期末考试安排通知');
+      expect(items.single.url, 'https://jwc.xmu.edu.cn/info/1002/9999.htm');
+    });
+  });
 }

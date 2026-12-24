@@ -418,7 +418,14 @@ void main() {
         find.widgetWithText(OutlinedButton, '开始检测'),
       );
       expect(
-        tester.getRect(find.byIcon(AppIcons.settings)).right,
+        tester
+            .getRect(
+              find.ancestor(
+                of: find.byIcon(AppIcons.settings),
+                matching: find.byType(AppIconButton),
+              ),
+            )
+            .right,
         closeTo(startRect.right, .1),
       );
       final idleStatusRect = tester.getRect(

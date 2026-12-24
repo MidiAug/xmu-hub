@@ -1,4 +1,8 @@
 import 'package:xmu_hub/core/identity/device_identity.dart';
+import 'package:xmu_hub/core/network/campus_cas_client.dart';
+import 'package:xmu_hub/core/session/assist_identity_store.dart';
+import 'package:xmu_hub/core/session/assist_service.dart';
+import 'package:xmu_hub/core/session/session_client_registry.dart';
 import 'package:xmu_hub/features/academic/academic_session.dart';
 import 'package:dio/dio.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
@@ -15,11 +19,13 @@ class AuthRepository {
     required this.http,
     required this.store,
     DeviceIdentity? identity,
+    this.registry,
   }) : identity = identity ?? DeviceIdentity(store);
   final DeviceIdentity identity;
 
   final TronHttpClient http;
   final SecureStore store;
+  final SessionClientRegistry? registry;
 
   Future<String?> lastUsername() => store.read(SecureStore.keyLastUsername);
 
@@ -224,8 +230,38 @@ class AuthRepository {
   Future<void> signOut() async {
     final uid = int.tryParse(await store.read(SecureStore.keyUserId) ?? '');
     await http.clearSession();
-    if (uid != null) await store.delete(AcademicSession.credentialKey(uid));
-    await store.delete(SecureStore.keyOwnerPassword);
+    if (uid != null) {
+      await store.delete(AcademicSession.credentialKey(uid));
+      await store.delete('lecture_session_v1_${uid}_$uid');
+      await store.delete('academic_student_profile_v1_$uid');
+    }
+    final roster = AssistIdentityStore(store);
+    final assists = await roster.list();
+    for (final assist in assists) {
+      if (registry != null) {
+        await registry!.disposeAssist(assist.userId);
+      } else {
+        await store.delete(SessionKey.assist(assist.userId).secureCookieKey);
+      }
+      await store.delete(AssistService.accountCredKey(assist.userId));
+      await store.delete(AcademicSession.credentialKey(assist.userId));
+      if (uid != null) {
+        await store.delete('lecture_session_v1_${uid}_${assist.userId}');
+      }
+      await store.delete('academic_student_profile_v1_${assist.userId}');
+      CampusSsoCookiePool.clear(assist.userId);
+      if (assist.studentNo != null && assist.studentNo!.isNotEmpty) {
+        CampusSsoCookiePool.clearAccount(assist.studentNo);
+      }
+    }
+    await roster.clear();
+    CampusSsoCookiePool.clear();
+    await store.deleteAll([
+      SecureStore.keyOwnerPassword,
+      SecureStore.keyGithubAccessToken,
+      SecureStore.keyGithubLogin,
+      SecureStore.keyGithubAvatarUrl,
+    ]);
   }
 }
 

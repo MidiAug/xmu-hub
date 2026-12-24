@@ -13,6 +13,17 @@ int taId(Object? value) {
   return value;
 }
 
+String taString(Object? value, [String message = '作业文本格式异常']) {
+  if (value is! String) throw FormatException(message);
+  return value;
+}
+
+int taOptionalInt(Object? value, [String message = '作业计数格式异常']) {
+  if (value == null) return 0;
+  if (value is! int) throw FormatException(message);
+  return value;
+}
+
 List<Map<String, dynamic>> taRows(Object? value, String key) {
   final list = taMap(value)[key];
   if (list is! List) throw const FormatException('作业列表格式异常');
@@ -57,10 +68,10 @@ class TaAssignment {
   });
   factory TaAssignment.parse(Map<String, dynamic> j) => TaAssignment(
     id: taId(j['id']),
-    title: j['title'] as String,
-    expected: j['expected_submit_count'] as int? ?? 0,
-    submitted: j['submitted_count'] as int? ?? 0,
-    graded: j['scored_count'] as int? ?? 0,
+    title: taString(j['title'], '作业标题格式异常'),
+    expected: taOptionalInt(j['expected_submit_count']),
+    submitted: taOptionalInt(j['submitted_count']),
+    graded: taOptionalInt(j['scored_count']),
     canGrade:
         j['submit_by_group'] == false &&
         j['score_type'] == 'percentage' &&
@@ -152,7 +163,7 @@ class TaScoreRecord {
     }
     return TaScoreRecord(
       id: taId(j['id']),
-      createdAt: DateTime.parse(j['created_at'] as String),
+      createdAt: DateTime.parse(taString(j['created_at'], '评分时间格式异常')),
       score: taScore(j['final_score']),
       oldScore: taScore(j['old_final_score']),
       operatorName: operator as String? ?? '',
@@ -187,11 +198,19 @@ class TaZip {
     final zip = taMap(data)['zip'];
     if (zip == null) return const TaZip(id: 0, status: 'none');
     final j = taMap(zip);
-    final key = j['key'] as String?;
+    final rawKey = j['key'];
+    if (rawKey != null && rawKey is! String) {
+      throw const FormatException('打包下载地址格式异常');
+    }
+    final key = rawKey as String?;
     if (key != null && !RegExp(r'^[a-fA-F0-9]{40}$').hasMatch(key)) {
       throw const FormatException('打包下载地址格式异常');
     }
-    return TaZip(id: taId(j['id']), status: j['status'] as String, key: key);
+    return TaZip(
+      id: taId(j['id']),
+      status: taString(j['status'], '打包状态格式异常'),
+      key: key,
+    );
   }
   final int id;
   final String status;

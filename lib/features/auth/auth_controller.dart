@@ -10,6 +10,7 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
     http: ref.watch(tronHttpClientProvider),
     store: ref.watch(secureStoreProvider),
     identity: ref.watch(deviceIdentityProvider),
+    registry: ref.watch(sessionClientRegistryProvider),
   );
 });
 
@@ -176,15 +177,19 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<void> _expireWithSilentRelogin(int generation) async {
-    final handled = await _attemptSilentRelogin(
-      generation,
-      source: 'runtime_expired',
-    );
-    if (!handled && mounted && generation == _generation) {
-      state = const AuthState(
-        status: AuthStatus.signedOut,
-        errorMessage: '登录已失效，请重新登录',
+    try {
+      final handled = await _attemptSilentRelogin(
+        generation,
+        source: 'runtime_expired',
       );
+      if (!handled && mounted && generation == _generation) {
+        state = const AuthState(
+          status: AuthStatus.signedOut,
+          errorMessage: '登录已失效，请重新登录',
+        );
+      }
+    } finally {
+      _silentReloginInFlight = false;
     }
   }
 
@@ -236,6 +241,8 @@ class AuthController extends StateNotifier<AuthState> {
       }
       if (!current()) return;
       if (cached != null) {
+        _canAutoRelogin = (await _savedCredentials()) != null;
+        if (!current()) return;
         state = AuthState(status: AuthStatus.signedIn, profile: cached);
         AppLog.event(
           'auth.restore.cached',
@@ -319,7 +326,11 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   void expireSession() {
-    if (!state.isSignedIn || _silentReloginInFlight) return;
+    if (!state.isSignedIn ||
+        _silentReloginInFlight ||
+        _bootstrapFlight != null) {
+      return;
+    }
     if (!_canAutoRelogin || _inSilentReloginCooldown()) {
       _generation++;
       state = const AuthState(
@@ -328,6 +339,7 @@ class AuthController extends StateNotifier<AuthState> {
       );
       return;
     }
+    _silentReloginInFlight = true;
     final generation = ++_generation;
     unawaited(_expireWithSilentRelogin(generation));
   }

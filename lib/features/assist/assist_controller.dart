@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
@@ -6,6 +9,9 @@ import 'package:xmu_hub/core/session/assist_identity.dart';
 import 'package:xmu_hub/core/session/assist_service.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
+import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/browser/browser_environment.dart';
+import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_repository.dart';
 
 final assistServiceProvider = FutureProvider<AssistService>((ref) async {
@@ -72,11 +78,23 @@ class AssistController extends StateNotifier<AssistUiState> {
   AssistController(this._ref, {AssistUiState? initial, bool bootstrap = true})
     : super(initial ?? const AssistUiState()) {
     if (bootstrap) {
+      _ref.listen<AuthState>(authControllerProvider, (prev, next) {
+        final prevId = prev?.profile?.id;
+        final nextId = next.profile?.id;
+        if (!next.isSignedIn) {
+          _bootstrapGen++;
+          state = const AssistUiState(ready: true);
+        } else if (prev?.isSignedIn != true || prevId != nextId) {
+          state = const AssistUiState();
+          unawaited(_bootstrap());
+        }
+      });
       _bootstrap();
     }
   }
 
   final Ref _ref;
+  int _bootstrapGen = 0;
 
   void updateIdentity(AssistIdentity identity) {
     if (!state.identities.any((i) => i.userId == identity.userId)) return;
@@ -91,14 +109,23 @@ class AssistController extends StateNotifier<AssistUiState> {
   Future<AssistService> _service() => _ref.read(assistServiceProvider.future);
 
   Future<void> _bootstrap() async {
+    final gen = ++_bootstrapGen;
     try {
       final svc = await _service();
-      if (!mounted) return;
+      if (!mounted || gen != _bootstrapGen) return;
+      if (_ref.read(authControllerProvider).status == AuthStatus.signedOut) {
+        state = const AssistUiState(ready: true);
+        return;
+      }
       final identities = await svc.listIdentities();
-      if (!mounted) return;
+      if (!mounted || gen != _bootstrapGen) return;
+      if (_ref.read(authControllerProvider).status == AuthStatus.signedOut) {
+        state = const AssistUiState(ready: true);
+        return;
+      }
       state = AssistUiState(identities: identities, ready: true);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || gen != _bootstrapGen) return;
       state = AssistUiState(ready: true, errorMessage: e.toString());
     }
   }
@@ -213,8 +240,19 @@ class AssistController extends StateNotifier<AssistUiState> {
   Future<void> removeIdentity(int userId) async {
     state = state.copyWith(busy: true, clearError: true);
     try {
+      final ownerId = _ref.read(authControllerProvider).profile?.id;
       final svc = await _service();
       await svc.removeIdentity(userId);
+      if (Platform.isWindows && ownerId != null) {
+        final profileName = browserProfileName((
+          ownerId: ownerId,
+          userId: userId,
+          assistId: userId,
+        ));
+        unawaited(purgeWindowsBrowserProfile(_ref, profileName));
+      } else if (!Platform.isWindows) {
+        unawaited(clearSharedWebViewData());
+      }
       await refresh();
     } catch (e) {
       state = state.copyWith(errorMessage: e.toString());

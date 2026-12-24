@@ -252,24 +252,15 @@ class TaGradingRepository {
     }
     // Final grades can differ from instructor_score (including students whose
     // submission has no instructor score). Join the complete grade response.
-    final scores = <int, double?>{};
-    for (final row in taRows(responses[2], 'homework_scores')) {
-      final id = taId(row['student_id']);
-      if (taId(row['activity_id']) != activityId ||
-          scores.containsKey(id) ||
-          !row.containsKey('final_score')) {
-        throw const FormatException('作业成绩关联格式异常');
-      }
-      scores[id] = taScore(row['final_score']);
-    }
+    final scores = _parseHomeworkScores(responses[2], activityId);
     final seen = <int>{};
     return [
       for (final row in roster)
         if (seen.add(taId(row['id'])))
           TaStudent(
             id: taId(row['id']),
-            number: row['user_no'] as String,
-            name: row['name'] as String,
+            number: taString(row['user_no'], '学生学号格式异常'),
+            name: taString(row['name'], '学生姓名格式异常'),
             submitted: submitted.contains(row['id']),
             score: scores[row['id']],
             scoreChecked: true,
@@ -279,6 +270,26 @@ class TaGradingRepository {
           throw const FormatException('学生名单重复'),
     ];
   }
+
+  Map<int, double?> _parseHomeworkScores(Object? response, int activityId) {
+    final scores = <int, double?>{};
+    for (final row in taRows(response, 'homework_scores')) {
+      final id = taId(row['student_id']);
+      if (taId(row['activity_id']) != activityId ||
+          scores.containsKey(id) ||
+          !row.containsKey('final_score')) {
+        throw const FormatException('作业成绩关联格式异常');
+      }
+      scores[id] = taScore(row['final_score']);
+    }
+    return scores;
+  }
+
+  Future<Map<int, double?>> homeworkScores(int activityId) async =>
+      _parseHomeworkScores(
+        await _get('/api/activities/$activityId/homework-scores'),
+        activityId,
+      );
 
   Future<TaRosterSnapshot?> restoreStudents(
     int courseId,

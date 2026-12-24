@@ -81,25 +81,37 @@ class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
       if (!active()) return;
       // Use the current snapshot after the request has passed both guards.
       final current = state.requireValue;
+      final mergedProcesses = processes == null
+          ? current.processes
+          : [
+              ...{
+                for (final item in [...current.processes, ...processes.items])
+                  item.id: item,
+              }.values,
+            ];
+      final mergedTodos = todos == null
+          ? current.todos
+          : [
+              ...{
+                for (final item in [...current.todos, ...todos.items])
+                  item.id: item,
+              }.values,
+            ];
+      final nextProcessTotal = processes == null
+          ? current.processTotal
+          : processes.items.isEmpty
+          ? mergedProcesses.length
+          : processes.total;
+      final nextTodoTotal = todos == null
+          ? current.todoTotal
+          : todos.items.isEmpty
+          ? mergedTodos.length
+          : todos.total;
       final next = StudentAffairsSnapshot(
-        processes: processes == null
-            ? current.processes
-            : [
-                ...{
-                  for (final item in [...current.processes, ...processes.items])
-                    item.id: item,
-                }.values,
-              ],
-        processTotal: processes?.total ?? current.processTotal,
-        todos: todos == null
-            ? current.todos
-            : [
-                ...{
-                  for (final item in [...current.todos, ...todos.items])
-                    item.id: item,
-                }.values,
-              ],
-        todoTotal: todos?.total ?? current.todoTotal,
+        processes: mergedProcesses,
+        processTotal: nextProcessTotal,
+        todos: mergedTodos,
+        todoTotal: nextTodoTotal,
         menus: current.menus,
         partialWarnings: current.partialWarnings,
       );

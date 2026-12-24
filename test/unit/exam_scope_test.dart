@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
+import 'package:xmu_hub/core/session/assist_identity.dart';
+import 'package:xmu_hub/core/session/session_credential.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
 import 'package:xmu_hub/features/academic/academic_access.dart';
 import 'package:xmu_hub/features/academic/academic_identity.dart';
@@ -65,7 +67,17 @@ void main() {
           (ref) => AssistController(
             ref,
             bootstrap: false,
-            initial: const AssistUiState(ready: true),
+            initial: AssistUiState(
+              ready: true,
+              identities: [
+                AssistIdentity(
+                  userId: 2,
+                  kind: AssistCredentialKind.account,
+                  displayName: 'B',
+                  importedAt: DateTime(2026),
+                ),
+              ],
+            ),
           ),
         ),
         examClockProvider.overrideWithValue(() => now),

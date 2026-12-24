@@ -61,6 +61,7 @@ Future<Map<String, dynamic>> captureCentralConfig({
   String schoolName = '厦门大学',
   void Function(String step)? onStep,
 }) async {
+  final ownsDio = dio == null;
   final client =
       dio ??
       Dio(
@@ -72,65 +73,72 @@ Future<Map<String, dynamic>> captureCentralConfig({
           validateStatus: (_) => true,
         ),
       );
-  final out = <String, dynamic>{'base': centralServiceBase, 'steps': {}};
+  try {
+    final out = <String, dynamic>{'base': centralServiceBase, 'steps': {}};
 
-  Future<CentralConfigResult> call(
-    String path,
-    Map<String, String> params, {
-    String? schoolId,
-  }) async {
-    final fields = <String, String>{...params};
-    final token = centralTokenFor(fields);
-    try {
-      final response = await client.post<dynamic>(
-        '$centralServiceBase$path',
-        data: <String, String>{...fields, 'token': token},
-      );
-      final body = '${response.data ?? ''}';
-      return CentralConfigResult(
-        status: response.statusCode ?? 0,
-        body: body,
-        schoolId: schoolId,
-      );
-    } catch (error) {
-      return CentralConfigResult(
-        status: -1,
-        body: 'request failed: $error',
-        schoolId: schoolId,
-      );
+    Future<CentralConfigResult> call(
+      String path,
+      Map<String, String> params, {
+      String? schoolId,
+    }) async {
+      final fields = <String, String>{...params};
+      final token = centralTokenFor(fields);
+      try {
+        final response = await client.post<dynamic>(
+          '$centralServiceBase$path',
+          data: <String, String>{...fields, 'token': token},
+        );
+        final body = '${response.data ?? ''}';
+        return CentralConfigResult(
+          status: response.statusCode ?? 0,
+          body: body,
+          schoolId: schoolId,
+        );
+      } catch (error) {
+        return CentralConfigResult(
+          status: -1,
+          body: 'request failed: $error',
+          schoolId: schoolId,
+        );
+      }
     }
-  }
 
-  onStep?.call('学校列表');
-  final schools = await call('school_info/generalSchool.do', const {});
-  (out['steps'] as Map)['schools'] = schools.toJson();
+    onStep?.call('学校列表');
+    final schools = await call('school_info/generalSchool.do', const {});
+    (out['steps'] as Map)['schools'] = schools.toJson();
 
-  final schoolId = _findSchoolId(schools.body, schoolName);
-  out['schoolId'] = schoolId;
-  if (schoolId == null) {
-    out['note'] = '学校列表里没找到「$schoolName」，后面的配置请求已跳过';
+    final schoolId = _findSchoolId(schools.body, schoolName);
+    out['schoolId'] = schoolId;
+    if (schoolId == null) {
+      out['note'] = '学校列表里没找到「$schoolName」，后面的配置请求已跳过';
+      return out;
+    }
+
+    onStep?.call('学校配置');
+    (out['steps'] as Map)['schoolConfig'] =
+        (await call('sys_config/findschoolconfig.do', {
+          'schoolid': schoolId,
+          'app_type': '1002',
+        }, schoolId: schoolId)).toJson();
+
+    onStep?.call('菜单配置');
+    (out['steps'] as Map)['menuConfig'] =
+        (await call('sys_config/findmenuconfig.do', {
+          'schoolid': schoolId,
+          'vs': campusCardAppVersionCode,
+        }, schoolId: schoolId)).toJson();
+
+    onStep?.call('大厅配置');
+    (out['steps'] as Map)['pageConfig'] =
+        (await call('sys_config/findallpageconfig.do', {
+          'schoolid': schoolId,
+          'vs': campusCardAppVersionCode,
+        }, schoolId: schoolId)).toJson();
+
     return out;
+  } finally {
+    if (ownsDio) client.close();
   }
-
-  onStep?.call('学校配置');
-  (out['steps'] as Map)['schoolConfig'] = (await call('sys_config/findschoolconfig.do', {
-    'schoolid': schoolId,
-    'app_type': '1002',
-  }, schoolId: schoolId)).toJson();
-
-  onStep?.call('菜单配置');
-  (out['steps'] as Map)['menuConfig'] = (await call('sys_config/findmenuconfig.do', {
-    'schoolid': schoolId,
-    'vs': campusCardAppVersionCode,
-  }, schoolId: schoolId)).toJson();
-
-  onStep?.call('大厅配置');
-  (out['steps'] as Map)['pageConfig'] = (await call('sys_config/findallpageconfig.do', {
-    'schoolid': schoolId,
-    'vs': campusCardAppVersionCode,
-  }, schoolId: schoolId)).toJson();
-
-  return out;
 }
 
 String? _findSchoolId(String body, String name) {

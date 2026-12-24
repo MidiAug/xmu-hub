@@ -286,7 +286,7 @@ class _AttendanceCountRowState extends ConsumerState<AttendanceCountRow>
         ? null
         : (_nextAt!.difference(_now).inMilliseconds / 1000).ceil().clamp(
             0,
-            _seconds,
+            180,
           );
     if (widget.compact) {
       final label = count != null

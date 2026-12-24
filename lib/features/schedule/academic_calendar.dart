@@ -155,6 +155,6 @@ DateTime academicMonday(
   return DateTime(
     now.year,
     now.month,
-    now.day,
-  ).subtract(Duration(days: now.weekday - 1 + (week - 1) * 7));
+    now.day - (now.weekday - 1 + (week - 1) * 7),
+  );
 }

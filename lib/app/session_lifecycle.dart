@@ -1,5 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/app/startup_prewarm.dart';
 import 'package:xmu_hub/core/network/campus_cas_client.dart';
+import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
+import 'package:xmu_hub/features/assist/assist_controller.dart';
+import 'package:xmu_hub/features/browser/browser_environment.dart';
+import 'package:xmu_hub/features/lifestyle/life_service_balance.dart';
 import 'package:xmu_hub/features/study_resources/study_resource_providers.dart';
 import 'package:xmu_hub/features/finance/finance_providers.dart';
 import 'package:xmu_hub/features/student_affairs/student_affairs_providers.dart';
@@ -80,6 +88,10 @@ void invalidateOwnerRemoteMemory(Ref ref) {
   ref.invalidate(activeRollcallsProvider(null));
   ref.invalidate(sessionPriorProvider);
   ref.read(seenInProgressCourseIdsProvider.notifier).state = {};
+  ref.read(selectedCoursewareCourseIdProvider.notifier).state = null;
+  ref.invalidate(lifeServiceSnapshotProvider);
+  ref.invalidate(academicSyncProvider);
+  ref.invalidate(academicStudentProfileProvider);
 }
 
 /// The explicit clear action covers owner and imported accounts.
@@ -101,6 +113,24 @@ Future<void> clearRemoteCourseData(WidgetRef ref) async {
         ),
       );
   ref.read(studyRepoMetaProvider.notifier).clearRemoteMemory();
+  if (ref.exists(authControllerProvider)) {
+    final ownerId = ref.read(authControllerProvider).profile?.id;
+    if (ownerId != null) {
+      try {
+        await ref
+            .read(secureStoreProvider)
+            .delete(academicStudentProfileKey(ownerId));
+      } catch (_) {}
+    }
+  }
+  if (ref.exists(assistControllerProvider)) {
+    final store = ref.read(secureStoreProvider);
+    for (final assist in ref.read(assistControllerProvider).identities) {
+      try {
+        await store.delete(academicStudentProfileKey(assist.userId));
+      } catch (_) {}
+    }
+  }
   await clearRemoteCourseCache();
   if (!ref.context.mounted) return;
   ref
@@ -145,6 +175,10 @@ Future<void> clearRemoteCourseData(WidgetRef ref) async {
   ref.invalidate(gradeSnapshotProvider);
   ref.invalidate(examSnapshotProvider);
   ref.invalidate(academicProgressProvider);
+  ref.read(selectedCoursewareCourseIdProvider.notifier).state = null;
+  ref.invalidate(lifeServiceSnapshotProvider);
+  ref.invalidate(academicSyncProvider);
+  ref.invalidate(academicStudentProfileProvider);
 }
 
 /// Watches auth transitions and clears owner remote memory on logout / account switch.
@@ -160,6 +194,22 @@ final sessionLifecycleProvider = Provider<void>((ref) {
         prev!.profile!.id != next.profile!.id;
     if ((wasIn && nowOut) || switched) {
       invalidateOwnerRemoteMemory(ref);
+      final prevOwnerId = prev?.profile?.id;
+      if (prevOwnerId != null) {
+        unawaited(
+          ref
+              .read(secureStoreProvider)
+              .delete(academicStudentProfileKey(prevOwnerId))
+              .catchError((Object _) {}),
+        );
+        if (Platform.isWindows) {
+          unawaited(purgeWindowsOwnerBrowserProfiles(ref, prevOwnerId));
+        }
+      }
+      if (!Platform.isWindows) {
+        resetTrackedWebViewIdentity();
+        unawaited(clearSharedWebViewData());
+      }
     }
   });
 });

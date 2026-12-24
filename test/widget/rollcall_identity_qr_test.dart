@@ -37,6 +37,7 @@ import 'package:xmu_hub/core/storage/secure_store.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/assist/assist_controller.dart';
+import 'package:xmu_hub/features/campus/study_hub_page.dart';
 import 'package:xmu_hub/features/homework/homework_models.dart';
 import 'package:xmu_hub/features/homework/homework_hub_page.dart';
 import 'package:xmu_hub/features/homework/homework_overview.dart';
@@ -463,6 +464,8 @@ void main() {
       find.descendant(of: find.byType(AppSidebar), matching: find.text('学习')),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('study-homework')));
+    await tester.pumpAndSettle();
     expect(find.text('未签同学'), findsOneWidget);
     expect(find.text('协助作业'), findsOneWidget);
     final refresh = find.byKey(const ValueKey('homework-refresh'));
@@ -493,8 +496,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('主号').last);
     await tester.pumpAndSettle();
-    expect(find.text('主号作业'), findsOneWidget);
     expect(find.text('旧账号作业详情'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('study-homework')));
+    await tester.pumpAndSettle();
+    expect(find.text('主号作业'), findsOneWidget);
     expect(refresh, findsOneWidget);
     expect(find.text('主号'), findsOneWidget);
     await tester.tap(
@@ -605,7 +610,7 @@ void main() {
           expect(oldHistory.mounted, isTrue);
           await select('今日');
           await select('今日');
-          await select('待办');
+          await select('学习');
         }
         expect(find.byType(HistoryPage, skipOffstage: false), findsNothing);
         expect(oldHistory.mounted, isFalse);
@@ -639,7 +644,7 @@ void main() {
         list.controller!.jumpTo(80);
         await tester.pumpAndSettle();
         expect(list.controller!.offset, greaterThan(0));
-        await select('待办');
+        await select('学习');
         Future<void> selectMyWithoutScrollFrame() async {
           double? paintedOffset;
           bool? paintedScrolling;
@@ -684,15 +689,15 @@ void main() {
           await select('设置');
         }
         expect(find.text('设置详情内容', skipOffstage: false), findsNothing);
-        await select('待办');
-        Navigator.of(tester.element(find.byType(HomeworkHubPage))).push(
+        await select('学习');
+        Navigator.of(tester.element(find.byType(StudyHubPage))).push(
           MaterialPageRoute<void>(
             builder: (_) =>
                 const SubpageScaffold(title: '作业详情测试', body: Text('作业详情内容')),
           ),
         );
         await tester.pumpAndSettle();
-        await select('待办');
+        await select('学习');
         expect(find.text('作业详情内容', skipOffstage: false), findsNothing);
         // Repeated fast selections must not leave a stale title-bar claim.
         await tester.tap(
@@ -750,7 +755,7 @@ void main() {
           find.byKey(const ValueKey('location-note-input')),
           '未保存的教室',
         );
-        await select('待办');
+        await select('学习');
         expect(find.text('放弃未保存的修改？'), findsOneWidget);
         await tester.tap(find.text('继续编辑'));
         await tester.pumpAndSettle();
@@ -770,7 +775,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await select('待办');
+        await select('学习');
         expect(find.text('放弃未保存的修改？'), findsNothing);
         expect(find.byType(MapPickPanel), findsNothing);
         expect(
@@ -1345,7 +1350,7 @@ void main() {
       await tester.ensureVisible(interval);
       await tester.pumpAndSettle();
       final track = tester.getRect(interval);
-      await tester.tapAt(Offset(track.right - 8, track.center.dy));
+      await tester.tapAt(Offset(track.right - 2, track.center.dy));
       await tester.pumpAndSettle();
       expect(find.text('300 秒'), findsOneWidget);
       expect(tester.takeException(), isNull);

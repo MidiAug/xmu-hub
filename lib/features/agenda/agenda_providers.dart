@@ -498,14 +498,20 @@ final agendaCachedExamsProvider = FutureProvider.autoDispose<ExamSnapshot?>((
   ref,
 ) async {
   ref.watch(examCacheRevisionProvider);
-  final auth = ref.watch(authControllerProvider);
+  final auth = ref.watch(
+    authControllerProvider.select(
+      (s) => (isSignedIn: s.isSignedIn, owner: s.profile?.id),
+    ),
+  );
   final selected = ref.watch(selectedRollcallAccountProvider);
-  final owner = auth.profile?.id;
+  final owner = auth.owner;
   if (!auth.isSignedIn || owner == null || owner == 0) return null;
   final uid = selected ?? owner;
-  final now = ref.watch(agendaTimeProvider);
+  final semester = ref.watch(
+    agendaTimeProvider.select((now) => currentSemester(now)),
+  );
   final prefs = await SharedPreferences.getInstance();
-  return readExamCache(prefs, owner, uid, currentSemester(now));
+  return readExamCache(prefs, owner, uid, semester);
 });
 
 /// Aggregated upcoming agenda items from purely local caches (zero HTTP).

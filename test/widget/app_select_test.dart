@@ -91,8 +91,15 @@ void main() {
           final selectedLabel = tester.widget<Text>(
             find.descendant(of: selected, matching: find.byType(Text)).first,
           );
-          expect(selectedLabel.style!.color, selectedPalette.ink);
-          expect(selectedLabel.style!.fontWeight, FontWeight.w600);
+          final touch = AppDensity.isTouch(tester.element(selected));
+          expect(
+            selectedLabel.style!.color,
+            touch ? selectedPalette.inkBody : selectedPalette.ink,
+          );
+          expect(
+            selectedLabel.style!.fontWeight,
+            touch ? FontWeight.w500 : FontWeight.w600,
+          );
           final mouse = await tester.createGesture(
             kind: PointerDeviceKind.mouse,
           );

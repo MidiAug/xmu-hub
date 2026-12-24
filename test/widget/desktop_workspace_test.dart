@@ -1,7 +1,6 @@
 import 'package:xmu_hub/features/rollcall/attendance_count_row.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_list_page.dart';
-import 'package:xmu_hub/features/homework/homework_hub_page.dart';
 import 'package:xmu_hub/features/history/history_page.dart';
 import '../fixtures/preview_fonts.dart';
 import '../fixtures/layout_test_fonts.dart';
@@ -605,7 +604,7 @@ void main() {
         final loads = attendance.loads;
         final countState = tester.state(find.byType(AttendanceCountRow));
         await tester.tap(
-          find.descendant(of: sidebar, matching: find.text('待办')),
+          find.descendant(of: sidebar, matching: find.text('学习')),
         );
         await tester.pumpAndSettle();
         await tester.tap(
@@ -794,7 +793,7 @@ void main() {
             lessThan(tester.getSize(workspace).width),
           );
         }
-        for (final label in ['待办', '课表', '校园', '设置']) {
+        for (final label in ['学习', '校园', '设置']) {
           await tester.tap(
             find.descendant(of: sidebar, matching: find.text(label)),
           );
@@ -806,11 +805,7 @@ void main() {
             ),
             findsOneWidget,
           );
-          final hasHeader = label == '课表';
-          expect(
-            find.byType(DesktopPageHeader),
-            hasHeader ? findsOneWidget : findsNothing,
-          );
+          expect(find.byType(DesktopPageHeader), findsNothing);
           expect(
             find.descendant(
               of: find.byType(DesktopPageHeader),
@@ -818,44 +813,8 @@ void main() {
             ),
             findsNothing,
           );
-          if (label == '待办') {
-            final filters = find.descendant(
-              of: find.byType(HomeworkHubPage),
-              matching: find.byWidgetPredicate((w) => w is AppSegmentedControl),
-            );
-            final refresh = find.descendant(
-              of: find.byType(HomeworkHubPage),
-              matching: find.byType(AppRefreshButton),
-            );
-            expect(
-              tester.getRect(filters).left,
-              lessThan(tester.getRect(refresh).left),
-            );
-          }
-          if (label == '课表') {
-            final meta = find.byKey(const ValueKey('timetable-header-meta'));
-            expect(meta, findsOneWidget);
-            expect(
-              tester.getRect(meta).right,
-              greaterThan(tester.getRect(find.text('学期')).right),
-            );
-          }
           expect(tester.takeException(), isNull);
           await capture(label);
-          if (label == '课表') {
-            final container = ProviderScope.containerOf(
-              tester.element(find.byType(AdaptiveShell)),
-            );
-            container.read(selectedRollcallAccountProvider.notifier).state = 2;
-            await tester.pumpAndSettle();
-            await tester.tap(find.text('学期'));
-            await tester.pumpAndSettle();
-            expect(find.textContaining('账号二课程'), findsWidgets);
-            await capture('课表-学期');
-            container.read(selectedRollcallAccountProvider.notifier).state =
-                null;
-            await tester.pumpAndSettle();
-          }
         }
         await tester.tap(
           find.descendant(of: sidebar, matching: find.text('今日')),

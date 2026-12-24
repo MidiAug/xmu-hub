@@ -154,33 +154,42 @@ void main() {
       repo.dispose();
     },
   );
-  test('failed verification after a successful PUT stays uncertain', () async {
-    final f = TaHttpFixture();
-    final repo = await f.repository();
-    f.intercept = (o) async => o.uri.path.endsWith('/score-records')
-        ? TaHttpFixture.response({'pages': 1, 'records': []})
-        : null;
-    final rows = parseTaCsv('user_no,score\n0001,80\n0002,90', students);
-    await TaGradeBatch().run(
-      repository: repo,
-      activityId: 81,
-      rows: rows,
-      overwrite: false,
-      allowUnsubmitted: false,
-      onChanged: () {},
-    );
-    expect(rows.first.status, TaRowStatus.uncertain);
-    expect(f.scores[1], 80);
-    expect(f.scores.containsKey(2), isFalse);
-    repo.dispose();
-  });
+  test(
+    'mismatched PUT final_score marks row uncertain without advancing',
+    () async {
+      final f = TaHttpFixture();
+      final repo = await f.repository();
+      f.intercept = (o) async => o.method == 'PUT'
+          ? TaHttpFixture.response({
+              'data': {
+                'activity_id': 81,
+                'student_id': 1,
+                'final_score': '79',
+              },
+            }, 201)
+          : null;
+      final rows = parseTaCsv('user_no,score\n0001,80\n0002,90', students);
+      await TaGradeBatch().run(
+        repository: repo,
+        activityId: 81,
+        rows: rows,
+        overwrite: false,
+        allowUnsubmitted: false,
+        onChanged: () {},
+      );
+      expect(rows.first.status, TaRowStatus.uncertain);
+      expect(rows.last.status, TaRowStatus.ready);
+      expect(f.requests.where((r) => r.method == 'PUT'), hasLength(1));
+      repo.dispose();
+    },
+  );
   test('session changes during preflight prevent the write', () async {
     final f = TaHttpFixture();
     final repo = await f.repository();
     final entered = Completer<void>();
     final release = Completer<void>();
     f.intercept = (o) async {
-      if (o.uri.path.endsWith('/score-records')) {
+      if (o.uri.path.endsWith('/homework-scores')) {
         entered.complete();
         await release.future;
       }
@@ -203,17 +212,10 @@ void main() {
     repo.dispose();
   });
   test(
-    'lost permission during readback after accepted save is uncertain, not rejected',
+    'batch grading uses a single homework-scores preflight and zero N+1 score-records GETs',
     () async {
       final f = TaHttpFixture();
       final repo = await f.repository();
-      var reads = 0;
-      f.intercept = (o) async {
-        if (o.uri.path.endsWith('/score-records') && ++reads == 2) {
-          return TaHttpFixture.response({}, 403);
-        }
-        return null;
-      };
       final rows = parseTaCsv('user_no,score\n0001,80\n0002,90', students);
       await TaGradeBatch().run(
         repository: repo,
@@ -223,9 +225,17 @@ void main() {
         allowUnsubmitted: false,
         onChanged: () {},
       );
-      expect(f.scores[1], 80);
-      expect(rows.first.status, TaRowStatus.uncertain);
-      expect(f.scores.containsKey(2), isFalse);
+      expect(rows.every((r) => r.status == TaRowStatus.saved), isTrue);
+      expect(
+        f.requests.where((r) => r.uri.path.endsWith('/score-records')),
+        isEmpty,
+      );
+      expect(
+        f.requests.where((r) => r.uri.path.endsWith('/homework-scores')),
+        hasLength(1),
+      );
+      expect(f.requests.where((r) => r.method == 'PUT'), hasLength(2));
+      expect(f.scores, {1: 80, 2: 90});
       repo.dispose();
     },
   );

@@ -42,7 +42,9 @@ Future<void> prepareHomeworkSession(Ref ref, int? scope) async {
   final identity = ref
       .read(assistControllerProvider)
       .identities
-      .firstWhere((a) => a.userId == scope);
+      .where((a) => a.userId == scope)
+      .firstOrNull;
+  if (identity == null) return;
   final service = await ref.read(assistServiceProvider.future);
   await service.ensureSession(identity);
 }
@@ -352,6 +354,8 @@ class CourseHomeworkNotifier
 
 final homeworkDetailProvider = FutureProvider.autoDispose
     .family<HomeworkItem, HomeworkDetailKey>((ref, key) async {
+      var disposed = false;
+      ref.onDispose(() => disposed = true);
       final seed = key.seed;
       final uid = ref.watch(authControllerProvider).profile?.id;
       final scope = ref.watch(selectedRollcallAccountProvider);
@@ -366,11 +370,16 @@ final homeworkDetailProvider = FutureProvider.autoDispose
         fetch: () async {
           try {
             await prepareHomeworkSession(ref, scope);
+            if (disposed) {
+              if (seed != null) return seed;
+              throw StateError('作业详情已关闭');
+            }
             final remote = await repository.fetchDetail(
               activityId: key.activityId,
               courseId: key.courseId,
             );
-            if (ref.read(authControllerProvider).profile?.id != uid ||
+            if (disposed ||
+                ref.read(authControllerProvider).profile?.id != uid ||
                 ref.read(selectedRollcallAccountProvider) != scope) {
               return remote;
             }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -31,6 +32,16 @@ class AppTactileSurface extends StatefulWidget {
 
 class _AppTactileSurfaceState extends State<AppTactileSurface> {
   bool _pressed = false;
+  Offset? _downPosition;
+
+  @override
+  void didUpdateWidget(covariant AppTactileSurface oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled && _pressed) {
+      _pressed = false;
+      _downPosition = null;
+    }
+  }
 
   void _triggerHaptic() {
     if (!widget.enabled || widget.haptic == AppHapticTier.none) return;
@@ -56,18 +67,30 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) {
+      onPointerDown: (event) {
+        _downPosition = event.position;
         if (!_pressed) {
           setState(() => _pressed = true);
         }
       },
+      onPointerMove: (event) {
+        final down = _downPosition;
+        if (_pressed &&
+            down != null &&
+            (event.position - down).distance > kTouchSlop) {
+          _downPosition = null;
+          setState(() => _pressed = false);
+        }
+      },
       onPointerUp: (_) {
+        _downPosition = null;
         if (_pressed) {
           _triggerHaptic();
           setState(() => _pressed = false);
         }
       },
       onPointerCancel: (_) {
+        _downPosition = null;
         if (_pressed) {
           setState(() => _pressed = false);
         }

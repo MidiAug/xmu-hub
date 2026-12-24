@@ -9,14 +9,20 @@ import 'campus_knowledge.dart';
 import 'package:xmu_hub/features/academic/academic_progress_page.dart';
 import 'campus_search_match.dart';
 
+final _academicTopicPattern = RegExp('学业|培养|学籍|毕业|学位|交流|科研|创新|就业');
+final _networkTopicPattern = RegExp('网络|数字');
+final _libraryTopicPattern = RegExp('图书|学习空间');
+final _transportSportsTopicPattern = RegExp('交通|体育');
+final _livingTopicPattern = RegExp('医疗|生活|住宿');
+
 String campusGuideTopic(CampusGuide guide) {
-  if (RegExp('学业|培养|学籍|毕业|学位|交流|科研|创新|就业').hasMatch(guide.category)) {
+  if (_academicTopicPattern.hasMatch(guide.category)) {
     return '学习与学业';
   }
-  if (RegExp('网络|数字').hasMatch(guide.category)) return '账号与网络';
-  if (RegExp('图书|学习空间').hasMatch(guide.category)) return '图书馆与自习';
-  if (RegExp('交通|体育').hasMatch(guide.category)) return '交通与运动';
-  if (RegExp('医疗|生活|住宿').hasMatch(guide.category)) return '住宿与生活';
+  if (_networkTopicPattern.hasMatch(guide.category)) return '账号与网络';
+  if (_libraryTopicPattern.hasMatch(guide.category)) return '图书馆与自习';
+  if (_transportSportsTopicPattern.hasMatch(guide.category)) return '交通与运动';
+  if (_livingTopicPattern.hasMatch(guide.category)) return '住宿与生活';
   return '新生与校园资料';
 }
 

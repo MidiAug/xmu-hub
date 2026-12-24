@@ -16,8 +16,8 @@ DateTime? parseIsoDateOrNull(String raw) {
 
 /// Returns a short relative day tag (`今天`, `明天`, `后天`, `N天后`) when near [now].
 String? formatRelativeDayTag(DateTime date, DateTime now, {int maxDays = 30}) {
-  final target = DateTime(date.year, date.month, date.day);
-  final today = DateTime(now.year, now.month, now.day);
+  final target = DateTime.utc(date.year, date.month, date.day);
+  final today = DateTime.utc(now.year, now.month, now.day);
   final diff = target.difference(today).inDays;
   if (diff == 0) return '今天';
   if (diff == 1) return '明天';
@@ -81,14 +81,24 @@ class AppMetric extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: AppTypography.caption.copyWith(color: p.muted)),
-        const SizedBox(height: 5),
         Text(
-          value,
-          style: AppTypography.metric.copyWith(
-            color: valueColor ?? p.ink,
-            fontSize: valueSize,
-            height: 1.25,
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.caption.copyWith(color: p.muted),
+        ),
+        const SizedBox(height: 5),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: AppTypography.metric.copyWith(
+              color: valueColor ?? p.ink,
+              fontSize: valueSize,
+              height: 1.25,
+            ),
           ),
         ),
       ],

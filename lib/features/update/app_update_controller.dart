@@ -186,8 +186,11 @@ class AppUpdateController extends ChangeNotifier {
           package.packageName != 'io.github.midiaug.xmu_hub') {
         throw const UpdateException('测试版与正式版独立安装，请从发布页获取正式版');
       }
+      final buildNumber = package.buildNumber.trim();
       final version = AppVersion.parse(
-        '${package.version}+${package.buildNumber}',
+        buildNumber.isEmpty || buildNumber == '0'
+            ? package.version
+            : '${package.version}+$buildNumber',
       );
       stage = 'network';
       final result = await service

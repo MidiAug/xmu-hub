@@ -29,7 +29,7 @@ void main() {
       ('打印成绩单', '学业档案'),
       ('找空教室', '厦大教室'),
       ('缴费', '财务缴费'),
-      ('往年卷', '学习资料'),
+      ('往年卷', '课程与资料'),
       ('补办校园卡', '生活服务'),
     ]) {
       final entry = entries.singleWhere((e) => e.title == title);
@@ -70,6 +70,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final container = ProviderContainer(
       overrides: [
+        appCapabilitiesProvider.overrideWithValue(
+          const AppCapabilities.publicCampus(),
+        ),
         campusCachedDataProvider.overrideWith(
           (ref) async => const CampusCachedData(),
         ),

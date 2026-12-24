@@ -185,6 +185,7 @@ abstract final class CacheRegistry {
       domain: CacheDomain.courses,
       id: 'courses',
       label: '课程与签到记录',
+      diskKeyPrefixes: ['course_schedule_v1_'],
     ),
     CacheDomainDescriptor(
       domain: CacheDomain.subpageSession,
@@ -281,6 +282,7 @@ class CacheRuntimeState {
   int unchangedStreak = 0;
   String? _lastContentHash;
   DateTime? lastMutationAt;
+  DateTime? lastAttemptAt;
 
   String? get lastContentHash => _lastContentHash;
 

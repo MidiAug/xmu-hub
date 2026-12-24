@@ -41,6 +41,15 @@ abstract final class LogRedactor {
       r'[?&](code|password|token|access_token)=[^&\s]+',
       caseSensitive: false,
     ),
+    RegExp(
+      r'[?&](ticket|deviceKey|jsessionid)=[^&\s]+',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'(CASTGC|JSESSIONID|MOD_AUTH_CAS|deviceKey)\s*=\s*[^\s;&]+',
+      caseSensitive: false,
+    ),
+    RegExp(r'xmu2\.[A-Za-z0-9_-]+'),
   ];
 
   /// Redact [fields] (returns new map). Never throws — on failure returns a

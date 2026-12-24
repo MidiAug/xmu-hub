@@ -51,7 +51,9 @@ Future<void> _refreshHomework(
   } catch (_) {
     return;
   }
+  if (!ref.context.mounted) return;
   for (final course in courses) {
+    if (!ref.context.mounted) return;
     if (ref.read(selectedRollcallAccountProvider) != scope ||
         ref.read(authControllerProvider).profile?.id != owner) {
       return;

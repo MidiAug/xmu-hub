@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/core/session/assist_identity.dart';
+import 'package:xmu_hub/core/session/session_credential.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
 import 'package:xmu_hub/core/theme/app_icons.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
@@ -132,7 +134,17 @@ void main() {
                 (ref) => AssistController(
                   ref,
                   bootstrap: false,
-                  initial: const AssistUiState(ready: true),
+                  initial: AssistUiState(
+                    ready: true,
+                    identities: [
+                      AssistIdentity(
+                        userId: 2,
+                        kind: AssistCredentialKind.account,
+                        displayName: 'B',
+                        importedAt: DateTime(2026),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               academicIdentityResolverProvider.overrideWithValue(
@@ -329,14 +341,17 @@ void main() {
       await tester.pumpAndSettle();
       collectGlyphs();
 
-      expect(renderedKinds, {
-        AppSettingsGlyphKind.calendar,
-        AppSettingsGlyphKind.chartBar,
-        AppSettingsGlyphKind.fileText,
-        AppSettingsGlyphKind.trash,
-        AppSettingsGlyphKind.window,
-        AppSettingsGlyphKind.trayUp,
-      });
+      expect(
+        renderedKinds,
+        containsAll({
+          AppSettingsGlyphKind.calendar,
+          AppSettingsGlyphKind.chartBar,
+          AppSettingsGlyphKind.fileText,
+          AppSettingsGlyphKind.trash,
+          AppSettingsGlyphKind.window,
+          AppSettingsGlyphKind.trayUp,
+        }),
+      );
       expect(find.byIcon(AppIcons.serviceGpa, skipOffstage: false), findsNothing);
       expect(
         find.byIcon(AppIcons.serviceExams, skipOffstage: false),

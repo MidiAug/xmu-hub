@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -161,15 +163,52 @@ class StudyResourceGithubClient {
     ];
     Object? lastError;
     for (final uri in candidates) {
+      final cancelToken = CancelToken();
       try {
-        final response = await _dio.get<String>(
+        final response = await _dio.get<ResponseBody>(
           uri.toString(),
-          options: Options(responseType: ResponseType.plain),
+          cancelToken: cancelToken,
+          options: Options(responseType: ResponseType.stream),
         );
         if (response.statusCode == 200 && response.data != null) {
-          final text = response.data!;
-          if (text.length > maxReadmeBytes) {
-            return '${text.substring(0, maxReadmeBytes)}\n\n（文件较大，仅展示前 200KB 内容）';
+          final buffer = BytesBuilder(copy: false);
+          var truncated = false;
+          final completer = Completer<void>();
+          late final StreamSubscription<Uint8List> sub;
+          sub = response.data!.stream.listen(
+            (chunk) {
+              if (truncated) return;
+              final remaining = maxReadmeBytes - buffer.length;
+              if (chunk.length > remaining) {
+                if (remaining > 0) {
+                  buffer.add(chunk.sublist(0, remaining));
+                }
+                truncated = true;
+                unawaited(sub.cancel());
+                if (!cancelToken.isCancelled) {
+                  cancelToken.cancel('maxReadmeBytes reached');
+                }
+                if (!completer.isCompleted) completer.complete();
+              } else {
+                buffer.add(chunk);
+              }
+            },
+            onDone: () {
+              if (!completer.isCompleted) completer.complete();
+            },
+            onError: (Object err, StackTrace st) {
+              if (truncated) {
+                if (!completer.isCompleted) completer.complete();
+              } else if (!completer.isCompleted) {
+                completer.completeError(err, st);
+              }
+            },
+            cancelOnError: true,
+          );
+          await completer.future;
+          final text = utf8.decode(buffer.takeBytes(), allowMalformed: true);
+          if (truncated) {
+            return '$text\n\n（文件较大，仅展示前 200KB 内容）';
           }
           return text;
         }

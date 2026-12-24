@@ -9,6 +9,8 @@ library;
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/core/cache/cache_invalidation.dart';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 
@@ -237,22 +239,42 @@ final lifeServiceSnapshotProvider =
       ref,
     ) {
       final uid = ref.watch(lifeServiceUidProvider);
-      return LifeServiceSnapshotController(uid: uid);
+      final bus = ref.watch(cacheInvalidationBusProvider);
+      return LifeServiceSnapshotController(uid: uid, invalidationBus: bus);
     });
 
 class LifeServiceSnapshotController extends StateNotifier<LifeServiceSnapshot> {
-  LifeServiceSnapshotController({required this.uid})
-    : super(const LifeServiceSnapshot()) {
+  LifeServiceSnapshotController({
+    required this.uid,
+    CacheInvalidationBus? invalidationBus,
+  }) : super(const LifeServiceSnapshot()) {
+    if (invalidationBus != null) {
+      _busSub = invalidationBus.streamFor(CacheDomain.lifeService).listen((_) {
+        if (!mounted) return;
+        _generation++;
+        state = const LifeServiceSnapshot();
+      });
+    }
     unawaited(_restore());
   }
 
   final int? uid;
+  StreamSubscription<CacheInvalidationEvent>? _busSub;
+  int _generation = 0;
+
+  @override
+  void dispose() {
+    unawaited(_busSub?.cancel());
+    _busSub = null;
+    super.dispose();
+  }
 
   Future<void> _restore() async {
     final id = uid;
     if (id == null) return;
+    final gen = _generation;
     final cached = await readLifeServiceCache(id);
-    if (!mounted || cached == null) return;
+    if (!mounted || gen != _generation || cached == null) return;
     // 读盘只补空状态，不覆盖页面已经读到的新值。
     if (state.cardBalance == null && state.electricity == null) {
       state = cached;

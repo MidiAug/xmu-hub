@@ -84,32 +84,41 @@ class AppAnimatedMetric extends StatelessWidget {
       TextAlign.right || TextAlign.end => MainAxisAlignment.end,
       _ => MainAxisAlignment.start,
     };
+    final fitAlignment = switch (textAlign) {
+      TextAlign.center => Alignment.center,
+      TextAlign.right || TextAlign.end => AlignmentDirectional.centerEnd,
+      _ => AlignmentDirectional.centerStart,
+    };
 
     return RepaintBoundary(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: mainAxis,
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          for (var i = 0; i < head.length; i++)
-            _OdometerGlyph(
-              key: ValueKey('h-${head.length - i}'),
-              char: head[i],
-              style: tabularStyle,
-              duration: duration,
-              curve: curve,
-            ),
-          if (tail != null)
-            for (var i = 0; i < tail.length; i++)
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: fitAlignment,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: mainAxis,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            for (var i = 0; i < head.length; i++)
               _OdometerGlyph(
-                key: ValueKey('t-$i'),
-                char: tail[i],
-                style: resolvedTailStyle,
+                key: ValueKey('h-${head.length - i}'),
+                char: head[i],
+                style: tabularStyle,
                 duration: duration,
                 curve: curve,
               ),
-        ],
+            if (tail != null)
+              for (var i = 0; i < tail.length; i++)
+                _OdometerGlyph(
+                  key: ValueKey('t-$i'),
+                  char: tail[i],
+                  style: resolvedTailStyle,
+                  duration: duration,
+                  curve: curve,
+                ),
+          ],
+        ),
       ),
     );
   }
@@ -233,6 +242,7 @@ class _MicroGaugePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.width <= 0) return;
     final cy = size.height / 2;
     final r = Radius.circular(barHeight / 2);
     final trackRect = RRect.fromRectAndRadius(
@@ -251,7 +261,9 @@ class _MicroGaugePainter extends CustomPainter {
     }
 
     if (showDot) {
-      final dotX = fillWidth.clamp(barHeight, size.width - barHeight);
+      final dotX = size.width <= barHeight * 2
+          ? size.width / 2
+          : fillWidth.clamp(barHeight, size.width - barHeight);
       canvas.drawCircle(
         Offset(dotX, cy),
         barHeight * 1.45,
@@ -268,6 +280,7 @@ class _MicroGaugePainter extends CustomPainter {
   @override
   bool shouldRepaint(_MicroGaugePainter old) =>
       old.progress != progress ||
+      old.barHeight != barHeight ||
       old.fillColor != fillColor ||
       old.trackColor != trackColor ||
       old.showDot != showDot;

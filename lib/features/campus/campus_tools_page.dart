@@ -772,36 +772,44 @@ class _CampusBalanceCard extends StatelessWidget {
                 Row(
                   children: [
                     AppServiceSymbol(icon: icon, size: 34, tone: tone),
-                    const Spacer(),
-                    if (badge != null) ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: badgeWarn
-                              ? p.warning.withValues(
-                                  alpha: p.isDark ? 0.22 : 0.14,
-                                )
-                              : p.pillMuted,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          badge!,
-                          maxLines: 1,
-                          style: AppTypography.caption.copyWith(
-                            fontSize: 11,
-                            fontWeight: badgeWarn
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: badgeWarn ? p.warning : p.muted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: badge != null
+                            ? Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: badgeWarn
+                                      ? p.warning.withValues(
+                                          alpha: p.isDark ? 0.22 : 0.14,
+                                        )
+                                      : p.pillMuted,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  badge!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.caption.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: badgeWarn
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: badgeWarn ? p.warning : p.muted,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
                       ),
-                      const SizedBox(width: 4),
-                    ],
+                    ),
+                    const SizedBox(width: 4),
                     ExcludeSemantics(
                       child: Icon(AppIcons.right, size: 14, color: p.subtle),
                     ),

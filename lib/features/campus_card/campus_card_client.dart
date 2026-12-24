@@ -481,7 +481,10 @@ class CampusCardClient {
       );
       final rows = cardRows(data['mfxfls']).map(CardRecord.rice).toList();
       final next = int.tryParse(cardText(data['nextpage']));
-      return CardRecordPage(rows, next == null || next == 0 ? null : next);
+      return CardRecordPage(
+        rows,
+        next != null && next > page && rows.isNotEmpty ? next : null,
+      );
     }
     final result = cardMap(
       await _post(

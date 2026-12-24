@@ -138,7 +138,7 @@ void main() {
               greaterThan(tester.getTopRight(myTab).dx),
             );
           } else {
-            expect(tester.widget<Badge>(badge).smallSize, 5);
+            expect(tester.widget<Badge>(badge).smallSize, 8);
             expect(
               tester.widget<Badge>(badge).backgroundColor,
               AppPalette.of(tester.element(nav)).primary,

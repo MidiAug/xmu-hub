@@ -784,4 +784,38 @@ void main() {
       );
     });
   });
+
+  group('StudentAffairsClient session expiry recovery', () {
+    test('HTTP 200 HTML login bounce clears authenticated flag for reconnect', () async {
+      final wire = _Wire();
+      final client = StudentAffairsClient(
+        dio: Dio()..httpClientAdapter = wire,
+        limiter: RateLimiter(minInterval: Duration.zero),
+      );
+      addTearDown(client.close);
+
+      await client.connect(username: '20260000000001');
+      wire.reply = (o) => o.uri.path == '/table-data/processEngine/myProcessInstances'
+          ? '<!doctype html><html><title>统一身份认证</title><input id="pwdEncryptSalt" value="x"></html>'
+          : null;
+      await expectLater(
+        client.fetchApplicationsPage(page: 1),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            '学工会话已过期，请刷新重试',
+          ),
+        ),
+      );
+
+      wire.reply = null;
+      final callsBeforeReconnect = wire.calls.length;
+      await client.connect(username: '20260000000001');
+      expect(
+        wire.calls.skip(callsBeforeReconnect).map((c) => c.uri.path),
+        contains('/authserver/login'),
+      );
+    });
+  });
 }

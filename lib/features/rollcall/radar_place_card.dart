@@ -260,36 +260,48 @@ Future<RadarLocationAction?> showRadarLocationSheet(BuildContext context) {
     builder: (ctx) {
       return AppSheetFrame(
         padding: EdgeInsets.zero,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const AppSheetHeader(title: '更换位置'),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _SheetAction(
-                    icon: AppIcons.locate,
-                    title: '使用当前定位',
-                    onTap: () => Navigator.pop(ctx, RadarLocationAction.device),
-                  ),
-                  _SheetAction(
-                    icon: AppIcons.map,
-                    title: '在地图上选择',
-                    onTap: () => Navigator.pop(ctx, RadarLocationAction.map),
-                  ),
-                  _SheetAction(
-                    icon: AppIcons.bookmark,
-                    title: '已保存的地点',
-                    onTap: () => Navigator.pop(ctx, RadarLocationAction.preset),
-                  ),
-                ],
+        child: FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const FocusTraversalOrder(
+                order: NumericFocusOrder(2),
+                child: AppSheetHeader(title: '更换位置'),
               ),
-            ),
-          ],
+              FocusTraversalOrder(
+                order: const NumericFocusOrder(1),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _SheetAction(
+                        icon: AppIcons.locate,
+                        title: '使用当前定位',
+                        onTap: () =>
+                            Navigator.pop(ctx, RadarLocationAction.device),
+                      ),
+                      _SheetAction(
+                        icon: AppIcons.map,
+                        title: '在地图上选择',
+                        onTap: () =>
+                            Navigator.pop(ctx, RadarLocationAction.map),
+                      ),
+                      _SheetAction(
+                        icon: AppIcons.bookmark,
+                        title: '已保存的地点',
+                        onTap: () =>
+                            Navigator.pop(ctx, RadarLocationAction.preset),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       );
     },

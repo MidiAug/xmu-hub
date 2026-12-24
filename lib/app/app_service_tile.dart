@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/core/widgets/app_tactile_surface.dart';
 import 'app_service_symbol.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 
@@ -164,16 +165,20 @@ class AppServiceTile extends StatelessWidget {
     );
     return Semantics(
       button: true,
-      child: touch
-          ? Panel(padding: EdgeInsets.zero, child: hoverChild)
-          : AppGlassSurface(
-              blur: 0,
-              opacity: 1,
-              cacheShadows:
-                  !kIsWeb && defaultTargetPlatform == TargetPlatform.windows,
-              borderRadius: radius,
-              child: hoverChild,
-            ),
+      child: AppTactileSurface(
+        pressedScale: 0.985,
+        haptic: AppHapticTier.none,
+        child: touch
+            ? Panel(padding: EdgeInsets.zero, child: hoverChild)
+            : AppGlassSurface(
+                blur: 0,
+                opacity: 1,
+                cacheShadows:
+                    !kIsWeb && defaultTargetPlatform == TargetPlatform.windows,
+                borderRadius: radius,
+                child: hoverChild,
+              ),
+      ),
     );
   }
 }

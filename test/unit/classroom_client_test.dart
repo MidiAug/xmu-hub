@@ -84,6 +84,7 @@ class _Wire implements HttpClientAdapter {
                 : {'current_page': 1, 'last_page': 2, 'data': []},
           _ => {'code': 0, 'data': []},
         };
+    if (value is ResponseBody) return value;
     return ResponseBody.fromString(
       value is String ? value : jsonEncode(value),
       200,
@@ -259,5 +260,34 @@ void main() {
     final callsBeforeConnect = wire.calls.length;
     await connect();
     expect(wire.calls.length, callsBeforeConnect);
+  });
+  test('3xx CAS redirect clears token and triggers reconnect', () async {
+    await connect();
+    wire.reply = (o) => o.uri.path == '/api/seatReservation/booking-orders'
+        ? ResponseBody.fromString(
+            '',
+            302,
+            headers: {
+              'location': ['https://ids.xmu.edu.cn/authserver/login'],
+            },
+          )
+        : null;
+    await expectLater(
+      client.bookings(1),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          '教室会话已过期，请更新',
+        ),
+      ),
+    );
+    wire.reply = null;
+    final callsBeforeReconnect = wire.calls.length;
+    await connect();
+    expect(
+      wire.calls.skip(callsBeforeReconnect).map((c) => c.uri.path),
+      ['/cas/login', '/api/currentUser'],
+    );
   });
 }

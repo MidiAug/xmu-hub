@@ -111,5 +111,23 @@ void main() {
       expect(fields['type'], 'qr_rollcall');
       expect(fields['data'], 'not_a_secret_key_name_anymore');
     });
+
+    test('scrubs CAS tickets, session cookies, deviceKey, and xmu2 tokens', () {
+      final raw =
+          'https://jw.xmu.edu.cn/login?ticket=ST-999-abc&deviceKey=dk_secret_1&jsessionid=JS_99 '
+          'CASTGC=TGT-secret-1; JSESSIONID=ABC123; MOD_AUTH_CAS=MOD-secret; '
+          'deviceKey=dk_secret_2 token=xmu2.AbC_123-xyz payload xmu2.SecondToken_99';
+      final scrubbed = LogRedactor.scrubString(raw);
+      expect(scrubbed, isNot(contains('ST-999-abc')));
+      expect(scrubbed, isNot(contains('dk_secret_1')));
+      expect(scrubbed, isNot(contains('JS_99')));
+      expect(scrubbed, isNot(contains('TGT-secret-1')));
+      expect(scrubbed, isNot(contains('ABC123')));
+      expect(scrubbed, isNot(contains('MOD-secret')));
+      expect(scrubbed, isNot(contains('dk_secret_2')));
+      expect(scrubbed, isNot(contains('xmu2.AbC_123-xyz')));
+      expect(scrubbed, isNot(contains('xmu2.SecondToken_99')));
+      expect(scrubbed, contains('[redacted]'));
+    });
   });
 }

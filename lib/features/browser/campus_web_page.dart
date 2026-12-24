@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,14 +89,19 @@ class _CampusWebPageState extends ConsumerState<CampusWebPage> {
       if (!isWebPageUrl(widget.url)) {
         throw const FormatException('Invalid website URL');
       }
-      final environment = await ref.read(
-        browserEnvironmentProvider(browserProfileName(_identity)).future,
-      );
-      if (!_current) return;
-      _environment = environment;
+      if (Platform.isWindows) {
+        final environment = await ref.read(
+          browserEnvironmentProvider(browserProfileName(_identity)).future,
+        );
+        if (!_current) return;
+        _environment = environment;
+      } else {
+        await ensureNonWindowsWebViewIsolation(_identity);
+        if (!_current) return;
+      }
       final cookies = await ref.read(idsBrowserCookiesProvider.future);
       if (!_current) return;
-      final manager = CookieManager.instance(webViewEnvironment: environment);
+      final manager = CookieManager.instance(webViewEnvironment: _environment);
       // Never replace a newer browser SSO session with an older HTTP session.
       if (await manager.getCookie(
             url: WebUri('https://ids.xmu.edu.cn/authserver/'),
@@ -280,11 +286,13 @@ class _CampusWebPageState extends ConsumerState<CampusWebPage> {
                           if (_ready) {
                             unawaited(_controller?.reload());
                           } else {
-                            ref.invalidate(
-                              browserEnvironmentProvider(
-                                browserProfileName(_identity),
-                              ),
-                            );
+                            if (Platform.isWindows) {
+                              ref.invalidate(
+                                browserEnvironmentProvider(
+                                  browserProfileName(_identity),
+                                ),
+                              );
+                            }
                             unawaited(_prepare());
                           }
                         },

@@ -432,6 +432,25 @@ class GithubUpdateService implements UpdateService {
     );
   }
 
+  Future<void> _pruneOldUpdateDirs(
+    Directory updatesRoot, {
+    required String keepDirName,
+  }) async {
+    try {
+      await for (final entity in updatesRoot.list(followLinks: false)) {
+        if (entity is! Directory) continue;
+        final segments = entity.path
+            .split(RegExp(r'[/\\]'))
+            .where((s) => s.isNotEmpty);
+        final name = segments.isEmpty ? '' : segments.last;
+        if (name == keepDirName) continue;
+        try {
+          await entity.delete(recursive: true);
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
   @override
   Future<File> download(
     ReleaseUpdate update,
@@ -440,14 +459,19 @@ class GithubUpdateService implements UpdateService {
   ) async {
     final cache = await _cacheDirectory();
     cancel.throwIfCancellationRequested();
+    final updatesRoot = Directory('${cache.path}/updates');
     final folder = await Directory(
-      '${cache.path}/updates/${update.version.full}',
+      '${updatesRoot.path}/${update.version.full}',
     ).create(recursive: true);
     final file = File('${folder.path}/${update.fileName}');
     if (await file.exists()) {
       try {
         await verify(file, update);
         cancel.throwIfCancellationRequested();
+        await _pruneOldUpdateDirs(
+          updatesRoot,
+          keepDirName: update.version.full,
+        );
         return file;
       } on UpdateException {
         await file.delete();
@@ -519,6 +543,10 @@ class GithubUpdateService implements UpdateService {
         await verify(partial, update);
         cancel.throwIfCancellationRequested();
         final complete = await partial.rename(file.path);
+        await _pruneOldUpdateDirs(
+          updatesRoot,
+          keepDirName: update.version.full,
+        );
         AppLog.event(
           'update.download.result',
           opId: opId,

@@ -143,7 +143,7 @@ class _StudyResourcesPageState extends ConsumerState<StudyResourcesPage>
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) {
           final p = AppPalette.of(dialogContext);
-          return Padding(
+          return SingleChildScrollView(
             padding: const EdgeInsets.all(AppSpace.lg),
             child: Column(
               mainAxisSize: MainAxisSize.min,

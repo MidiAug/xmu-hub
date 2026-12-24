@@ -190,7 +190,9 @@ class _MonitorQuickControlState extends ConsumerState<MonitorQuickControl> {
             child: AppButton(
               label: monitor.courseWatch ? '开始值守' : '开始检测',
               icon: AppIcons.play,
-              kind: AppButtonKind.quiet,
+              kind: onStart != null
+                  ? AppButtonKind.secondary
+                  : AppButtonKind.quiet,
               compact: true,
               busy: monitor.starting,
               onPressed: onStart,

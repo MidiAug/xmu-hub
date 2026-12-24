@@ -12,6 +12,7 @@ import 'package:xmu_hub/core/storage/json_disk_cache.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/monitor/detection_window.dart';
 import 'package:xmu_hub/features/monitor/detection_window_provider.dart';
+import 'package:xmu_hub/features/monitor/detection_window_store.dart';
 import 'package:xmu_hub/features/rollcall/active_rollcall_cache.dart';
 import 'package:xmu_hub/features/rollcall/course_history_provider.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
@@ -103,9 +104,14 @@ class ActiveRollcallsNotifier
     if (revision != _revision) return state.valueOrNull ?? const [];
     await ref.read(detectionWindowProvider.notifier).ready;
     if (revision != _revision) return state.valueOrNull ?? const [];
-    if (!ref
-        .read(detectionWindowProvider)!
-        .allows(ref.read(activeRollcallClockProvider)())) {
+    final window =
+        ref.read(detectionWindowProvider) ??
+        await DetectionWindowStore.read(
+          uid: arg ?? _boundOwnerUserId,
+          ownerId: _boundOwnerUserId,
+        );
+    if (revision != _revision) return state.valueOrNull ?? const [];
+    if (!window.allows(ref.read(activeRollcallClockProvider)())) {
       lastUpdatedAt = disk?.fetchedAt;
       return _retainNumberCodes(cached.isNotEmpty ? cached : previous);
     }
@@ -369,11 +375,17 @@ class ActiveRollcallsNotifier
     final beforeLoad = _revision;
     await ref.read(detectionWindowProvider.notifier).ready;
     if (beforeLoad != _revision) return;
-    if (!manual &&
-        !ref
-            .read(detectionWindowProvider)!
-            .allows(ref.read(activeRollcallClockProvider)())) {
-      return;
+    if (!manual) {
+      final window =
+          ref.read(detectionWindowProvider) ??
+          await DetectionWindowStore.read(
+            uid: arg ?? _boundOwnerUserId,
+            ownerId: _boundOwnerUserId,
+          );
+      if (beforeLoad != _revision) return;
+      if (!window.allows(ref.read(activeRollcallClockProvider)())) {
+        return;
+      }
     }
     final revision = ++_revision;
     _requestToken?.cancel('刷新已替换');

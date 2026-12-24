@@ -160,45 +160,59 @@ class AppTextLink extends StatelessWidget {
     this.icon = AppIcons.right,
     this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     this.textStyle,
+    this.foregroundColor,
+    this.hoverColor,
   });
   final String label;
   final VoidCallback onPressed;
   final IconData? icon;
   final EdgeInsetsGeometry padding;
   final TextStyle? textStyle;
+  final Color? foregroundColor;
+  final Color? hoverColor;
   @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: onPressed,
-    style:
-        TextButton.styleFrom(
-          minimumSize: Size(0, AppMobileUi.useTouchChrome(context) ? 44 : 32),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: padding,
-        ).copyWith(
-          backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
-          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-          side: const WidgetStatePropertyAll(BorderSide.none),
-          foregroundColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                states.contains(WidgetState.hovered) ||
-                    states.contains(WidgetState.focused)
-                ? AppPalette.of(context).primary
-                : AppPalette.of(context).muted,
-          ),
-          textStyle: WidgetStatePropertyAll(
-            (textStyle ?? AppTypography.caption).copyWith(
-              decoration: TextDecoration.none,
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final customColor = foregroundColor ?? textStyle?.color;
+    final idleColor = customColor ?? p.muted;
+    final activeColor =
+        hoverColor ??
+        (customColor != null
+            ? (Color.lerp(customColor, Colors.white, 0.25) ?? customColor)
+            : p.primary);
+    return TextButton(
+      onPressed: onPressed,
+      style:
+          TextButton.styleFrom(
+            minimumSize: Size(0, AppMobileUi.useTouchChrome(context) ? 44 : 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: padding,
+          ).copyWith(
+            backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            side: const WidgetStatePropertyAll(BorderSide.none),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) =>
+                  states.contains(WidgetState.hovered) ||
+                      states.contains(WidgetState.focused)
+                  ? activeColor
+                  : idleColor,
+            ),
+            textStyle: WidgetStatePropertyAll(
+              (textStyle ?? AppTypography.caption).copyWith(
+                decoration: TextDecoration.none,
+              ),
             ),
           ),
-        ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(label),
-        if (icon != null) ...[const SizedBox(width: 4), Icon(icon, size: 14)],
-      ],
-    ),
-  );
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label),
+          if (icon != null) ...[const SizedBox(width: 4), Icon(icon, size: 14)],
+        ],
+      ),
+    );
+  }
 }
 
 /// The same identity keeps its letter and color across account surfaces.

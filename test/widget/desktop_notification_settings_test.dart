@@ -333,7 +333,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('提醒已实测'), findsNothing);
-        expect(find.text('允许本应用通知'), findsOneWidget);
+        expect(find.text('允许本应用通知'), findsAtLeastNWidgets(1));
+        expect(find.widgetWithText(AppButton, '允许本应用通知'), findsOneWidget);
         if (Platform.environment['CAPTURE_MONITOR_UI'] == '1') {
           await tester.runAsync(() async {
             final image =

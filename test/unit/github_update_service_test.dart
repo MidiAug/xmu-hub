@@ -98,6 +98,12 @@ void main() {
         AppVersion.parse('0.2.0+4').compareTo(AppVersion.parse('0.2.0+3')),
         greaterThan(0),
       );
+      expect(AppVersion.parse('1.0.1+0').build, 0);
+      expect(AppVersion.parse('1.0.1').build, 0);
+      expect(
+        AppVersion.parse('1.0.1+0').compareTo(AppVersion.parse('1.0.1')),
+        0,
+      );
       for (final value in ['v0.2.0', '0.2.0-beta', '../0.2.0', '0.02.0']) {
         expect(() => AppVersion.parse(value), throwsA(isA<UpdateException>()));
       }

@@ -1,25 +1,83 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>账号与数据说明｜厦大签到第三方开源项目</title><meta name="description" content="了解 MidiAug 独立维护的厦大签到网站与客户端的数据边界、学校登录、设备凭据存储、协助身份、更新下载和问题反馈。">
-<link rel="canonical" href="https://midiaug.github.io/xmu-rollcall/privacy.html">
+<title>账号与数据说明｜鹭汐第三方开源校园助手</title><meta name="description" content="了解 MidiAug 独立维护的鹭汐网站与客户端的数据边界、统一身份认证直连机制、本机安全凭据存储、更新校验和问题反馈规范。">
+<link rel="canonical" href="https://midiaug.github.io/xmu-hub/privacy.html">
 <meta property="og:type" content="website"><meta property="og:locale" content="zh_CN">
-<meta property="og:title" content="账号与数据说明｜厦大签到第三方开源项目">
-<meta property="og:description" content="了解 MidiAug 独立维护的厦大签到网站与客户端的数据边界、学校登录、设备凭据存储、协助身份、更新下载和问题反馈。">
-<meta property="og:url" content="https://midiaug.github.io/xmu-rollcall/privacy.html">
-<meta property="og:image" content="https://midiaug.github.io/xmu-rollcall/assets/windows-rollcall.png">
+<meta property="og:title" content="账号与数据说明｜鹭汐第三方开源校园助手">
+<meta property="og:description" content="了解 MidiAug 独立维护的鹭汐网站与客户端的数据边界、统一身份认证直连机制、本机安全凭据存储、更新校验和问题反馈规范。">
+<meta property="og:url" content="https://midiaug.github.io/xmu-hub/privacy.html">
+<meta property="og:image" content="https://midiaug.github.io/xmu-hub/assets/windows-rollcall.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffffff"><link rel="icon" href="assets/app_icon.png">
-<link rel="stylesheet" href="assets/style.css"></head><body>
+<link rel="stylesheet" href="assets/style.css"><script src="assets/motion.js" defer></script></head><body>
 <a class="skip" href="#main">跳到正文</a>
-<header><div class="nav wrap"><a class="brand" href="index.html"><img src="assets/app_icon.png" width="32" height="32" alt="">厦大签到</a><nav aria-label="主导航"><a href="index.html">概览</a><a href="install.html">安装</a><a href="faq.html">常见问题</a><a class="nav-source" href="https://github.com/MidiAug/xmu-rollcall">GitHub</a></nav></div></header>
+<header><div class="nav wrap"><a class="brand" href="index.html"><img src="assets/app_icon.png" width="32" height="32" alt="">鹭汐</a><nav aria-label="主导航"><a href="index.html">概览</a><a href="install.html">安装</a><a href="faq.html">常见问题</a><a class="nav-source" href="https://github.com/MidiAug/xmu-hub">GitHub</a></nav></div></header>
 <div class="identity-bar">MidiAug 第三方开源项目，非学校官方应用。<a href="privacy.html">账号与数据说明</a></div>
-<main id="main"><article class="article"><p class="eyebrow">账号与数据说明</p><h1>知道数据去哪，<br>再决定使用。</h1><p class="lead">厦大签到是 MidiAug 独立维护的第三方开源项目，与厦门大学及 TronClass 官方无隶属关系。以下区分介绍网站与已安装客户端。</p>
-<section><h2>这个网站做什么？</h2><p>本站提供功能介绍、界面预览和安装指引，不提供校园账号登录、密码输入、凭证上传或在线签到。本站没有配置统计脚本、广告、外部字体服务或业务追踪 Cookie，正文无需 JavaScript 即可阅读。</p><p>网站由 GitHub Pages 托管。访问会向托管服务发送正常的网络请求，相关基础设施数据处理适用 <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub 隐私声明</a>。打开 GitHub 发布页、源码或 Issues 后，进入的是 GitHub 服务。</p></section>
-<section><h2>客户端怎样登录？</h2><p>客户端使用学校统一身份认证账号，连接学校认证与畅课服务完成登录和业务访问。可在<a href="https://github.com/MidiAug/xmu-rollcall">源代码</a>中核对实现；本项目不代表学校提供认证服务。请仅在确认来源的客户端内操作，不在介绍网站或反馈区输入校园密码。</p><p>账号凭据和令牌使用设备上的系统安全存储，课程、作业、成绩等业务缓存保存在本机。业务缓存与凭据分别管理，请妥善保管设备。</p></section>
-<section><h2>多身份、缓存与退出登录</h2><p>主账号与各协助身份使用独立会话、缓存和检测配置。协助功能可能主动导入、导出身份凭证包，只应在双方知情同意的可信设备之间使用，不要公开分享或上传到 Issues、聊天群或网页。</p><p>退出登录会清除主号凭据，课程等缓存默认保留。共用或转交设备前，请同时检查协助身份和本机数据，在应用“我的 → 数据与诊断”等对应入口管理缓存与账号；转交设备前可分别清理。</p></section>
-<section><h2>位置、相机与校园网页</h2><p>雷达签到涉及课程位置，二维码识别可能使用相机或桌面图像；提交的信息用于学校畅课业务。请核对权限和位置，确认提交影响。校园地图使用公开地图瓦片，并在本机按需缓存已浏览内容。</p><p>Windows 可通过隔离的内置网页或系统浏览器打开校园网站，目标网站有各自的数据处理规则。各网站按自身规则处理登录状态。</p></section>
-<section><h2>更新与下载</h2><p>应用从项目 GitHub 正式发布读取公开更新信息和安装包，核对文件大小及 SHA-256；检查和下载安装包不需要校园账号。Windows 发现更新后可后台下载并校验，安装仍需确认。主动选择下载加速线路时，第三方节点会参与公开安装包传输；校验清单来自 GitHub。</p><p>Android 使用项目固定签名；Windows 当前没有 Authenticode 发布者签名。来源或安全提示无法确认时，请暂停安装并反馈。</p></section>
-<section><h2>怎样反馈而不泄露信息？</h2><p>在 <a href="https://github.com/MidiAug/xmu-rollcall/issues">GitHub Issues</a> 提供系统和应用版本、操作步骤及脱敏截图。导出诊断日志后先检查内容，不要提交密码、Cookie、Token、身份凭证包或他人的个人数据。维护者资料见 <a href="https://github.com/MidiAug">MidiAug GitHub 主页</a>。</p><p>此说明随项目功能与数据处理方式同步更新。</p></section></article>
+<main id="main"><article class="article">
+  <p class="eyebrow eyebrow-pill">账号与数据说明</p>
+  <h1>知道数据去哪，<br>再决定使用。</h1>
+  <p class="lead">鹭汐（<code>xmu-hub</code>）是 <a href="https://github.com/MidiAug">MidiAug</a> 独立维护的第三方开源校园助手，与厦门大学及畅课（TronClass）官方无隶属关系。以下明确区分本介绍网站与本地客户端的数据边界。</p>
+
+  <ul class="jump-nav" aria-label="本页目录">
+    <li><a href="#site">本网站边界</a></li>
+    <li><a href="#direct">客户端直连机制</a></li>
+    <li><a href="#storage">安全存储与清理</a></li>
+    <li><a href="#permissions">权限与公开服务</a></li>
+    <li><a href="#updates">更新与静态公告</a></li>
+    <li><a href="#reporting">脱敏与安全反馈</a></li>
+  </ul>
+
+  <section id="site">
+    <h2>这个网站做什么？</h2>
+    <p>本站仅提供鹭汐的功能概览、界面预览、常见问题与安装校验指引，<strong>不提供</strong>任何校园账号登录、密码输入、凭证上传或代理接口。本站不嵌入任何第三方统计分析脚本、广告追踪器或外部字体请求，纯静态 HTML 与 CSS 无需 JavaScript 即可完整阅读。</p>
+    <p>网站托管于 GitHub Pages，基础 HTTP 访问日志适用 <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub 隐私声明</a>。</p>
+  </section>
+
+  <section id="direct">
+    <h2>客户端如何连接学校系统？</h2>
+    <p>已安装的鹭汐客户端在你的手机或电脑本地，直接向厦门大学统一身份认证（IDS）、畅课（TronClass）、本研教务、校园卡、宿舍电费、智慧后勤、厦大教室、财务缴费（<code>cwcxsjf.xmu.edu.cn</code>）、学工平台（<code>xmuxg.xmu.edu.cn</code>）及研究生助教管理等学校官方域名发起请求，<strong>不存在任何开发者私设的账号中转后端</strong>。</p>
+    <p>全部网络协议适配、缓存策略与凭据读写代码均在 <a href="https://github.com/MidiAug/xmu-hub">GitHub 源码仓库</a>公开可审计。</p>
+  </section>
+
+  <section id="storage">
+    <h2>凭据保护、多身份隔离与数据清理</h2>
+    <dl>
+      <div>
+        <dt>操作系统原生安全存储</dt>
+        <dd>账号密码、会话令牌及可选的 GitHub 访问令牌仅加密保存在 Android Keystore 或 Windows Credential Manager 中，绝不写入应用日志、配置文件或任何外部服务。</dd>
+      </div>
+      <div>
+        <dt>按账号隔离的本机业务缓存</dt>
+        <dd>课表、作业、课件目录、成绩、考试、校园卡、后勤与通知等只读缓存按账号严格隔离存于本机应用目录，支持弱网与断网查阅；主账号与协助身份互不混用会话与缓存。</dd>
+      </div>
+      <div>
+        <dt>退出登录与共用设备清理</dt>
+        <dd>退出登录会立即终止当前账号在途同步并清除安全存储中的凭据。在共用电脑或转交设备前，建议同时前往应用内「我的 → 数据与诊断」清理本机业务缓存与运行日志。</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section id="permissions">
+    <h2>位置、相机、公开资源与内置网页</h2>
+    <ul>
+      <li><strong>位置与相机权限</strong>：雷达位置确认与校园地图定位仅在你主动进入对应功能时按系统授权读取；二维码签到与教室码识别仅在扫码时调用相机或桌面画面识别。</li>
+      <li><strong>校院公开通知与地图瓦片</strong>：校内通知直接解析学校与学院公开网页；三校区地图使用公开地图瓦片并在本机按需短期缓存（7 天有界缓存）。</li>
+      <li><strong>开源学习资料库与可选 GitHub 授权</strong>：默认直接访问 GitHub 公开 API 或你自选的公开镜像前缀。若选择绑定 GitHub 账号（支持 PKCE 授权或手动 Token），令牌仅存于本机安全存储且仅用于访问 <code>api.github.com</code>。</li>
+      <li><strong>Windows 内置网页</strong>：桌面端可选择在按账号身份隔离的内置 WebView2 或系统默认浏览器中打开校内业务网页，目标网站按各自规则管理会话，不向第三方外传令牌。</li>
+    </ul>
+  </section>
+
+  <section id="updates">
+    <h2>应用内更新与无服务器公告</h2>
+    <p><strong>应用更新</strong>：客户端从 <code>MidiAug/xmu-hub</code> 的 GitHub 公开 Release 读取版本清单，请求不携带任何校园账号信息。所有安装包在启动安装前均严格校验文件大小与 SHA-256 摘要；当你主动切换 GitHub 下载加速节点时，加速节点仅转发公开安装包字节流，版本清单与哈希基准始终以 GitHub 官方返回为准。</p>
+    <p><strong>无服务器公告</strong>：应用公告基于本仓库静态文件 <code>site/announcements.json</code>，通过公开只读 CDN 降级拉取并按 ETag 与版本号本地去重，不上传任何设备标识或账号信息。</p>
+  </section>
+
+  <section id="reporting">
+    <h2>安全反馈与脱敏原则</h2>
+    <p>前往 <a href="https://github.com/MidiAug/xmu-hub/issues">GitHub Issues</a> 反馈问题时，请附上系统版本、应用版本号及脱敏截图。应用导出的诊断日志包已默认过滤密码、Cookie 与访问令牌，上传前仍建议自行核对，切勿公开任何个人敏感凭据。维护者主页：<a href="https://github.com/MidiAug">MidiAug</a>。</p>
+  </section>
+</article>
 </main>
-<footer><div class="wrap"><div class="footer-inner"><span>厦大签到 / xmu-rollcall</span><div class="footer-links"><a href="privacy.html">账号与数据</a><a href="https://github.com/MidiAug/xmu-rollcall/blob/main/LICENSE">MIT 许可</a><a href="https://github.com/MidiAug/xmu-rollcall/issues">反馈问题</a></div></div><p class="footer-note">由 <a href="https://github.com/MidiAug">MidiAug</a> 独立维护，与厦门大学及 TronClass 官方无隶属关系。本站不提供校园账号登录或凭证上传。请遵守学校规定。</p></div></footer>
+<footer><div class="wrap"><div class="footer-inner"><span>鹭汐 / xmu-hub</span><div class="footer-links"><a href="privacy.html">账号与数据</a><a href="https://github.com/MidiAug/xmu-hub/blob/main/LICENSE">AGPL-3.0 许可</a><a href="https://github.com/MidiAug/xmu-hub/issues">反馈问题</a></div></div><p class="footer-note">由 <a href="https://github.com/MidiAug">MidiAug</a> 独立维护，与厦门大学及 TronClass 官方无隶属关系。本站不提供校园账号登录或凭证上传。请遵守学校规定。</p></div></footer>
 </body></html>

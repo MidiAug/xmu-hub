@@ -42,6 +42,50 @@ class _SessionService extends Fake implements AssistService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
+    'profile refresh keeps grading pages until owner changes or signs out',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final fixture = await TaHttpFixture().repository();
+      addTearDown(fixture.dispose);
+      final auth = _Auth();
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith((ref) => auth),
+          assistControllerProvider.overrideWith(
+            (ref) => AssistController(ref, bootstrap: false),
+          ),
+          homeworkRepositoryProvider.overrideWithValue(
+            HomeworkRepository(http: fixture.http),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(taRepositoryProvider, (_, _) {});
+      final first = await container.read(taRepositoryProvider.future);
+      final page = first.fork();
+      final initial = container.read(authControllerProvider);
+      auth.loginAs(11);
+      expect(container.read(authControllerProvider), isNot(same(initial)));
+      expect(await container.read(taRepositoryProvider.future), same(first));
+      expect(first.active, isTrue);
+      expect(page.active, isTrue);
+
+      auth.loginAs(33);
+      final next = await container.read(taRepositoryProvider.future);
+      expect(next, isNot(same(first)));
+      expect(first.active, isFalse);
+      expect(page.active, isFalse);
+      final nextPage = next.fork();
+      auth.logout();
+      await expectLater(
+        container.read(taRepositoryProvider.future),
+        throwsStateError,
+      );
+      expect(next.active, isFalse);
+      expect(nextPage.active, isFalse);
+    },
+  );
+  test(
     'real grading provider binds selected account client and cancels descendants on switch/logout',
     () async {
       SharedPreferences.setMockInitialValues({});

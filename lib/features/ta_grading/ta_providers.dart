@@ -27,7 +27,9 @@ final taCsvReaderProvider = Provider<Future<String?> Function()>(
 final taRepositoryProvider = FutureProvider.autoDispose<TaGradingRepository>((
   ref,
 ) async {
-  final auth = ref.watch(authControllerProvider);
+  final (signedIn, ownerId) = ref.watch(
+    authControllerProvider.select((s) => (s.isSignedIn, s.profile?.id)),
+  );
   final scope = ref.watch(selectedRollcallAccountProvider);
   final http = ref.watch(homeworkRepositoryProvider).http;
   var alive = true;
@@ -36,8 +38,8 @@ final taRepositoryProvider = FutureProvider.autoDispose<TaGradingRepository>((
     alive = false;
     repository?.dispose();
   });
-  final userId = scope ?? auth.profile?.id;
-  if (!auth.isSignedIn || userId == null || userId <= 0) {
+  final userId = scope ?? ownerId;
+  if (!signedIn || userId == null || userId <= 0) {
     throw StateError('请先登录');
   }
   // Local mirrors must not wait for assisted-account authentication.

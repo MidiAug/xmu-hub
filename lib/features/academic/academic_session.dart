@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:xmu_hub/core/identity/academic_credential_gate.dart';
 import 'package:xmu_hub/core/identity/account_credential_keys.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
 import 'package:xmu_hub/core/logging/log_redactor.dart';
@@ -21,17 +22,6 @@ class AcademicSessionRequired implements Exception {
 
 class AcademicLoginRequired extends FormatException {
   const AcademicLoginRequired([super.message = '请重新登录账号以连接教务课表']);
-}
-
-class _AccountWriter {
-  int generation = 0;
-  Future<void> _tail = Future.value();
-
-  Future<void> run(Future<void> Function() action) {
-    final result = _tail.then((_) => action());
-    _tail = result.catchError((Object _) {});
-    return result;
-  }
 }
 
 typedef _CookieKey = (String, String?, String);
@@ -61,15 +51,8 @@ class AcademicSession {
   static final ids = Uri.parse('https://ids.xmu.edu.cn');
   static String credentialKey(int uid) => academicCredentialKey(uid);
 
-  static final _writers = Expando<Map<int, _AccountWriter>>();
-  static _AccountWriter _writer(SecureStore store, int uid) =>
-      (_writers[store] ??= {}).putIfAbsent(uid, _AccountWriter.new);
-
-  static Future<void> deleteCredentials(SecureStore store, int uid) {
-    final writer = _writer(store, uid);
-    writer.generation++;
-    return writer.run(() => store.delete(credentialKey(uid)));
-  }
+  static Future<void> deleteCredentials(SecureStore store, int uid) =>
+      AcademicCredentialGate.deleteCredentials(store, uid);
 
   int? _generation;
   final _baseline = <String, Map<_CookieKey, Cookie>>{};
@@ -217,7 +200,7 @@ class AcademicSession {
     String? password,
   }) async {
     _boundUid = uid;
-    _generation = _writer(store, uid).generation;
+    _generation = AcademicCredentialGate.forAccount(store, uid).generation;
     _baseline.clear();
     final raw = await store.read(credentialKey(uid));
     if (raw != null) {
@@ -261,14 +244,14 @@ class AcademicSession {
       await open(app);
     }
     if (!await _identityCurrent(uid) ||
-        _generation != _writer(store, uid).generation) {
+        _generation != AcademicCredentialGate.forAccount(store, uid).generation) {
       throw AccountSwitchedException();
     }
     await CampusSsoCookiePool.captureFromJar(jar, uid: uid, username: username);
   }
 
   Future<void> persist(int uid) {
-    final writer = _writer(store, uid);
+    final writer = AcademicCredentialGate.forAccount(store, uid);
     final generation = _generation ??= writer.generation;
     bool valid() =>
         generation == writer.generation &&

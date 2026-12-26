@@ -2,7 +2,14 @@ import 'package:xmu_hub/core/identity/user_profile.dart';
 
 export 'package:xmu_hub/core/identity/user_profile.dart';
 
-enum AuthStatus { unknown, signedOut, signedIn, loading, restoreFailed }
+enum AuthStatus {
+  unknown,
+  signedOut,
+  signedIn,
+  loading,
+  restoreFailed,
+  signOutFailed,
+}
 
 class AuthState {
   const AuthState({required this.status, this.profile, this.errorMessage});

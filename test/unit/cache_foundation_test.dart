@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/core/cache/cache_invalidation.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/cache/course_schedule_store.dart';
 import 'package:xmu_hub/core/cache/feature_session_cache.dart';
 import 'package:xmu_hub/core/cache/remote_course_cache.dart';
 import 'package:xmu_hub/core/storage/json_disk_cache.dart';
@@ -106,6 +107,26 @@ void main() {
     },
   );
 
+  test('manual course meetings survive repeated remote cache resets', () async {
+    SharedPreferences.setMockInitialValues({});
+    const meeting = CourseMeeting(
+      weekday: 2,
+      first: 3,
+      last: 4,
+      startMinutes: 600,
+      endMinutes: 700,
+      classroom: '南强楼 201',
+    );
+    await CourseScheduleStore.write(7, 'math', [meeting]);
+    final prefs = await SharedPreferences.getInstance();
+    for (var pass = 0; pass < 2; pass++) {
+      await clearRemoteCourseCache();
+      await prefs.reload();
+      final meetings = await CourseScheduleStore.read(7, 'math');
+      expect(meetings.single.toJson(), meeting.toJson());
+    }
+  });
+
   group('CacheRegistry', () {
     test('registers all remote prefixes and excludes user-entered keys', () {
       final prefixes = CacheRegistry.allRemoteDiskPrefixes;
@@ -131,9 +152,9 @@ void main() {
           'study_resources_v1_',
           'announcements_v1_',
           'campus_notices_v1_',
-          'course_schedule_v1_',
         ]),
       );
+      expect(prefixes, isNot(contains('course_schedule_v1_')));
       expect(prefixes, isNot(contains('term_start_v1_')));
       expect(prefixes, isNot(contains('local_course_meetings_')));
       expect(prefixes, isNot(contains('saved_locations_')));

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
+import 'package:xmu_hub/core/identity/academic_credential_gate.dart';
 import 'package:xmu_hub/core/identity/account_credential_keys.dart';
 import 'package:xmu_hub/core/identity/device_identity.dart';
 import 'package:xmu_hub/core/identity/user_profile.dart';
@@ -460,7 +461,7 @@ class AssistService {
     }
     await registry.disposeAssist(userId);
     await _store.delete(accountCredKey(userId));
-    await _store.delete(academicCredentialKey(userId));
+    await AcademicCredentialGate.deleteCredentials(_store, userId);
     final ownerId = int.tryParse(await _store.read(SecureStore.keyUserId) ?? '');
     if (ownerId != null) {
       await _store.delete('lecture_session_v1_${ownerId}_$userId');

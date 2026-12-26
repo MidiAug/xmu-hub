@@ -229,7 +229,7 @@ abstract final class CacheRegistry {
       domain: CacheDomain.courses,
       id: 'courses',
       label: '课程与签到记录',
-      diskKeyPrefixes: ['course_schedule_v1_'],
+      // CourseCatalogStore uses JsonDiskCache. Manual schedules are user data.
     ),
     CacheDomainDescriptor(
       domain: CacheDomain.subpageSession,

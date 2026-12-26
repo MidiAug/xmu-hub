@@ -347,7 +347,8 @@ class AuthRepository {
     await attempt(() async {
       uid = int.tryParse(await store.read(SecureStore.keyUserId) ?? '');
     });
-    await attempt(http.clearSession);
+    // Keep both lookup keys until all account-scoped deletions succeed.
+    await attempt(() => http.clearSession(retainUserId: true));
     Future<void> clearAccount(int id) async {
       await attempt(() => AcademicSession.deleteCredentials(store, id));
       if (uid != null) {
@@ -368,13 +369,13 @@ class AuthRepository {
         await attempt(() => store.delete(accountCredKey(id)));
         await clearAccount(id);
       }
-      await roster.clear();
+      if (failure == null) await roster.clear();
     });
     CampusSsoCookiePool.clear();
     for (final key in [
       SessionKey.owner.secureCookieKey,
       SecureStore.keyUserDisplayName,
-      SecureStore.keyUserId,
+      if (failure == null) SecureStore.keyUserId,
       SecureStore.keyOwnerPassword,
       SecureStore.keyGithubAccessToken,
       SecureStore.keyGithubLogin,

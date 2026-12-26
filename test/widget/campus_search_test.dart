@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/app/campus_service_routes.dart';
 import 'package:xmu_hub/core/config/app_capabilities.dart';
@@ -214,6 +215,44 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('没有找到结果，试试功能名称或关键词'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unbound service keeps modal search and shows feedback', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.light().copyWith(platform: TargetPlatform.android),
+          home: const Scaffold(),
+        ),
+      ),
+    );
+    final host = tester.element(find.byType(Scaffold));
+    unawaited(
+      Navigator.of(host).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CampusSearchPage(modal: true, hostContext: host),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('campus-search-field')),
+      '扫码签到',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('课堂签到'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CampusSearchPage), findsOneWidget);
+    expect(find.text('扫码签到'), findsOneWidget);
+    expect(find.text('暂时无法打开该功能'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

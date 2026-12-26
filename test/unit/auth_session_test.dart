@@ -25,6 +25,22 @@ import 'package:xmu_hub/features/monitor/monitor_controller.dart';
 import 'package:xmu_hub/features/schedule/academic_sync.dart';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';
 
+class _FailOnceStore extends SecureStore {
+  _FailOnceStore(this.failedKey) : super.memory();
+
+  final String failedKey;
+  bool failed = false;
+
+  @override
+  Future<void> delete(String key) async {
+    if (key == failedKey && !failed) {
+      failed = true;
+      throw StateError('temporary deletion failure');
+    }
+    await super.delete(key);
+  }
+}
+
 class _PausedStore extends SecureStore {
   _PausedStore() : super.memory();
   final writing = Completer<void>();
@@ -338,7 +354,7 @@ void main() {
 
       await auth.signOut();
       expect(repoSignOutCalls, 1);
-      expect(auth.state.status, AuthStatus.restoreFailed);
+      expect(auth.state.status, AuthStatus.signOutFailed);
       expect(auth.state.errorMessage, contains('清理未完成'));
       auth.dispose();
     },
@@ -477,6 +493,48 @@ void main() {
       dio.close();
     },
   );
+
+  for (final key in [
+    accountCredKey(202),
+    AcademicSession.credentialKey(202),
+    'lecture_session_v1_101_202',
+  ]) {
+    test(
+      'signOut preserves the roster for retry after failing to delete $key',
+      () async {
+        final store = _FailOnceStore(key);
+        await store.write(SecureStore.keyUserId, '101');
+        await store.write(SecureStore.keyOwnerPassword, 'owner');
+        await store.write(key, 'assist');
+        final roster = AssistIdentityStore(store);
+        await roster.upsert(
+          const AssistIdentity(
+            userId: 202,
+            displayName: 'Assist',
+            kind: AssistCredentialKind.account,
+          ),
+        );
+        final http = TronHttpClient(store: store, cookieJar: CookieJar());
+        final auth = AuthController(AuthRepository(http: http, store: store));
+        addTearDown(auth.dispose);
+        addTearDown(http.dio.close);
+
+        await auth.signOut();
+        expect(auth.state.status, AuthStatus.signOutFailed);
+        expect((await roster.list()).single.userId, 202);
+        expect(await store.read(key), 'assist');
+        expect(await store.read(SecureStore.keyOwnerPassword), isNull);
+
+        await auth.signOut();
+        expect(auth.state.status, AuthStatus.signedOut);
+        expect(auth.state.errorMessage, isNull);
+        expect(auth.state.profile, isNull);
+        expect(await store.read(AssistIdentityStore.rosterKey), isNull);
+        expect(await store.read(SecureStore.keyUserId), isNull);
+        expect(await store.read(key), isNull);
+      },
+    );
+  }
 
   test(
     'AuthRepository.signOut purges assist roster, credentials, cookies, and GitHub tokens',

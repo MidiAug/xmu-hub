@@ -172,14 +172,15 @@ class TronHttpClient {
     return encodeCookies(cookies);
   }
 
-  Future<void> clearSession() async {
+  Future<void> clearSession({bool retainUserId = false}) async {
     await init();
     _cancelSessionRequests();
     await _queueCookiePersistence(() async {
       await _jar!.deleteAll();
       final keys = <String>[sessionKey.secureCookieKey];
       if (sessionKey.isOwner) {
-        keys.addAll([SecureStore.keyUserDisplayName, SecureStore.keyUserId]);
+        keys.add(SecureStore.keyUserDisplayName);
+        if (!retainUserId) keys.add(SecureStore.keyUserId);
       }
       await store.deleteAll(keys);
       _persistedCookies = null;

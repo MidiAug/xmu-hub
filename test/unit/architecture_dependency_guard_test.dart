@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 // Paths are relative to lib/. Delete entries as dependencies are removed.
 // Keep individual cycle edges frozen so a new shortcut inside an SCC fails too.
 const _coreFeatures = <String>{};
+const _coreApp = <String>{};
+const _corePlatform = <String>{};
 
 const _platformFeatures = {
   'platform/android_monitor_task.dart -> features/location/course_radar_store.dart',
@@ -195,6 +197,8 @@ void main() {
   final modules = _modules(files);
   for (final (from, to, allowed) in [
     ('core', 'features', _coreFeatures),
+    ('core', 'app', _coreApp),
+    ('core', 'platform', _corePlatform),
     ('platform', 'features', _platformFeatures),
     ('platform', 'app', _platformApp),
   ]) {
@@ -254,7 +258,7 @@ void main() {
         return _loop(files, sides.first, sides.last);
       },
     );
-    expect(cycles.length, lessThanOrEqualTo(4));
+    expect(cycles, isEmpty);
   });
 
   test('scan conditional URIs, exports and parts without phantom edges', () {

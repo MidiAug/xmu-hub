@@ -38,11 +38,11 @@ Future<void> clearRemoteCourseData(WidgetRef ref) async {
       .emit(CacheInvalidationEvent.explicitClearAll());
   registry.run(SessionLifecyclePhase.preClear, container);
   await clearing;
-  if (!ref.context.mounted) return;
-  ref
+  // The settings page can close while deletion is in flight.
+  container
       .read(cacheInvalidationBusProvider)
       .emit(CacheInvalidationEvent.explicitClearAll());
-  ref.read(cacheTelemetryProvider).reset();
+  container.read(cacheTelemetryProvider).reset();
   registry.run(SessionLifecyclePhase.postClear, container);
 }
 

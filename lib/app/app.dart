@@ -322,7 +322,8 @@ class _BootstrapAuthState extends ConsumerState<_BootstrapAuth> {
         auth.status == AuthStatus.loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (auth.status == AuthStatus.restoreFailed) {
+    final signOutFailed = auth.status == AuthStatus.signOutFailed;
+    if (signOutFailed || auth.status == AuthStatus.restoreFailed) {
       final p = AppPalette.of(context);
       return Scaffold(
         backgroundColor: p.pageBackground(context),
@@ -352,13 +353,16 @@ class _BootstrapAuthState extends ConsumerState<_BootstrapAuth> {
                       ),
                       const SizedBox(height: AppSpace.md),
                       Text(
-                        '暂时无法恢复登录',
+                        signOutFailed ? '暂时无法退出账号' : '暂时无法恢复登录',
                         textAlign: TextAlign.center,
                         style: AppTypography.cardTitle.copyWith(color: p.ink),
                       ),
                       const SizedBox(height: AppSpace.xs),
                       Text(
-                        auth.errorMessage ?? '请检查网络连接后重试，或重新登录账号',
+                        auth.errorMessage ??
+                            (signOutFailed
+                                ? '请重试退出以清除本机登录凭据'
+                                : '请检查网络连接后重试，或重新登录账号'),
                         textAlign: TextAlign.center,
                         style: AppTypography.body.copyWith(
                           color: p.muted,
@@ -369,21 +373,27 @@ class _BootstrapAuthState extends ConsumerState<_BootstrapAuth> {
                       SizedBox(
                         width: double.infinity,
                         child: AppButton(
-                          label: '重新连接',
-                          onPressed: () => ref
-                              .read(authControllerProvider.notifier)
-                              .bootstrap(),
+                          label: signOutFailed ? '重试退出' : '重新连接',
+                          onPressed: signOutFailed
+                              ? () => ref
+                                    .read(authControllerProvider.notifier)
+                                    .signOut()
+                              : () => ref
+                                    .read(authControllerProvider.notifier)
+                                    .bootstrap(),
                         ),
                       ),
-                      const SizedBox(height: AppSpace.sm),
-                      SizedBox(
-                        width: double.infinity,
-                        child: AppButton(
-                          label: '重新登录',
-                          kind: AppButtonKind.secondary,
-                          onPressed: () => showLoginDialog(context),
+                      if (!signOutFailed) ...[
+                        const SizedBox(height: AppSpace.sm),
+                        SizedBox(
+                          width: double.infinity,
+                          child: AppButton(
+                            label: '重新登录',
+                            kind: AppButtonKind.secondary,
+                            onPressed: () => showLoginDialog(context),
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),

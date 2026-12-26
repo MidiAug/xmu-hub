@@ -55,29 +55,20 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
   }
 
   Future<void> _open(ServiceDescriptor entry, {bool help = false}) async {
+    if (entry.url == null) {
+      if (entry.action case final action?) {
+        _openService(action, help: help ? entry : null);
+      }
+      return;
+    }
+    final url = Uri.parse(entry.url!);
     FocusScope.of(context).unfocus();
     final target = widget.modal ? (widget.hostContext ?? context) : context;
+    if (!target.mounted) return;
     if (widget.modal) {
       Navigator.of(context).pop();
     }
-    if (!target.mounted) return;
-    if (entry.url != null) {
-      await openCampusWebsite(
-        target,
-        title: entry.title,
-        url: Uri.parse(entry.url!),
-      );
-    } else if (entry.action case final action?) {
-      final buildPage = ref.read(campusServiceBuilderProvider);
-      unawaited(
-        AppPageRoutes.push(
-          target,
-          help
-              ? _FeatureHelpPage(entry: entry, open: () => buildPage(action))
-              : buildPage(action),
-        ),
-      );
-    }
+    await openCampusWebsite(target, title: entry.title, url: url);
   }
 
   void _openPersonal(CampusServiceAction action, int? owner, int? scope) {
@@ -85,13 +76,31 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
         ref.read(selectedRollcallAccountProvider) != scope) {
       return;
     }
-    FocusScope.of(context).unfocus();
+    _openService(action);
+  }
+
+  void _openService(CampusServiceAction action, {ServiceDescriptor? help}) {
     final target = widget.modal ? (widget.hostContext ?? context) : context;
+    if (!target.mounted) return;
+    final Widget page;
+    try {
+      page = ref.read(campusServiceBuilderProvider)(action);
+    } on StateError {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('暂时无法打开该功能')));
+      return;
+    }
+    FocusScope.of(context).unfocus();
     if (widget.modal) {
       Navigator.of(context).pop();
     }
-    if (!target.mounted) return;
-    AppPageRoutes.push(target, ref.read(campusServiceBuilderProvider)(action));
+    unawaited(
+      AppPageRoutes.push(
+        target,
+        help == null ? page : _FeatureHelpPage(entry: help, page: page),
+      ),
+    );
   }
 
   @override
@@ -530,8 +539,8 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
 }
 
 class _FeatureHelpPage extends StatelessWidget {
-  const _FeatureHelpPage({required this.entry, required this.open});
-  final Widget Function() open;
+  const _FeatureHelpPage({required this.entry, required this.page});
+  final Widget page;
   final ServiceDescriptor entry;
   @override
   Widget build(BuildContext context) {
@@ -564,7 +573,7 @@ class _FeatureHelpPage extends StatelessWidget {
             const SizedBox(height: AppSpace.lg),
             AppButton(
               label: '打开功能',
-              onPressed: () => AppPageRoutes.push(context, open()),
+              onPressed: () => AppPageRoutes.push(context, page),
             ),
           ],
         ),

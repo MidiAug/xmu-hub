@@ -409,7 +409,7 @@ class AuthController extends StateNotifier<AuthState> {
     if (mounted && generation == _generation) {
       state = failed
           ? const AuthState(
-              status: AuthStatus.restoreFailed,
+              status: AuthStatus.signOutFailed,
               errorMessage: '退出清理未完成，请重试退出',
             )
           : const AuthState(status: AuthStatus.signedOut);

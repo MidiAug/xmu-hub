@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/core/identity/account_credential_keys.dart';
+import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/network/tron_http_client.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
 import 'package:xmu_hub/core/session/assist_identity_store.dart';
@@ -9,10 +13,63 @@ import 'package:xmu_hub/core/session/session_credential.dart';
 import 'package:xmu_hub/core/session/session_credential_crypto.dart';
 import 'package:xmu_hub/core/session/session_key.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
-import 'package:cookie_jar/cookie_jar.dart';
+import 'package:xmu_hub/features/academic/academic_session.dart';
+
+class _PausedAcademicStore extends SecureStore {
+  _PausedAcademicStore() : super.memory();
+
+  final writing = Completer<void>();
+  final resume = Completer<void>();
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (key == academicCredentialKey(8) && !writing.isCompleted) {
+      writing.complete();
+      await resume.future;
+    }
+    await super.write(key, value);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'removeIdentity drains academic writes and revokes the old session',
+    () async {
+      final store = _PausedAcademicStore();
+      final service = AssistService(
+        store: store,
+        registry: SessionClientRegistry(store: store),
+      );
+      await AssistIdentityStore(store).upsert(
+        const AssistIdentity(
+          userId: 8,
+          displayName: 'Assist',
+          kind: AssistCredentialKind.account,
+        ),
+      );
+      final session = AcademicSession(store: store)
+        ..identityGuard = () async => true;
+      addTearDown(session.close);
+      await session.jar.saveFromResponse(AcademicSession.jw, [
+        Cookie('jw', 'old'),
+      ]);
+      final writing = session.persist(8);
+      await store.writing.future;
+      final removing = service.removeIdentity(8);
+      await pumpEventQueue();
+      store.resume.complete();
+      await Future.wait([writing, removing]);
+
+      expect(await store.read(academicCredentialKey(8)), isNull);
+      await expectLater(
+        session.persist(8),
+        throwsA(isA<AccountSwitchedException>()),
+      );
+      expect(await store.read(academicCredentialKey(8)), isNull);
+    },
+  );
 
   group('AssistIdentityStore', () {
     test('upsert and remove persist metadata', () async {

@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/app/academic_initialization.dart';
 import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
-import 'package:xmu_hub/features/academic/academic_student_profile.dart';
 import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
@@ -682,11 +681,26 @@ final startupPrewarmProvider = Provider<StartupPrewarmCoordinator>((ref) {
             StartupPrewarmStep(
               name: 'exams',
               shouldRun: () async {
-                final raw = await ref
-                    .read(secureStoreProvider)
-                    .read(academicStudentProfileKey(activeUid));
-                final profile = decodeAcademicStudentProfile(raw);
-                return profile?.isGraduate != true;
+                try {
+                  final raw = await ref
+                      .read(secureStoreProvider)
+                      .read(academicStudentProfileKey(activeUid));
+                  if (raw == null || raw.isEmpty) return true;
+                  final profile = AcademicStudentProfile.fromJson(
+                    jsonDecode(raw) as Map<String, dynamic>,
+                  );
+                  final label =
+                      '${profile.educationLevel} ${profile.studentCategory}'
+                          .toLowerCase();
+                  final isGraduate =
+                      label.contains('研') ||
+                      label.contains('硕') ||
+                      label.contains('博') ||
+                      label.contains('graduate');
+                  return !isGraduate;
+                } catch (_) {
+                  return true;
+                }
               },
               skipReason: 'graduate_no_undergrad_exams',
               run: () => _prewarmExams(

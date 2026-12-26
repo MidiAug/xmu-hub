@@ -27,14 +27,15 @@ import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/auth_models.dart';
 import 'package:xmu_hub/features/auth/auth_repository.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/features/campus/study_hub_page.dart';
 import 'package:xmu_hub/features/campus/today_home_page.dart';
 import 'package:xmu_hub/features/campus_card/campus_card_providers.dart';
 import 'package:xmu_hub/features/campus_card/electricity_provider.dart';
 import 'package:xmu_hub/features/grades/gpa_page.dart';
 import 'package:xmu_hub/features/grades/grade_models.dart';
 import 'package:xmu_hub/features/grades/grade_providers.dart';
+import 'package:xmu_hub/features/homework/homework_badge.dart';
 import 'package:xmu_hub/features/homework/homework_cache.dart';
-import 'package:xmu_hub/features/homework/homework_hub_page.dart';
 import 'package:xmu_hub/features/homework/homework_models.dart';
 import 'package:xmu_hub/features/homework/homework_overview.dart';
 import 'package:xmu_hub/features/homework/homework_providers.dart';
@@ -95,28 +96,6 @@ class _PreviewTodos extends HomeworkTodosNotifier {
 class _PreviewOverview extends HomeworkOverviewNotifier {
   @override
   Future<HomeworkOverview> build() async => HomeworkOverview(_todayHomework);
-
-  @override
-  Future<bool> ensureFresh({bool force = false}) async => true;
-}
-
-class _StaticTodos extends HomeworkTodosNotifier {
-  _StaticTodos(this._items);
-  final List<HomeworkItem> _items;
-  @override
-  Future<List<HomeworkItem>> build() async => _items;
-
-  @override
-  Future<void> ensureFresh({
-    EnsureFreshReason reason = EnsureFreshReason.appear,
-  }) async {}
-}
-
-class _StaticOverview extends HomeworkOverviewNotifier {
-  _StaticOverview(this._items);
-  final List<HomeworkItem> _items;
-  @override
-  Future<HomeworkOverview> build() async => HomeworkOverview(_items);
 
   @override
   Future<bool> ensureFresh({bool force = false}) async => true;
@@ -787,7 +766,7 @@ void main() {
   }));
 
   testWidgets(
-    'README light preview: android-homework',
+    'README light preview: android-study',
     (tester) => _runWithCaptureFonts(() async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -799,49 +778,13 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final now = DateTime.now();
-    final hwItems = [
-      HomeworkItem(
-        id: 1,
-        courseId: 7,
-        title: '实验二：分类模型与评估',
-        courseName: '机器学习基础',
-        dueAt: DateTime(now.year, now.month, now.day + 1, 23, 59),
-      ),
-      HomeworkItem(
-        id: 2,
-        courseId: 8,
-        title: '软件需求与体系结构报告',
-        courseName: '软件工程与系统架构',
-        dueAt: DateTime(now.year, now.month, now.day + 3, 23, 59),
-      ),
-      HomeworkItem(
-        id: 3,
-        courseId: 7,
-        title: '实验一：数据预处理与特征工程',
-        courseName: '机器学习基础',
-        closed: true,
-        dueAt: DateTime(now.year, now.month, now.day - 3, 23, 59),
-      ),
-    ];
 
     final key = GlobalKey();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           ..._baseOverrides(target: UpdateTarget.android, nowOverride: now),
-          homeworkTodosProvider.overrideWith(() => _StaticTodos(hwItems)),
-          homeworkOverviewProvider.overrideWith(() => _StaticOverview(hwItems)),
-          homeworkSubmissionProvider.overrideWith(
-            (ref, item) async => HomeworkSubmissionState(
-              submission: item.activityId == 1
-                  ? HomeworkSubmission.unsubmitted
-                  : HomeworkSubmission.submitted,
-              grading: item.activityId == 3
-                  ? HomeworkGrading.graded
-                  : HomeworkGrading.pending,
-              score: item.activityId == 3 ? 92 : null,
-            ),
-          ),
+          homeworkBadgeCountProvider.overrideWith((ref) async => 2),
         ],
         child: RepaintBoundary(
           key: key,
@@ -850,7 +793,7 @@ void main() {
             theme: _previewTheme(TargetPlatform.android),
             home: Scaffold(
               extendBody: true,
-              body: const HomeworkHubPage(),
+              body: const StudyHubPage(),
               bottomNavigationBar: AppMobileNav(
                 current: AppDestination.study,
                 onSelect: (_) {},
@@ -864,14 +807,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('实验二：分类模型与评估'), findsOneWidget);
-    expect(find.text('进行中 2'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('全部 3')).dy,
-      greaterThanOrEqualTo(28),
-    );
+    expect(find.text('完整课表'), findsOneWidget);
+    expect(find.text('2 项未交'), findsAtLeastNWidgets(1));
     expect(tester.takeException(), isNull);
-    await _captureIfRequested(tester, key, 'android-homework.png');
+    await _captureIfRequested(tester, key, 'android-study.png');
 
     await tester.pumpWidget(const SizedBox.shrink());
   }));

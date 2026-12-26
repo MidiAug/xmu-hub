@@ -20,13 +20,14 @@ SCREENSHOTS = (
     "windows-tools.png",
     "windows-gpa.png",
     "android-today.png",
-    "android-homework.png",
+    "android-study.png",
     "android-timetable.png",
 )
 
 OBSOLETE_SCREENSHOTS = (
     "windows-rollcall.png",
     "android-rollcall.png",
+    "android-homework.png",
     "android-homework-native.png",
     "android-homework-native-dark.png",
     "android-homework-dark.png",

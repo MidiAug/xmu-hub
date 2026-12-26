@@ -40,14 +40,14 @@ Android / Windows　第三方开源项目，非学校官方应用。
 
 ### Android 随身端
 
-手机底部提供今日、课表、待办、校园、我的五个核心入口及全局功能检索，支持下拉检测轻签到与实时课表时间线。
+手机底部提供今日、学习、校园、我的四个核心入口及全局功能检索，支持下拉检测轻签到与实时课表时间线。
 
 <table>
-  <tr><th>今日概览与轻签到</th><th>本周课表与实时时间线</th><th>作业待办与成绩</th></tr>
+  <tr><th>今日概览与轻签到</th><th>本周课表与实时时间线</th><th>学习中心</th></tr>
   <tr>
     <td align="center"><img src="assets/screenshots/android-today.png" width="240" alt="手机今日概览与轻签到界面" /></td>
     <td align="center"><img src="assets/screenshots/android-timetable.png" width="240" alt="手机本周课表与实时时间线界面" /></td>
-    <td align="center"><img src="assets/screenshots/android-homework.png" width="240" alt="手机作业列表，显示进行中、已截止、提交状态和分数" /></td>
+    <td align="center"><img src="assets/screenshots/android-study.png" width="240" alt="手机学习中心界面" /></td>
   </tr>
 </table>
 

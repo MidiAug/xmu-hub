@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/core/identity/account_credential_keys.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/session/assist_identity_store.dart';
-import 'package:xmu_hub/core/session/assist_service.dart';
 import 'package:xmu_hub/core/session/session_key.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
 import 'academic_session.dart';
@@ -41,7 +41,7 @@ final academicIdentityResolverProvider =
             .where((i) => i.userId == uid)
             .firstOrNull;
         if (identity == null) return null;
-        final raw = await store.read(AssistService.accountCredKey(uid));
+        final raw = await store.read(accountCredKey(uid));
         final credentials = raw == null
             ? const <String, dynamic>{}
             : jsonDecode(raw) as Map;

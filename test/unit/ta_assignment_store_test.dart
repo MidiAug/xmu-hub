@@ -25,6 +25,31 @@ void main() {
   ], at);
 
   test(
+    'a response arriving after clear cannot restore the disk mirror',
+    () async {
+      final f = TaHttpFixture();
+      final base = await f.repository();
+      addTearDown(base.dispose);
+      final repo = TaGradingRepository(base.http, cacheUserId: 11);
+      addTearDown(repo.dispose);
+      final response = Completer<ResponseBody>();
+      final started = Completer<void>();
+      f.intercept = (_) {
+        started.complete();
+        return response.future;
+      };
+      final pending = repo.assignments(91);
+      await started.future;
+      await clearRemoteCourseCache();
+      response.complete(
+        TaHttpFixture.response({'pages': 1, 'homework_activities': []}),
+      );
+      expect(await pending, isEmpty);
+      expect(await TaAssignmentStore(11).read(91), isNull);
+    },
+  );
+
+  test(
     'restart restores complete summaries without authentication or HTTP',
     () async {
       final f = TaHttpFixture();

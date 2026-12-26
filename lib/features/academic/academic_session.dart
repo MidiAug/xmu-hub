@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:xmu_hub/core/identity/account_credential_keys.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
 import 'package:xmu_hub/core/logging/log_redactor.dart';
 import 'package:xmu_hub/core/network/campus_cas_client.dart';
@@ -58,7 +59,7 @@ class AcademicSession {
       : await store.read(SecureStore.keyUserId) == '$uid';
   static final jw = Uri.parse('https://jw.xmu.edu.cn');
   static final ids = Uri.parse('https://ids.xmu.edu.cn');
-  static String credentialKey(int uid) => 'academic_session_v1_$uid';
+  static String credentialKey(int uid) => academicCredentialKey(uid);
 
   static final _writers = Expando<Map<int, _AccountWriter>>();
   static _AccountWriter _writer(SecureStore store, int uid) =>

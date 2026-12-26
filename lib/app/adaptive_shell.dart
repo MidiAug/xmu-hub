@@ -15,7 +15,8 @@ import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/features/campus/campus_search_page.dart';
 import 'package:xmu_hub/features/homework/homework_badge.dart';
 import 'package:xmu_hub/app/app_toast.dart';
-import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/shell_chrome.dart';
+import 'package:xmu_hub/app/chrome.dart' hide AppTitleBar;
 import 'package:xmu_hub/app/shell_destination_scope.dart';
 import 'package:xmu_hub/app/app_modules.dart';
 import 'package:xmu_hub/app/destinations.dart';
@@ -424,7 +425,11 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                     }
                   }
                 : null,
-            child: scaffold,
+            child: AppPageScope(
+              parentLabel: _current.label,
+              guard: ShellTabExitGuard.new,
+              child: scaffold,
+            ),
           ),
         ),
       ),

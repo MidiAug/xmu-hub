@@ -1,17 +1,4 @@
-part of 'chrome.dart';
-
-/// Shared geometry for touch pages, instead of per-page desktop miniatures.
-abstract final class AppMobileUi {
-  static const toolbarHeight = 56.0;
-  static const target = 48.0;
-  static const choiceRow = 56.0;
-  static const inset = 16.0;
-  static const panelRadius = 20.0;
-
-  /// Input presentation is independent of whether a layout has one or two panes.
-  static bool useTouchChrome(BuildContext context) =>
-      !PlatformHooks.isDesktop || AppDensity.isTouch(context);
-}
+part of 'chrome_choices.dart';
 
 class _ChoiceResult<T> {
   const _ChoiceResult(this.value);

@@ -65,6 +65,7 @@ class ActiveRollcallsNotifier
 
   @override
   Future<List<RollcallItem>> build(int? assistUserId) async {
+    final epoch = JsonDiskCache.captureWriteEpoch();
     final revision = ++_revision;
     ref.onDispose(() {
       _revision++;
@@ -119,7 +120,7 @@ class ActiveRollcallsNotifier
     if (revision != _revision) return state.valueOrNull ?? const [];
     if (!window.allows(ref.read(activeRollcallClockProvider)())) {
       lastUpdatedAt = disk?.fetchedAt;
-      return _retainNumberCodes(cached.isNotEmpty ? cached : previous);
+      return _retainNumberCodes(cached.isNotEmpty ? cached : previous, epoch);
     }
     final scheduleWindow = await readScheduleDetectionWindow(
       arg ?? _boundOwnerUserId,
@@ -127,7 +128,7 @@ class ActiveRollcallsNotifier
     if (revision != _revision) return state.valueOrNull ?? const [];
     if (scheduleWindow.intervals != null) {
       lastUpdatedAt = disk?.fetchedAt;
-      return _retainNumberCodes(cached.isNotEmpty ? cached : previous);
+      return _retainNumberCodes(cached.isNotEmpty ? cached : previous, epoch);
     }
     _lastAppearCheckAt = now;
     if (cached.isNotEmpty) {
@@ -137,7 +138,7 @@ class ActiveRollcallsNotifier
           if (revision == _revision) await refresh(manual: false);
         }),
       );
-      return _retainNumberCodes(cached);
+      return _retainNumberCodes(cached, epoch);
     }
     final token = _requestToken = CancelToken();
     try {
@@ -150,8 +151,11 @@ class ActiveRollcallsNotifier
       if (revision != _revision) return state.valueOrNull ?? const [];
       lastUpdatedAt = ref.read(activeRollcallClockProvider)();
       _noteSeenCourses(items);
-      final merged = mergeActiveRollcalls(previous, _retainNumberCodes(items));
-      _persistActive(merged);
+      final merged = mergeActiveRollcalls(
+        previous,
+        _retainNumberCodes(items, epoch),
+      );
+      _persistActive(merged, epoch);
       return merged;
     } on DetectionWindowClosed {
       if (revision != _revision) return state.valueOrNull ?? const [];
@@ -162,7 +166,7 @@ class ActiveRollcallsNotifier
     }
   }
 
-  void _persistActive(List<RollcallItem> items) {
+  void _persistActive(List<RollcallItem> items, int epoch) {
     final key = _activeCacheKey;
     final uid = arg ?? _boundOwnerUserId;
     final revision = _revision;
@@ -176,6 +180,7 @@ class ActiveRollcallsNotifier
             key,
             cacheActiveRollcalls(items, catalog, at),
             fetchedAt: at,
+            clearEpoch: epoch,
           );
         })
         .catchError((Object error) {
@@ -270,7 +275,7 @@ class ActiveRollcallsNotifier
     }
   }
 
-  List<RollcallItem> _retainNumberCodes(List<RollcallItem> items) {
+  List<RollcallItem> _retainNumberCodes(List<RollcallItem> items, int epoch) {
     var changed = false;
     final result = [
       for (final item in items)
@@ -307,7 +312,12 @@ class ActiveRollcallsNotifier
       ];
       _codeWrites = _codeWrites
           .then((_) async {
-            await JsonDiskCache.writeList(key, entries);
+            final saved = await JsonDiskCache.writeList(
+              key,
+              entries,
+              clearEpoch: epoch,
+            );
+            if (!saved) return;
             AppLog.event(
               'rollcall.code_cache.write',
               fields: {
@@ -404,6 +414,7 @@ class ActiveRollcallsNotifier
   }
 
   Future<RollcallRefreshResult> _refresh({required bool manual}) async {
+    final epoch = JsonDiskCache.captureWriteEpoch();
     final beforeLoad = _revision;
     if (!manual) {
       await ref.read(detectionWindowProvider.notifier).ready;
@@ -478,7 +489,7 @@ class ActiveRollcallsNotifier
       }
       return RollcallRefreshResult.failed;
     }
-    final incoming = _retainNumberCodes(next.requireValue);
+    final incoming = _retainNumberCodes(next.requireValue, epoch);
     final completedAt = ref.read(activeRollcallClockProvider)();
     lastUpdatedAt = completedAt;
     if (manual) {
@@ -512,24 +523,25 @@ class ActiveRollcallsNotifier
     );
     if (previous == null) {
       state = AsyncData(incoming);
-      _persistActive(incoming);
+      _persistActive(incoming, epoch);
       return RollcallRefreshResult.fetched;
     }
     state = AsyncData(mergeActiveRollcalls(previous, incoming));
-    _persistActive(state.requireValue);
+    _persistActive(state.requireValue, epoch);
     return RollcallRefreshResult.fetched;
   }
 
   /// Publish discovery or local answer results; only a fetched snapshot advances
   /// the server-check timestamp. Attendance updates must not look like discovery.
   void applyMonitorItems(List<RollcallItem> items, {DateTime? fetchedAt}) {
+    final epoch = JsonDiskCache.captureWriteEpoch();
     final revision = ++_revision;
     final ownerUid = _boundOwnerUserId;
     _requestToken?.cancel('已收到更新的检测结果');
     final token = _requestToken = CancelToken();
     final incoming = mergeActiveRollcalls(
       state.valueOrNull ?? const [],
-      _retainNumberCodes(items),
+      _retainNumberCodes(items, epoch),
     );
     if (fetchedAt != null) {
       lastUpdatedAt = fetchedAt;
@@ -552,7 +564,7 @@ class ActiveRollcallsNotifier
         if (fetchedAt != null) 'fetchedAt': fetchedAt.toUtc().toIso8601String(),
       },
     );
-    _persistActive(state.requireValue);
+    _persistActive(state.requireValue, epoch);
     if (!incoming.any(
       (i) => i.isNumber && !i.isExpired && i.numberCode?.isNotEmpty != true,
     )) {
@@ -570,10 +582,10 @@ class ActiveRollcallsNotifier
         state = AsyncData(
           mergeActiveRollcalls(
             state.valueOrNull ?? const [],
-            _retainNumberCodes(enriched),
+            _retainNumberCodes(enriched, epoch),
           ),
         );
-        _persistActive(state.requireValue);
+        _persistActive(state.requireValue, epoch);
       } catch (_) {
         // A superseding snapshot cancels enrichment without replacing newer data.
       }
@@ -581,6 +593,7 @@ class ActiveRollcallsNotifier
   }
 
   void patchItem(RollcallItem updated) {
+    final epoch = JsonDiskCache.captureWriteEpoch();
     final current = state.valueOrNull;
     if (current == null) return;
     _noteSeenCourses([updated]);
@@ -588,9 +601,9 @@ class ActiveRollcallsNotifier
       _retainNumberCodes([
         for (final item in current)
           if (item.rollcallId == updated.rollcallId) updated else item,
-      ]),
+      ], epoch),
     );
-    _persistActive(state.requireValue);
+    _persistActive(state.requireValue, epoch);
   }
 
   /// Debug-only: replace owner active list without hitting the network.

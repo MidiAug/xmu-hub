@@ -56,22 +56,30 @@ class TaAssignmentStore {
     }
   }
 
-  Future<void> write(int courseId, TaAssignmentSnapshot snapshot) =>
-      JsonDiskCache.writeList(_key(courseId), [
-        {
-          'course_id': courseId,
-          'assignments': [
-            for (final item in snapshot.items)
-              {
-                'id': item.id,
-                'title': item.title,
-                'expected': item.expected,
-                'submitted': item.submitted,
-                'graded': item.graded,
-                'start_time': item.startTime?.toUtc().toIso8601String(),
-                'end_time': item.endTime?.toUtc().toIso8601String(),
-              },
-          ],
-        },
-      ], fetchedAt: snapshot.checkedAt);
+  Future<void> write(
+    int courseId,
+    TaAssignmentSnapshot snapshot, {
+    int? clearEpoch,
+  }) => JsonDiskCache.writeList(
+    _key(courseId),
+    [
+      {
+        'course_id': courseId,
+        'assignments': [
+          for (final item in snapshot.items)
+            {
+              'id': item.id,
+              'title': item.title,
+              'expected': item.expected,
+              'submitted': item.submitted,
+              'graded': item.graded,
+              'start_time': item.startTime?.toUtc().toIso8601String(),
+              'end_time': item.endTime?.toUtc().toIso8601String(),
+            },
+        ],
+      },
+    ],
+    fetchedAt: snapshot.checkedAt,
+    clearEpoch: clearEpoch,
+  );
 }

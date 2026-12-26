@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/shell_chrome.dart';
+import 'package:xmu_hub/app/chrome.dart' hide AppTitleBar;
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/platform/close_prefs.dart';

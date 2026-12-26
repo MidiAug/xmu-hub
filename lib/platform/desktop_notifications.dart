@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
-import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/core/capabilities/platform_ports.dart';
 import 'package:xmu_hub/platform/desktop_notification_content.dart';
 
 /// Notification delivery policy independent of native window/plugin APIs.
@@ -45,7 +45,7 @@ class DesktopNotifications extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> notify(List<RollcallItem> items) async {
+  Future<bool> notify(List<PlatformRollcallAlert> items) async {
     if (items.isEmpty) return true;
     return _deliver(DesktopNotificationContent.discovery(items));
   }
@@ -58,7 +58,7 @@ class DesktopNotifications extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> notifyResult(RollcallItem item, bool ok) =>
+  Future<bool> notifyResult(PlatformRollcallAlert item, bool ok) =>
       _deliver(DesktopNotificationContent.result(item, ok), quiet: true);
 
   Future<bool> _deliver(

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xmu_hub/core/identity/account_credential_keys.dart';
 import 'package:xmu_hub/core/identity/device_identity.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
@@ -29,7 +30,7 @@ void main() {
     'legacy assists migrate from their own secure student credential and preserve unknown identities',
     () async {
       final store = SecureStore.memory({
-        AssistService.accountCredKey(2): jsonEncode({
+        accountCredKey(2): jsonEncode({
           'username': '2099000000002',
           'password': 'synthetic-password',
         }),
@@ -76,7 +77,7 @@ void main() {
         ),
       );
       await store.write(
-        AssistService.accountCredKey(uid),
+        accountCredKey(uid),
         jsonEncode({'username': '209900000000$uid', 'password': 'synthetic'}),
       );
     }

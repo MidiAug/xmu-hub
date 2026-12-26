@@ -1,6 +1,6 @@
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_hub/app/academic_initialization.dart';
+import 'package:xmu_hub/app/startup_coordination.dart';
 import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/auth_models.dart';

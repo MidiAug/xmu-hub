@@ -1,17 +1,16 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/identity/identity_scope.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
 import 'package:xmu_hub/core/session/assist_service.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/auth_models.dart';
-import 'package:xmu_hub/features/browser/browser_environment.dart';
-import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/features/auth/auth_repository.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_repository.dart';
 
 final assistServiceProvider = FutureProvider<AssistService>((ref) async {
@@ -20,6 +19,23 @@ final assistServiceProvider = FutureProvider<AssistService>((ref) async {
   return AssistService(
     store: ref.watch(secureStoreProvider),
     registry: registry,
+    accountLogin:
+        ({required username, required password, required targetClient}) async {
+          await targetClient.init();
+          final auth = AuthRepository(
+            http: targetClient,
+            store: SecureStore.memory(),
+          );
+          final profile = await auth.signIn(
+            username: username,
+            password: password,
+          );
+          return AssistProfileSnapshot(
+            id: profile.id,
+            name: profile.name,
+            studentNo: profile.studentNo ?? username,
+          );
+        },
     courseCatalog: (client) async {
       // The catalog is persisted before publishing state; reuse it before probing.
       if (identical(client, registry.owner())) {
@@ -243,16 +259,8 @@ class AssistController extends StateNotifier<AssistUiState> {
       final ownerId = _ref.read(authControllerProvider).profile?.id;
       final svc = await _service();
       await svc.removeIdentity(userId);
-      if (Platform.isWindows && ownerId != null) {
-        final profileName = browserProfileName((
-          ownerId: ownerId,
-          userId: userId,
-          assistId: userId,
-        ));
-        unawaited(purgeWindowsBrowserProfile(_ref, profileName));
-      } else if (!Platform.isWindows) {
-        unawaited(clearSharedWebViewData());
-      }
+      final cleanup = _ref.read(identityCleanupProvider);
+      if (cleanup != null) unawaited(cleanup(ownerId, userId));
       await refresh();
     } catch (e) {
       state = state.copyWith(errorMessage: e.toString());

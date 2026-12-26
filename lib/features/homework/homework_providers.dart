@@ -163,6 +163,7 @@ class HomeworkTodosNotifier extends AsyncNotifier<List<HomeworkItem>> {
   }
 
   Future<List<HomeworkItem>> _fetchAndPersist({required String trigger}) {
+    final epoch = JsonDiskCache.captureWriteEpoch();
     final uid = _boundUserId;
     final revision = _revision;
     final scope = _boundScope;
@@ -180,9 +181,12 @@ class HomeworkTodosNotifier extends AsyncNotifier<List<HomeworkItem>> {
         _fetchedAt = DateTime.now();
         final suffix = _cacheSuffix;
         if (suffix != null) {
-          await JsonDiskCache.writeList(suffix, [
-            for (final e in data) e.toJson(),
-          ], fetchedAt: _fetchedAt);
+          await JsonDiskCache.writeList(
+            suffix,
+            [for (final e in data) e.toJson()],
+            fetchedAt: _fetchedAt,
+            clearEpoch: epoch,
+          );
         }
         if (_boundUserId == uid && revision == _revision) {
           ref.read(homeworkCacheRevisionProvider.notifier).state++;
@@ -316,6 +320,7 @@ class CourseHomeworkNotifier
   }
 
   Future<List<HomeworkItem>> _fetchAndPersist({required String trigger}) {
+    final epoch = JsonDiskCache.captureWriteEpoch();
     final uid = _boundUserId;
     final revision = _revision;
     final scope = _boundScope;
@@ -336,9 +341,12 @@ class CourseHomeworkNotifier
         _fetchedAt = DateTime.now();
         final suffix = _cacheSuffix;
         if (suffix != null) {
-          await JsonDiskCache.writeList(suffix, [
-            for (final e in data) e.toJson(),
-          ], fetchedAt: _fetchedAt);
+          await JsonDiskCache.writeList(
+            suffix,
+            [for (final e in data) e.toJson()],
+            fetchedAt: _fetchedAt,
+            clearEpoch: epoch,
+          );
         }
         if (_boundUserId == uid && revision == _revision) {
           ref.read(homeworkCacheRevisionProvider.notifier).state++;

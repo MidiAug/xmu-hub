@@ -8,9 +8,9 @@ import 'package:xmu_hub/core/cache/cache_invalidation.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:xmu_hub/core/cache/feature_session_cache.dart';
-import 'package:xmu_hub/core/cache/scoped_swr_notifier.dart';
 import 'package:xmu_hub/core/cache/remote_course_cache.dart';
 import 'package:xmu_hub/core/storage/json_disk_cache.dart';
+import 'package:xmu_hub/features/assist/identity_cache.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
 
 class _TestSwrNotifier extends ScopedSwrNotifier<String> {

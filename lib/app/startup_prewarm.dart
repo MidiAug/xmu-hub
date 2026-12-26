@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_hub/app/academic_initialization.dart';
 import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
 import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
@@ -644,7 +643,10 @@ Future<void> _prewarmPublicNotices(Ref ref) async {
   ref.read(campusNoticesProvider);
 }
 
-final startupPrewarmProvider = Provider<StartupPrewarmCoordinator>((ref) {
+StartupPrewarmCoordinator createStartupPrewarmCoordinator(
+  Ref ref, {
+  required Future<void> Function(int ownerId) ensureAcademicInitialized,
+}) {
   var disposed = false;
 
   bool isStillActive(int ownerId, int? selectedUid) {
@@ -701,9 +703,7 @@ final startupPrewarmProvider = Provider<StartupPrewarmCoordinator>((ref) {
             StartupPrewarmStep(
               name: 'academic_init',
               isCore: true,
-              run: () => ref
-                  .read(academicInitializationProvider)
-                  .ensureOwnerInitialized(ownerId: ownerId),
+              run: () => ensureAcademicInitialized(ownerId),
             ),
             StartupPrewarmStep(
               name: 'exams',
@@ -813,4 +813,4 @@ final startupPrewarmProvider = Provider<StartupPrewarmCoordinator>((ref) {
   });
 
   return coordinator;
-});
+}

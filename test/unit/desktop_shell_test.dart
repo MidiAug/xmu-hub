@@ -22,6 +22,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           calls.add(call.method);
+          if (call.method == 'isPreventClose') return true;
           if (call.method == 'isMinimized') return minimized;
           if (call.method == 'isVisible') return visible;
           if (call.method == 'isFocused') return focused;
@@ -57,7 +58,7 @@ void main() {
           shell.readMonitorState = () => MonitorState(
             running: running,
             config: MonitorConfig(courseWatch: watch),
-          );
+          ).trayStatus;
           await shell.updateTrayMenu();
           final items = (sent!['menu'] as Map)['items'] as List;
           final action = items.cast<Map>().singleWhere(
@@ -98,6 +99,17 @@ void main() {
         destinations.add(destination);
       }
 
+      final shell = DesktopShell.instance;
+      final previous = shell.callbacks;
+      shell.callbacks = (
+        openRollcall: () =>
+            ShellNavigation.instance.openRollcall(popToRoot: true),
+        showInApp: (_) => false,
+        askClose: (_, _, _) async => null,
+        applyAskChoice: ({required toTray, required remember}) async {},
+        stopMonitor: () {},
+      );
+      addTearDown(() => shell.callbacks = previous);
       ShellNavigation.instance.bind(select);
       addTearDown(() => ShellNavigation.instance.unbind(select));
       minimized = true;
@@ -115,6 +127,42 @@ void main() {
       expect(destinations, [AppDestination.study]);
     },
   );
+
+  test('close delegates the watch prompt and only remembers idle choices', () async {
+    final shell = DesktopShell.instance;
+    final previous = shell.callbacks;
+    final previousState = shell.readMonitorState;
+    addTearDown(() {
+      shell.callbacks = previous;
+      shell.readMonitorState = previousState;
+    });
+    shell.trayAvailable.value = true;
+    final prompts = <(bool, bool, bool)>[];
+    final saved = <(bool, bool)>[];
+    shell.callbacks = (
+      openRollcall: () {},
+      showInApp: (_) => false,
+      askClose: (busy, watch, remember) async {
+        prompts.add((busy, watch, remember));
+        return (toTray: true, remember: true);
+      },
+      applyAskChoice: ({required toTray, required remember}) async {
+        saved.add((toTray, remember));
+      },
+      stopMonitor: () {},
+    );
+    for (final running in [true, false]) {
+      shell.readMonitorState = () => MonitorState(
+        running: running,
+        config: const MonitorConfig(courseWatch: true),
+      ).trayStatus;
+      shell.onWindowClose();
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(prompts, [(true, true, true), (false, true, true)]);
+    expect(saved, [(true, true)]);
+    expect(calls.where((call) => call == 'hide'), hasLength(2));
+  });
 
   test('available tray hides the window', () async {
     DesktopShell.instance.trayAvailable.value = true;

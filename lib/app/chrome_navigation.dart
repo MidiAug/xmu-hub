@@ -1,4 +1,4 @@
-part of 'chrome.dart';
+part of 'shell_chrome.dart';
 
 /// Navigation is deliberately quiet; no second brand block above the destinations.
 class AppSidebar extends StatelessWidget {

@@ -6,7 +6,7 @@ import 'package:xmu_hub/core/logging/app_log.dart';
 import 'package:xmu_hub/core/network/request_failure.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'app_form_controls.dart';
-import 'chrome.dart' show Panel;
+import 'chrome_base.dart' show Panel;
 
 // Only log types and protocol metadata. Dio payloads may contain credentials.
 String campusFailureMessage(

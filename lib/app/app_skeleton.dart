@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
-import 'chrome.dart' show Panel;
+import 'chrome_base.dart' show Panel;
 
 class AppSkeleton extends StatelessWidget {
   const AppSkeleton({super.key, required this.child});

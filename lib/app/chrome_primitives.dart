@@ -1,4 +1,4 @@
-part of 'chrome.dart';
+part of 'chrome_base.dart';
 
 /// Consistent optical frame for symbolic list markers, distinct from the larger
 /// illustrated service destinations. No shadow or backdrop filter per row.
@@ -44,110 +44,6 @@ class BrandMark extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: UserCheckIcon(size: size * 0.72, color: p.primary),
-    );
-  }
-}
-
-/// Header refresh control — spins while [onRefresh] runs; list stays put.
-class AppRefreshButton extends StatefulWidget {
-  const AppRefreshButton({
-    super.key,
-    required this.onRefresh,
-    this.color,
-    this.iconSize,
-    this.tooltip = '刷新',
-    this.visualDensity,
-    this.extent,
-    this.busy = false,
-  });
-
-  final Future<void> Function() onRefresh;
-  final Color? color;
-  final double? iconSize;
-  final String tooltip;
-  final VisualDensity? visualDensity;
-  final double? extent;
-
-  /// Shared request state, including requests started by another control.
-  final bool busy;
-
-  @override
-  State<AppRefreshButton> createState() => _AppRefreshButtonState();
-}
-
-class _AppRefreshButtonState extends State<AppRefreshButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _spin;
-  var _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _spin = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    );
-    if (widget.busy) _spin.repeat();
-  }
-
-  @override
-  void didUpdateWidget(AppRefreshButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.busy == widget.busy) return;
-    if (_busy || widget.busy) {
-      _spin.repeat();
-    } else {
-      _spin
-        ..stop()
-        ..value = 0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _spin.dispose();
-    super.dispose();
-  }
-
-  Future<void> _handle() async {
-    if (_busy || widget.busy) return;
-    setState(() => _busy = true);
-    _spin.repeat();
-    try {
-      await widget.onRefresh();
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-        if (!widget.busy) {
-          _spin
-            ..stop()
-            ..value = 0;
-        }
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    return AppIconButton(
-      tooltip: widget.tooltip,
-      extent: widget.extent ?? (AppMobileUi.useTouchChrome(context) ? 44 : 34),
-      visualDensity: widget.visualDensity,
-      onPressed: _busy || widget.busy ? null : _handle,
-      icon: RotationTransition(
-        turns: _spin,
-        child: SizedBox.square(
-          dimension: widget.iconSize ?? 18,
-          child: Center(
-            child: Icon(
-              AppIcons.refresh,
-              color: widget.color ?? p.muted,
-              size: widget.iconSize ?? 18,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

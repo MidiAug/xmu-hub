@@ -13,7 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:xmu_hub/app/adaptive_shell.dart';
-import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/shell_chrome.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/core/network/tron_http_client.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';

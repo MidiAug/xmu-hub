@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:xmu_hub/app/providers.dart';
-import 'package:xmu_hub/app/startup_prewarm.dart';
+import 'package:xmu_hub/app/startup_coordination.dart';
 import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_hub/features/assist/assist_controller.dart';

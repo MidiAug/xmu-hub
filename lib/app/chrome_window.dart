@@ -1,4 +1,4 @@
-part of 'chrome.dart';
+part of 'shell_chrome.dart';
 
 /// Drag region for frameless desktop windows.
 ///
@@ -32,78 +32,32 @@ class _WindowDragArea extends StatelessWidget {
   }
 }
 
-/// App identity stays stable on ordinary routes. The full-window website viewer
-/// supplies [onBack] and uses its document title in the center instead.
-class AppTitleBar extends StatelessWidget {
+/// Supplies native controls both here and on sibling routes of this window.
+class AppTitleBar extends StatefulWidget {
   const AppTitleBar({super.key, required this.title, this.onBack});
+
   final String title;
   final VoidCallback? onBack;
+
   @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    return SizedBox(
-      height: AppLayout.titleBarHeight,
-      child: ColoredBox(
-        color: p.sidebar,
-        child: Stack(
-          children: [
-            if (PlatformHooks.isDesktop)
-              const Positioned.fill(child: _WindowDragArea()),
-            if (onBack != null)
-              Positioned.fill(
-                left: PlatformHooks.isDesktop ? 138 : 48,
-                right: PlatformHooks.isDesktop ? 138 : 48,
-                child: IgnorePointer(
-                  child: Center(
-                    child: AppTruncatedText(
-                      title,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            Row(
-              children: [
-                if (onBack != null)
-                  AppIconButton(
-                    tooltip: '返回软件',
-                    extent: AppLayout.titleBarHeight,
-                    padding: const EdgeInsets.all(6),
-                    icon: const Icon(AppIcons.back, size: 16),
-                    onPressed: onBack,
-                  )
-                else ...[
-                  const SizedBox(width: 14),
-                  const BrandMark(size: 18),
-                  const SizedBox(width: 9),
-                  IgnorePointer(
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                  if (kDebugMode) ...[
-                    const SizedBox(width: 10),
-                    Text('开发版', style: TextStyle(fontSize: 10, color: p.muted)),
-                  ],
-                ],
-                const Spacer(),
-                if (PlatformHooks.isDesktop) const _WindowButtons(),
-              ],
-            ),
-          ],
-        ),
-      ),
+  State<AppTitleBar> createState() => _AppTitleBarState();
+}
+
+class _AppTitleBarState extends State<AppTitleBar> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!PlatformHooks.isDesktop) return;
+    pages.installWindowControls(
+      Navigator.of(context, rootNavigator: true),
+      dragArea: const _WindowDragArea(),
+      buttons: const _WindowButtons(),
     );
   }
+
+  @override
+  Widget build(BuildContext context) =>
+      pages.AppTitleBar(title: widget.title, onBack: widget.onBack);
 }
 
 class _WindowButtons extends StatefulWidget {

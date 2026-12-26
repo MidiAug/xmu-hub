@@ -1,4 +1,4 @@
-part of 'chrome.dart';
+part of 'chrome_choices.dart';
 
 /// Shared choice menu used by filters, settings and update routes.
 ///
@@ -795,7 +795,7 @@ class AppMenuOption extends StatelessWidget {
   final bool popoverRow;
 
   @override
-  Widget build(BuildContext context) => _AppSurfaceInteraction(
+  Widget build(BuildContext context) => AppSurfaceInteraction(
     onTap: onTap,
     autofocus: autofocus,
     pointerAutofocus: pointerAutofocus,

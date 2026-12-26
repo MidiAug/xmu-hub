@@ -1,3 +1,4 @@
+import 'package:xmu_hub/core/capabilities/platform_ports.dart';
 import 'package:xmu_hub/features/monitor/detection_window_provider.dart';
 import 'package:xmu_hub/features/monitor/detection_window.dart';
 import 'package:xmu_hub/features/location/location_validation_store.dart';
@@ -39,6 +40,15 @@ enum StartMonitorResult {
 }
 
 class MonitorState {
+  PlatformTrayStatus get trayStatus => (
+    running: running,
+    starting: starting,
+    courseWatch: config.courseWatch,
+    waitingForWindow: waitingForWindow,
+    discovering: discovering,
+    retrying: consecutiveFailures > 0,
+  );
+
   const MonitorState({
     required this.config,
     this.running = false,
@@ -725,7 +735,7 @@ class MonitorController extends StateNotifier<MonitorState> {
           if (current()) {
             try {
               await PlatformHooks.onAutomaticAnswerResult?.call(
-                item,
+                item.platformAlert,
                 result.ok,
               );
             } finally {
@@ -811,7 +821,9 @@ class MonitorController extends StateNotifier<MonitorState> {
         notify: (items) async {
           if (!current()) return false;
           final notify = PlatformHooks.onRollcallsDiscovered;
-          if (notify != null) await notify(items);
+          if (notify != null) {
+            await notify([for (final item in items) item.platformAlert]);
+          }
           if (current() && items.isNotEmpty) {
             _emitBackgroundNotice(
               scope: scope,
@@ -1036,7 +1048,7 @@ class MonitorController extends StateNotifier<MonitorState> {
               'rollcall_id': -i - 1,
               'course_title': '示例课程（测试）',
               'is_radar': true,
-            }),
+            }).platformAlert,
         ]);
       }
     });

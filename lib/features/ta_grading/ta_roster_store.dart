@@ -42,16 +42,25 @@ class TaRosterStore {
     }
   }
 
-  Future<void> write(int courseId, int activityId, TaRosterSnapshot snapshot) =>
-      JsonDiskCache.writeList(_key(courseId, activityId), [
-        for (final s in snapshot.students)
-          {
-            'id': s.id,
-            'number': s.number,
-            'name': s.name,
-            'submitted': s.submitted,
-            'score': s.score,
-            'attachment_bytes': s.attachmentBytes,
-          },
-      ], fetchedAt: snapshot.checkedAt);
+  Future<void> write(
+    int courseId,
+    int activityId,
+    TaRosterSnapshot snapshot, {
+    int? clearEpoch,
+  }) => JsonDiskCache.writeList(
+    _key(courseId, activityId),
+    [
+      for (final s in snapshot.students)
+        {
+          'id': s.id,
+          'number': s.number,
+          'name': s.name,
+          'submitted': s.submitted,
+          'score': s.score,
+          'attachment_bytes': s.attachmentBytes,
+        },
+    ],
+    fetchedAt: snapshot.checkedAt,
+    clearEpoch: clearEpoch,
+  );
 }

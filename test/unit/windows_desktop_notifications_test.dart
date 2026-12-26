@@ -1,3 +1,5 @@
+import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/app/app_brand.dart';
 import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -51,6 +53,7 @@ class _WindowsPlugin extends Fake implements FlutterLocalNotificationsWindows {
 }
 
 void main() {
+  PlatformHooks.identity = (appName: kAppDisplayName, appId: kAppApplicationId);
   final icon = Uri.file(
     r'C:\应用目录\data\flutter_assets\assets\tray\tray_icon.png',
     windows: true,
@@ -71,6 +74,7 @@ void main() {
         ),
         isTrue,
       );
+      expect(plugin.settings!.appName, kAppDisplayName);
       expect(plugin.settings!.iconPath, File.fromUri(icon).path);
       expect(plugin.settings!.appUserModelId, 'io.github.midiaug.xmu_hub');
       plugin.onResponse!(
@@ -93,7 +97,7 @@ void main() {
         'rollcall_id': 3,
         'course_title': '工程伦理',
         'is_radar': true,
-      });
+      }).platformAlert;
       await notifications.show(
         DesktopNotificationContent.discovery([item]),
         test: false,

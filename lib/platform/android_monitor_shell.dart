@@ -4,10 +4,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:uuid/uuid.dart';
-import 'package:xmu_hub/app/shell_navigation.dart';
+import 'package:xmu_hub/core/capabilities/platform_ports.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
-import 'package:xmu_hub/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/core/capabilities/monitor_config.dart';
 import 'package:xmu_hub/platform/android_monitor_notifications.dart';
 import 'package:xmu_hub/platform/android_monitor_platform.dart';
 import 'package:xmu_hub/platform/android_monitor_store.dart';
@@ -25,9 +25,7 @@ class AndroidMonitorShell {
   bool _ready = false;
   AppLifecycleListener? _lifecycle;
   final _lastNoticeKeys = <String, String>{};
-  VoidCallback? stopMonitor;
-  void Function(String message)? onUserMessage;
-  void Function(Map<String, dynamic> event)? onForegroundNotice;
+  MonitorShellDelegate? delegate;
 
   void addListener(void Function(Map<String, dynamic>) listener) =>
       _listeners.add(listener);
@@ -66,6 +64,7 @@ class AndroidMonitorShell {
         stopWithTask: false,
       ),
     );
+    _notifications.appName = PlatformHooks.identity.appName;
     await _notifications.init(onResponse: _onNotificationResponse);
     FlutterForegroundTask.addTaskDataCallback(_onTaskData);
     _lifecycle ??= AppLifecycleListener(
@@ -81,14 +80,14 @@ class AndroidMonitorShell {
         launch?.notificationResponse?.payload ==
             AndroidMonitorNotifications.discoveryPayload) {
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => ShellNavigation.instance.openRollcall(popToRoot: true),
+        (_) => delegate?.openRollcall(),
       );
     }
   }
 
   void _onNotificationResponse(NotificationResponse response) {
     if (response.payload == AndroidMonitorNotifications.discoveryPayload) {
-      ShellNavigation.instance.openRollcall(popToRoot: true);
+      delegate?.openRollcall();
     }
   }
 
@@ -108,11 +107,11 @@ class AndroidMonitorShell {
       if (snapshot['running'] == false && snapshot['reason'] != 'user_stop') {
         if (noticeKey != _lastNoticeKeys[accountKey]) {
           _lastNoticeKeys[accountKey] = noticeKey;
-          onUserMessage?.call(snapshot['message'] as String? ?? '检测已停止');
+          delegate?.onUserMessage(snapshot['message'] as String? ?? '检测已停止');
         }
       }
     } else if (data['action'] == 'diagnostic_sent') {
-      onUserMessage?.call('后台通知测试已发送');
+      delegate?.onUserMessage('后台通知测试已发送');
     } else if (data['action'] == 'foreground_notice') {
       unawaited(_showForegroundNotice(data));
     }
@@ -126,15 +125,14 @@ class AndroidMonitorShell {
       if (run == null || run.id != data['runId']) return;
       final owner = await _secure.read(SecureStore.keyUserId);
       if (owner != '${run.ownerUserId}') return;
-      if (onForegroundNotice != null) {
-        onForegroundNotice!.call({
+      final bound = delegate;
+      if (bound != null) {
+        bound.onForegroundNotice({
           for (final entry in data.entries) '${entry.key}': entry.value,
           'assistUserId': run.assistUserId,
           'ownerUserId': run.ownerUserId,
         });
-        return;
       }
-      onUserMessage?.call(data['message'] as String? ?? '发现新的签到');
     } catch (error, stack) {
       AppLog.logAppError(
         error: error,
@@ -230,7 +228,9 @@ class AndroidMonitorShell {
       final result = await FlutterForegroundTask.startService(
         serviceId: 2601,
         serviceTypes: const [ForegroundServiceTypes.dataSync],
-        notificationTitle: run.diagnosticOnly ? '鹭汐  后台测试' : '鹭汐检测中',
+        notificationTitle: run.diagnosticOnly
+            ? '${_notifications.appName}  后台测试'
+            : '${_notifications.appName}检测中',
         notificationText: run.diagnosticOnly ? '等待发送测试通知' : '正在开始检测',
         notificationButtons: const [NotificationButton(id: 'stop', text: '停止')],
         callback: androidMonitorTaskCallback,
@@ -550,14 +550,10 @@ class AndroidDiscoveryNotificationStatus {
 class AndroidMonitorShellBinder extends StatefulWidget {
   const AndroidMonitorShellBinder({
     super.key,
-    required this.stopMonitor,
-    required this.onUserMessage,
-    this.onForegroundNotice,
+    required this.delegate,
     required this.child,
   });
-  final VoidCallback stopMonitor;
-  final void Function(String message) onUserMessage;
-  final void Function(Map<String, dynamic> event)? onForegroundNotice;
+  final MonitorShellDelegate delegate;
   final Widget child;
   @override
   State<AndroidMonitorShellBinder> createState() =>
@@ -581,16 +577,14 @@ class _AndroidMonitorShellBinderState extends State<AndroidMonitorShellBinder> {
   }
 
   void _wire() {
-    AndroidMonitorShell.instance.stopMonitor = widget.stopMonitor;
-    AndroidMonitorShell.instance.onUserMessage = widget.onUserMessage;
-    AndroidMonitorShell.instance.onForegroundNotice = widget.onForegroundNotice;
+    AndroidMonitorShell.instance.delegate = widget.delegate;
   }
 
   @override
   void dispose() {
-    AndroidMonitorShell.instance.stopMonitor = null;
-    AndroidMonitorShell.instance.onUserMessage = null;
-    AndroidMonitorShell.instance.onForegroundNotice = null;
+    if (AndroidMonitorShell.instance.delegate == widget.delegate) {
+      AndroidMonitorShell.instance.delegate = null;
+    }
     super.dispose();
   }
 

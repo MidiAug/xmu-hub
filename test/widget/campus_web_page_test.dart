@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/shell_chrome.dart' show AppSidebar;
 import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/features/browser/browser_environment.dart';
 import 'package:xmu_hub/features/browser/browser_preferences.dart';

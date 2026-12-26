@@ -1,12 +1,6 @@
-enum UpdateTarget { android, windows }
-
-class UpdateException implements Exception {
-  const UpdateException(this.message, {this.statusCode});
-  final String message;
-  final int? statusCode;
-  @override
-  String toString() => message;
-}
+import 'package:xmu_hub/core/capabilities/update_package.dart';
+export 'package:xmu_hub/core/capabilities/update_package.dart'
+    show UpdateTarget, UpdateException;
 
 /// Stable release identity; build numbers matter to Android's installer.
 class AppVersion implements Comparable<AppVersion> {

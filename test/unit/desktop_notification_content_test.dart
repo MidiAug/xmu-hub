@@ -1,19 +1,21 @@
+import 'package:xmu_hub/core/capabilities/platform_ports.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 import 'package:xmu_hub/platform/desktop_notification_content.dart';
 
-RollcallItem item(int id, String course, RollcallType type) => RollcallItem(
-  rollcallId: id,
-  courseTitle: course,
-  createdByName: '教师',
-  type: type,
-  status: 'absent',
-  rollcallStatus: 'in_progress',
-  isExpired: false,
-  scored: false,
-  numberCode: '1234',
-  raw: const {'private': 'raw-payload'},
-);
+PlatformRollcallAlert item(int id, String course, RollcallType type) =>
+    RollcallItem(
+      rollcallId: id,
+      courseTitle: course,
+      createdByName: '教师',
+      type: type,
+      status: 'absent',
+      rollcallStatus: 'in_progress',
+      isExpired: false,
+      scored: false,
+      numberCode: '1234',
+      raw: const {'private': 'raw-payload'},
+    ).platformAlert;
 
 void main() {
   test('single discovery highlights real course and each supported type', () {

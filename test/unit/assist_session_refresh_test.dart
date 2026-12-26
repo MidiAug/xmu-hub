@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xmu_hub/core/identity/account_credential_keys.dart';
 import 'package:xmu_hub/core/network/tron_http_client.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
 import 'package:xmu_hub/core/session/assist_service.dart';
@@ -39,7 +40,7 @@ void main() {
     'concurrent callers share one login; recent validation is reused until cookies change',
     () async {
       await store.write(
-        AssistService.accountCredKey(42),
+        accountCredKey(42),
         jsonEncode({'username': 'demo', 'password': 'test-only'}),
       );
       var probes = 0;

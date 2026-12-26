@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_icon_button.dart';
-import 'chrome.dart' show AppControlStyle;
+import 'chrome_base.dart' show AppControlStyle;
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 enum AppButtonKind { primary, secondary, quiet }

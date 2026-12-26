@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/app_switch.dart';
 import 'package:xmu_hub/app/app_toast.dart';
+import 'package:xmu_hub/app/shell_chrome.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';

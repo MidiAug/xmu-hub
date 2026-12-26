@@ -1,4 +1,4 @@
-part of 'chrome.dart';
+part of 'chrome_base.dart';
 
 /// Apple Settings–style group: optional outer header + inset surface.
 ///
@@ -205,7 +205,7 @@ class SettingsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final row = _AppSurfaceInteraction(
+    final row = AppSurfaceInteraction(
       focusNode: focusNode,
       onTap: enabled ? onTap : null,
       builder: _buildRow,

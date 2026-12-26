@@ -4,6 +4,7 @@ import 'package:xmu_hub/features/schedule/academic_providers.dart';
 import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/capabilities/platform_ports.dart';
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -246,7 +247,7 @@ void main() {
   test(
     'discovery forwards full fresh metadata and drops a stopped run',
     () async {
-      final received = <List<RollcallItem>>[];
+      final received = <List<PlatformRollcallAlert>>[];
       final delivered = Completer<void>();
       PlatformHooks.onRollcallsDiscovered = (items) async {
         received.add(items);
@@ -264,7 +265,7 @@ void main() {
       repo.pending!.complete([first]);
       await delivered.future;
       expect(received.single.single.courseTitle, '工程伦理');
-      expect(received.single.single.type, RollcallType.radar);
+      expect(received.single.single.typeLabel, '雷达');
       await Future<void>.delayed(Duration.zero);
       repo.pending = Completer<List<RollcallItem>>();
       ctrl.pollNow();

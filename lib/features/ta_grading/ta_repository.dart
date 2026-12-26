@@ -1,3 +1,4 @@
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
@@ -173,13 +174,14 @@ class TaGradingRepository {
   }
 
   Future<List<TaAssignment>> _loadAssignments(int courseId) async {
+    final epoch = JsonDiskCache.captureWriteEpoch();
     try {
       final items = List<TaAssignment>.unmodifiable(
         await _fetchAssignments(courseId),
       );
       checkActive();
       final snapshot = TaAssignmentSnapshot(items, _now());
-      await _disk?.write(courseId, snapshot);
+      await _disk?.write(courseId, snapshot, clearEpoch: epoch);
       checkActive();
       _assignmentCache[courseId] = snapshot;
       _staleCourses.remove(courseId);
@@ -310,6 +312,7 @@ class TaGradingRepository {
     int activityId,
     List<TaStudent> students, {
     DateTime? checkedAt,
+    int? clearEpoch,
   }) async {
     checkActive();
     final snapshot = TaRosterSnapshot(
@@ -318,7 +321,12 @@ class TaGradingRepository {
     );
     _session.rosters[(courseId, activityId)] = snapshot;
     try {
-      await _rosterDisk?.write(courseId, activityId, snapshot);
+      await _rosterDisk?.write(
+        courseId,
+        activityId,
+        snapshot,
+        clearEpoch: clearEpoch,
+      );
     } catch (_) {
       // The live server result remains usable when local storage is unavailable.
     }

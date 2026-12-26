@@ -6,11 +6,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/core/identity/account_credential_keys.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_http_client.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
 import 'package:xmu_hub/core/session/assist_identity_store.dart';
-import 'package:xmu_hub/core/session/assist_service.dart';
 import 'package:xmu_hub/core/session/session_client_registry.dart';
 import 'package:xmu_hub/core/session/session_credential.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
@@ -89,7 +89,7 @@ void main() {
         SecureStore.keyUserId: '1',
         SecureStore.keyLastUsername: 'owner-test',
         SecureStore.keyOwnerPassword: 'owner-test-password',
-        AssistService.accountCredKey(2): jsonEncode({
+        accountCredKey(2): jsonEncode({
           'username': 'assist-test',
           'password': 'assist-test-password',
         }),

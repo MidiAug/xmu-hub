@@ -1,3 +1,4 @@
+import 'package:xmu_hub/core/capabilities/platform_ports.dart';
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,13 +6,13 @@ import 'package:xmu_hub/platform/desktop_notifications.dart';
 import 'package:xmu_hub/platform/desktop_notification_content.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
-List<RollcallItem> _items(int count) => [
+List<PlatformRollcallAlert> _items(int count) => [
   for (var i = 0; i < count; i++)
     RollcallItem.fromJson({
       'rollcall_id': i + 1,
       'course_title': '示例课程${i + 1}',
       'is_radar': true,
-    }),
+    }).platformAlert,
 ];
 
 void main() {

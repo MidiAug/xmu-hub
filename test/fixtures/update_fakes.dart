@@ -67,7 +67,7 @@ class FakeUpdateInstaller implements UpdateInstaller {
   InstallLaunch result = InstallLaunch.launched;
   Object? error;
   @override
-  Future<InstallLaunch> install(File file, UpdateTarget target) async {
+  Future<InstallLaunch> install(PlatformUpdatePackage package) async {
     calls++;
     if (error != null) throw error!;
     return result;

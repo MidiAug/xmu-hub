@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/shell_chrome.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/features/campus/study_hub_page.dart';

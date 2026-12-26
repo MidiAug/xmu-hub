@@ -91,6 +91,7 @@ class HomeworkOverviewNotifier
     required int revision,
     bool cacheOnly = false,
   }) async {
+    final epoch = JsonDiskCache.captureWriteEpoch();
     final uid = _scope ?? _owner!;
     final scope = _scope;
     final repository = ref.read(homeworkRepositoryProvider);
@@ -160,7 +161,7 @@ class HomeworkOverviewNotifier
             _check(revision);
             await JsonDiskCache.writeList(suffix, [
               for (final item in items) item.toJson(),
-            ]);
+            ], clearEpoch: epoch);
             _check(revision);
             ref.invalidate(courseHomeworkProvider(cid));
             ref.read(homeworkCacheRevisionProvider.notifier).state++;
@@ -375,7 +376,10 @@ final homeworkSubmissionProvider = FutureProvider.autoDispose
           requestedAt != null &&
           disk != null &&
           disk.fetchedAt.isBefore(requestedAt);
-      if (cached != null && !deadlinePassed && disk!.isFresh(ttl) && !manualBypass) {
+      if (cached != null &&
+          !deadlinePassed &&
+          disk!.isFresh(ttl) &&
+          !manualBypass) {
         return cached;
       }
       final failedAt = ref.read(failureProvider);
@@ -391,6 +395,7 @@ final homeworkSubmissionProvider = FutureProvider.autoDispose
           ref.read(selectedRollcallAccountProvider) == scope &&
           ref.read(authControllerProvider).profile?.id == owner;
       Future<HomeworkSubmissionState> refresh() async {
+        final epoch = JsonDiskCache.captureWriteEpoch();
         try {
           if (!isCurrent()) throw StateError('作业身份已切换');
           timeout = Timer(
@@ -418,7 +423,9 @@ final homeworkSubmissionProvider = FutureProvider.autoDispose
           );
           if (!isCurrent()) throw StateError('作业身份已切换');
           ref.read(failureProvider.notifier).state = null;
-          await JsonDiskCache.writeList(suffix, [result.toJson()]);
+          await JsonDiskCache.writeList(suffix, [
+            result.toJson(),
+          ], clearEpoch: epoch);
           if (isCurrent()) {
             ref.read(homeworkSubmissionRevisionProvider.notifier).state++;
           }

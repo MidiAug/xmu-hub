@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
-import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/app_glass_surface.dart';
+import 'package:xmu_hub/app/chrome_actions.dart';
+import 'package:xmu_hub/app/chrome_base.dart';
+import 'package:xmu_hub/app/chrome_choices.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// Shows an adaptive modal: centered frosted dialog on desktop,

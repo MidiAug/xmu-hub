@@ -1,3 +1,8 @@
+import 'package:xmu_hub/core/capabilities/platform_ports.dart';
+import 'package:xmu_hub/platform/desktop_tray_status.dart';
+import 'package:xmu_hub/app/close_ask_dialog.dart';
+import 'package:xmu_hub/app/shell_navigation.dart';
+import 'package:xmu_hub/features/settings/close_prefs_controller.dart';
 import 'package:xmu_hub/features/location/location_providers.dart';
 import 'package:xmu_hub/app/desktop_back_navigation.dart';
 import 'dart:async';
@@ -32,6 +37,13 @@ import 'package:xmu_hub/platform/android_monitor_shell.dart';
 import 'package:xmu_hub/platform/desktop_shell.dart';
 import 'package:xmu_hub/platform/platform_hooks.dart';
 
+const PlatformAppIdentity platformAppIdentity = (
+  appName: kAppDisplayName,
+  appId: kAppApplicationId,
+);
+
+void _openRollcall() => ShellNavigation.instance.openRollcall(popToRoot: true);
+
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 class XmuHubApp extends ConsumerStatefulWidget {
@@ -50,6 +62,7 @@ class _XmuHubAppState extends ConsumerState<XmuHubApp>
   @override
   void initState() {
     super.initState();
+    PlatformHooks.identity = platformAppIdentity;
     WidgetsBinding.instance.addObserver(this);
     // Restore the small cached profile while the HTTP client and install ID
     // initialize; profile verification can continue after the shell appears.
@@ -156,13 +169,10 @@ class _XmuHubAppState extends ConsumerState<XmuHubApp>
       child: app,
     );
 
-    app = MonitorNoticeToastBinder(
-      navigatorKey: _rootNavigatorKey,
-      child: app,
-    );
+    app = MonitorNoticeToastBinder(navigatorKey: _rootNavigatorKey, child: app);
 
     if (PlatformHooks.isDesktop) {
-      app = DesktopShellBinder(navigatorKey: _rootNavigatorKey, child: app);
+      app = _DesktopShellBinder(navigatorKey: _rootNavigatorKey, child: app);
     } else if (PlatformHooks.isAndroid) {
       app = _AndroidMonitorBinder(navigatorKey: _rootNavigatorKey, child: app);
     }
@@ -265,17 +275,20 @@ class _AndroidMonitorBinderState extends ConsumerState<_AndroidMonitorBinder> {
   Widget build(BuildContext context) {
     ref.watch(globalMonitorStateProvider.select((s) => s.running));
     return AndroidMonitorShellBinder(
-      stopMonitor: () => unawaited(
-        ref
-            .read(monitorControllerProvider.notifier)
-            .stopAllAsync(reason: 'android_stop'),
+      delegate: (
+        openRollcall: _openRollcall,
+        stopMonitor: () => unawaited(
+          ref
+              .read(monitorControllerProvider.notifier)
+              .stopAllAsync(reason: 'android_stop'),
+        ),
+        onUserMessage: (message) {
+          final ctx = widget.navigatorKey.currentContext;
+          if (ctx == null || !ctx.mounted) return;
+          AppToast.show(ctx, message);
+        },
+        onForegroundNotice: _handleForegroundNotice,
       ),
-      onUserMessage: (message) {
-        final ctx = widget.navigatorKey.currentContext;
-        if (ctx == null || !ctx.mounted) return;
-        AppToast.show(ctx, message);
-      },
-      onForegroundNotice: _handleForegroundNotice,
       child: widget.child,
     );
   }
@@ -502,5 +515,132 @@ class AuthSessionNoticeBanner extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Binds [DesktopShell] callbacks to Riverpod and keeps [navigatorKey] fresh.
+class _DesktopShellBinder extends ConsumerStatefulWidget {
+  const _DesktopShellBinder({required this.navigatorKey, required this.child});
+
+  final GlobalKey<NavigatorState> navigatorKey;
+  final Widget child;
+
+  @override
+  ConsumerState<_DesktopShellBinder> createState() =>
+      _DesktopShellBinderState();
+}
+
+class _DesktopShellBinderState extends ConsumerState<_DesktopShellBinder> {
+  @override
+  void initState() {
+    super.initState();
+    _wire();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      DesktopShell.instance.runGuarded(DesktopShell.instance.init());
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _DesktopShellBinder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _wire();
+  }
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    _wire();
+    if (DesktopShell.instance.trayAvailable.value) {
+      DesktopShell.instance.runGuarded(
+        DesktopShell.instance.updateTrayStatus(force: true),
+      );
+      DesktopShell.instance.runGuarded(DesktopShell.instance.updateTrayMenu());
+    }
+  }
+
+  late DesktopShellCallbacks _callbacks;
+
+  void _wire() {
+    final shell = DesktopShell.instance;
+    shell.readMonitorState = () =>
+        ref.read(globalMonitorStateProvider).trayStatus;
+    shell.readPrefs = () => ref.read(closePrefsProvider);
+    shell.callbacks = _callbacks = (
+      openRollcall: _openRollcall,
+      showInApp: (body) {
+        final overlay = widget.navigatorKey.currentState?.overlay;
+        if (overlay == null || !overlay.mounted) return false;
+        AppToast.show(overlay.context, body, targetOverlay: overlay);
+        return true;
+      },
+      askClose: (busy, watch, remember) async {
+        final ctx = widget.navigatorKey.currentContext;
+        if (ctx == null || !ctx.mounted) return (toTray: true, remember: false);
+        final result = await showCloseAskDialog(
+          ctx,
+          busy: busy,
+          taskLabel: watch ? '值守' : '检测',
+          rememberDefaultChecked: remember,
+        );
+        if (result == null) return null;
+        return (
+          toTray: result.action == CloseAskAction.tray,
+          remember: result.remember,
+        );
+      },
+      stopMonitor: () => unawaited(
+        ref
+            .read(monitorControllerProvider.notifier)
+            .stopAllAsync(reason: 'desktop_stop'),
+      ),
+      applyAskChoice: ({required toTray, required remember}) => ref
+          .read(closePrefsProvider.notifier)
+          .applyAskChoice(toTray: toTray, remember: remember),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Keep prefs / monitor identity warm so close handler sees latest.
+    ref.watch(closePrefsProvider);
+    ref.watch(
+      globalMonitorStateProvider.select(
+        (s) => (s.running, s.config.courseWatch),
+      ),
+    );
+    ref.listen(
+      globalMonitorStateProvider.select(
+        (s) => (s.running, s.config.courseWatch),
+      ),
+      (_, _) {
+        if (DesktopShell.instance.trayAvailable.value) {
+          DesktopShell.instance.runGuarded(
+            DesktopShell.instance.updateTrayMenu(),
+          );
+        }
+      },
+    );
+    ref.listen(
+      globalMonitorStateProvider.select((s) => desktopTrayStatus(s.trayStatus)),
+      (_, _) {
+        if (DesktopShell.instance.trayAvailable.value) {
+          DesktopShell.instance.runGuarded(
+            DesktopShell.instance.updateTrayStatus(),
+          );
+        }
+      },
+    );
+    return widget.child;
+  }
+
+  @override
+  void dispose() {
+    final shell = DesktopShell.instance;
+    if (shell.callbacks == _callbacks) {
+      shell.callbacks = null;
+      shell.readMonitorState = null;
+      shell.readPrefs = null;
+    }
+    super.dispose();
   }
 }

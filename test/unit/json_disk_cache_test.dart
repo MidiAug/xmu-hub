@@ -1,10 +1,27 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/cache/remote_course_cache.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:xmu_hub/core/storage/json_disk_cache.dart';
 import 'package:xmu_hub/features/homework/homework_models.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+
+class _PausedWrites extends InMemorySharedPreferencesStore {
+  _PausedWrites() : super.withData({});
+  final entered = Completer<void>();
+  final resume = Completer<void>();
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    entered.complete();
+    await resume.future;
+    return super.setValue(valueType, key, value);
+  }
+}
 
 class _RejectWrites extends InMemorySharedPreferencesStore {
   _RejectWrites() : super.withData({});
@@ -18,6 +35,45 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  test('rejects pending, mid-clear and stale fetch writes', () async {
+    final epoch = RemoteCacheBarrier.clearEpoch;
+    final pending = JsonDiskCache.writeList('pending', []);
+    final resume = Completer<void>();
+    final clear = clearRemoteCourseCache(beforeDelete: () => resume.future);
+    expect(await pending, isFalse);
+    final during = JsonDiskCache.captureWriteEpoch();
+    expect(await JsonDiskCache.writeList('during', []), isFalse);
+    resume.complete();
+    await clear;
+    expect(
+      await JsonDiskCache.writeList('late', [], clearEpoch: epoch),
+      isFalse,
+    );
+    expect(
+      await JsonDiskCache.writeList('during', [], clearEpoch: during),
+      isFalse,
+    );
+    for (final suffix in ['pending', 'during', 'late']) {
+      expect(await JsonDiskCache.readList(suffix), isNull);
+    }
+    expect(await JsonDiskCache.writeList('late', []), isTrue);
+  });
+
+  test('clear drains a paused disk write and revokes its result', () async {
+    final store = _PausedWrites();
+    SharedPreferencesStorePlatform.instance = store;
+    final write = JsonDiskCache.writeList('paused', [
+      {'id': 1},
+    ]);
+    await store.entered.future;
+    final clear = clearRemoteCourseCache();
+    store.resume.complete();
+    expect(await write, isFalse);
+    await clear;
+    await (await SharedPreferences.getInstance()).reload();
+    expect(await JsonDiskCache.readList('paused'), isNull);
   });
 
   test('JsonDiskCache round-trips list envelope', () async {

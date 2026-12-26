@@ -1,4 +1,4 @@
-import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/core/capabilities/platform_ports.dart';
 
 /// User-facing content only; never include codes, raw payloads or account data.
 class DesktopNotificationContent {
@@ -13,7 +13,9 @@ class DesktopNotificationContent {
     body: '雷达签到  点击返回应用',
   );
 
-  factory DesktopNotificationContent.discovery(List<RollcallItem> items) {
+  factory DesktopNotificationContent.discovery(
+    List<PlatformRollcallAlert> items,
+  ) {
     assert(items.isNotEmpty);
     if (items.length == 1) {
       return DesktopNotificationContent(
@@ -30,17 +32,19 @@ class DesktopNotificationContent {
     );
   }
 
-  factory DesktopNotificationContent.result(RollcallItem item, bool ok) =>
-      DesktopNotificationContent(
-        title: _course(item),
-        body: '${_type(item)}  ${ok ? '自动签到成功' : '自动签到未成功，请打开应用处理'}',
-      );
+  factory DesktopNotificationContent.result(
+    PlatformRollcallAlert item,
+    bool ok,
+  ) => DesktopNotificationContent(
+    title: _course(item),
+    body: '${_type(item)}  ${ok ? '自动签到成功' : '自动签到未成功，请打开应用处理'}',
+  );
 
-  static String _course(RollcallItem item) {
+  static String _course(PlatformRollcallAlert item) {
     final title = item.courseTitle.replaceAll(RegExp(r'\s+'), ' ').trim();
     return title.isEmpty ? '未命名课程' : title;
   }
 
-  static String _type(RollcallItem item) =>
-      item.type == RollcallType.unknown ? '签到（类型待确认）' : '${item.typeLabel}签到';
+  static String _type(PlatformRollcallAlert item) =>
+      item.typeLabel == null ? '签到（类型待确认）' : '${item.typeLabel}签到';
 }

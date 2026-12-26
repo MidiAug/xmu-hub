@@ -1,3 +1,4 @@
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:xmu_hub/features/location/location_validation_store.dart';
 import 'package:xmu_hub/features/schedule/schedule_detection.dart';
 import 'dart:async';
@@ -65,6 +66,12 @@ class AndroidMonitorTaskHandler extends TaskHandler {
       } catch (_) {
         // Tests without path_provider can still exercise task coordination.
       }
+      // This isolate has no widget composition root. Read the native label.
+      try {
+        _notifications.appName = (await PackageInfo.fromPlatform()).appName;
+      } catch (_) {
+        // A missing package metadata plugin must not stop monitoring.
+      }
       await _notifications.init();
     }
     await _sync(timestamp, starter);
@@ -121,7 +128,7 @@ class AndroidMonitorTaskHandler extends TaskHandler {
           await FlutterForegroundTask.stopService();
         } else if (current.length > 1) {
           await AndroidMonitorPlatform.updateCountdown(
-            title: '鹭汐检测中',
+            title: '${_notifications.appName}检测中',
             text: '${current.length} 个账号独立检测，发现签到后另发提醒',
             deadlineMs: null,
           );
@@ -593,10 +600,10 @@ class _AndroidAccountMonitorTask {
           : '下次检测倒计时  发现签到后另发提醒';
       await AndroidMonitorPlatform.updateCountdown(
         title: run.diagnosticOnly
-            ? '鹭汐  后台测试'
+            ? '${_notifications.appName}  后台测试'
             : _snapshot['discovering'] == false
-            ? '鹭汐  自动签到处理中'
-            : '鹭汐检测中',
+            ? '${_notifications.appName}  自动签到处理中'
+            : '${_notifications.appName}检测中',
         text: text,
         deadlineMs: run.diagnosticOnly ? (diagnostic?['atMs'] as int?) : ms,
       );

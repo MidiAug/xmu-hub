@@ -1,4 +1,4 @@
-part of 'chrome.dart';
+part of 'chrome_base.dart';
 
 /// One option in the shared, single-selection segmented control.
 class AppSegment<T> {
@@ -417,7 +417,7 @@ class _SegmentButton extends StatelessWidget {
       );
     }
 
-    return _AppSurfaceInteraction(
+    return AppSurfaceInteraction(
       onTap: enabled ? onTap : null,
       focusNode: focusNode,
       builder: (context, states) {

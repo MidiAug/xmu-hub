@@ -6,7 +6,7 @@ import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/core/cache/cache_revisions.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:xmu_hub/core/cache/cache_invalidation.dart';
-import 'package:xmu_hub/core/cache/scoped_swr_notifier.dart';
+import 'package:xmu_hub/features/assist/identity_cache.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'academic_identity.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';

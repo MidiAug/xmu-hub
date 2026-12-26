@@ -4,7 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:xmu_hub/platform/app_update_installer.dart';
+import 'package:xmu_hub/core/capabilities/update_package.dart';
 import 'package:xmu_hub/features/update/app_release.dart';
 import 'package:xmu_hub/features/update/github_update_service.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
@@ -138,7 +138,12 @@ class AppUpdateController extends ChangeNotifier {
     try {
       await service.verify(file, candidate);
       verified = true;
-      if (!_disposed) return await installer.install(file, candidate.target);
+      if (!_disposed) {
+        return await installer.install((
+          path: file.path,
+          target: candidate.target,
+        ));
+      }
       return null;
     } catch (_) {
       if (!verified) discardDownloadedFile();

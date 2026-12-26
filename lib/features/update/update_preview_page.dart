@@ -146,7 +146,7 @@ class _UpdatePreviewPageState extends State<UpdatePreviewPage> {
 
 class _PreviewInstaller implements UpdateInstaller {
   @override
-  Future<InstallLaunch> install(File file, UpdateTarget target) async =>
+  Future<InstallLaunch> install(PlatformUpdatePackage package) async =>
       InstallLaunch.launched;
 }
 

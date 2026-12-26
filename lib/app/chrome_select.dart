@@ -1,4 +1,4 @@
-part of 'chrome.dart';
+part of 'chrome_choices.dart';
 
 /// Shared visual language for choice menus and contextual action menus.
 abstract final class AppMenuStyle {
@@ -56,7 +56,7 @@ class AppSelectTrigger extends StatelessWidget {
   final bool plain;
 
   @override
-  Widget build(BuildContext context) => _AppSurfaceInteraction(
+  Widget build(BuildContext context) => AppSurfaceInteraction(
     onTap: onTap,
     focusNode: focusNode,
     builder: (context, states) {

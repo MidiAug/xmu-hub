@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/app/startup_prewarm.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
-import 'package:xmu_hub/core/cache/scoped_swr_notifier.dart';
+import 'package:xmu_hub/features/assist/identity_cache.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'package:xmu_hub/features/campus_card/campus_card_models.dart';
 

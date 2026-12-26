@@ -3,25 +3,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:local_notifier/local_notifier.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:xmu_hub/app/app_brand.dart';
-import 'package:xmu_hub/app/close_ask_dialog.dart';
-import 'package:xmu_hub/app/app_toast.dart';
-import 'package:xmu_hub/app/shell_navigation.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
-import 'package:xmu_hub/features/monitor/monitor_controller.dart';
-import 'package:xmu_hub/features/settings/close_prefs_controller.dart';
 import 'package:xmu_hub/platform/close_prefs.dart';
 import 'package:xmu_hub/platform/desktop_tray_status.dart';
 import 'package:xmu_hub/platform/platform_hooks.dart';
 import 'package:xmu_hub/platform/desktop_notifications.dart';
 import 'package:xmu_hub/platform/windows_desktop_notifications.dart';
 import 'package:xmu_hub/platform/desktop_notification_content.dart';
-import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/core/capabilities/platform_ports.dart';
 
 /// Desktop window close / tray / discovery notification (Phase 3 shell slice).
 class DesktopShell with WindowListener, TrayListener {
@@ -34,12 +27,7 @@ class DesktopShell with WindowListener, TrayListener {
           await windowManager.isFocused(),
       send: _sendNotification,
       sendQuiet: (content) => _sendNotification(content, false, silent: true),
-      showInApp: (body) {
-        final overlay = navigatorKey?.currentState?.overlay;
-        if (overlay == null || !overlay.mounted) return false;
-        AppToast.show(overlay.context, body, targetOverlay: overlay);
-        return true;
-      },
+      showInApp: (body) => callbacks?.showInApp(body) ?? false,
     );
   }
 
@@ -56,15 +44,11 @@ class DesktopShell with WindowListener, TrayListener {
   Future<void>? _initializing;
   bool _quitting = false;
 
-  GlobalKey<NavigatorState>? navigatorKey;
-  MonitorState Function()? readMonitorState;
+  DesktopShellCallbacks? callbacks;
+  PlatformTrayStatus Function()? readMonitorState;
   String? _trayIcon;
   String? _trayTooltip;
-  VoidCallback? stopMonitor;
   ClosePrefs Function()? readPrefs;
-  Future<void> Function({required bool toTray, required bool remember})?
-  applyAskChoice;
-
   var _ready = false;
   var _handlingClose = false;
 
@@ -111,7 +95,7 @@ class DesktopShell with WindowListener, TrayListener {
   Future<void> _setupNotifications() async {
     if (!Platform.isWindows) {
       await localNotifier.setup(
-        appName: kAppDisplayName,
+        appName: PlatformHooks.identity.appName,
         shortcutPolicy: ShortcutPolicy.requireCreate,
       );
       return;
@@ -125,13 +109,16 @@ class DesktopShell with WindowListener, TrayListener {
     final plugin = FlutterLocalNotificationsWindows();
     final initialized = await WindowsDesktopNotifications(plugin: plugin)
         .initialize(
-          (response) => _run(handleNotificationActivation(response.payload)),
+          (response) =>
+              runGuarded(handleNotificationActivation(response.payload)),
         );
     if (!initialized) throw StateError('Windows 通知初始化失败');
     _windowsNotifications = plugin;
     final launch = await plugin.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp == true) {
-      _run(handleNotificationActivation(launch?.notificationResponse?.payload));
+      runGuarded(
+        handleNotificationActivation(launch?.notificationResponse?.payload),
+      );
     }
   }
 
@@ -168,9 +155,7 @@ class DesktopShell with WindowListener, TrayListener {
           MenuItem(key: 'rollcalls', label: '查看签到'),
           MenuItem(
             key: 'stop',
-            label: running && state?.config.courseWatch == true
-                ? '暂停值守'
-                : '停止检测',
+            label: running && state?.courseWatch == true ? '暂停值守' : '停止检测',
             disabled: !running,
           ),
           MenuItem.separator(),
@@ -195,7 +180,7 @@ class DesktopShell with WindowListener, TrayListener {
         binding.schedulerPhase != SchedulerPhase.idle) {
       await binding.endOfFrame;
     }
-    ShellNavigation.instance.openRollcall(popToRoot: true);
+    callbacks?.openRollcall();
   }
 
   Future<void> hideToTray() async {
@@ -214,7 +199,7 @@ class DesktopShell with WindowListener, TrayListener {
     AppLog.event('shell.quit', fields: {'stopPolling': stopPolling});
     if (stopPolling) {
       try {
-        stopMonitor?.call();
+        callbacks?.stopMonitor();
       } catch (_) {}
     }
     try {
@@ -233,7 +218,9 @@ class DesktopShell with WindowListener, TrayListener {
   }
 
   /// Called for new discoveries while monitoring continues.
-  Future<void> notifyRollcallsDiscovered(List<RollcallItem> items) async {
+  Future<void> notifyRollcallsDiscovered(
+    List<PlatformRollcallAlert> items,
+  ) async {
     if (!PlatformHooks.isDesktop || items.isEmpty) return;
     if (!await notifications.notify(items)) throw StateError('桌面通知发送失败');
     AppLog.event('shell.notify_found', fields: {'count': items.length});
@@ -255,21 +242,21 @@ class DesktopShell with WindowListener, TrayListener {
     final notification = test
         ? (_testNotification ??= LocalNotification(
             identifier: testNotificationId,
-            title: kAppDisplayName,
+            title: PlatformHooks.identity.appName,
           ))
         : (_discoveryNotification ??= LocalNotification(
             identifier: discoveryNotificationId,
-            title: kAppDisplayName,
+            title: PlatformHooks.identity.appName,
           ));
     notification.title = content.title;
     notification.body = content.body;
     // LocalNotification already owns a listener: register one click handler only.
     notification.onClick = () =>
-        _run(test ? showMainWindow() : showRollcallFromNotification());
+        runGuarded(test ? showMainWindow() : showRollcallFromNotification());
     await notification.show();
   }
 
-  void _run(Future<void> operation) {
+  void runGuarded(Future<void> operation) {
     unawaited(
       operation.catchError((Object error, StackTrace stack) {
         AppLog.logAppError(
@@ -293,7 +280,9 @@ class DesktopShell with WindowListener, TrayListener {
     // Keep sync; async work is scheduled so we never block the platform channel.
     if (_handlingClose) return;
     _handlingClose = true;
-    _run(_handleCloseRequested().whenComplete(() => _handlingClose = false));
+    runGuarded(
+      _handleCloseRequested().whenComplete(() => _handlingClose = false),
+    );
   }
 
   Future<void> _handleCloseRequested() async {
@@ -317,7 +306,7 @@ class DesktopShell with WindowListener, TrayListener {
         AppLog.event('shell.close_dismissed', fields: {'busy': true});
         return;
       }
-      if (result.action == CloseAskAction.tray) {
+      if (result.toTray) {
         await hideToTray();
       } else {
         await quitApp(stopPolling: true);
@@ -331,8 +320,11 @@ class DesktopShell with WindowListener, TrayListener {
         AppLog.event('shell.close_dismissed', fields: {'busy': false});
         return;
       }
-      final toTray = result.action == CloseAskAction.tray;
-      await applyAskChoice?.call(toTray: toTray, remember: result.remember);
+      final toTray = result.toTray;
+      await callbacks?.applyAskChoice(
+        toTray: toTray,
+        remember: result.remember,
+      );
       if (toTray) {
         await hideToTray();
       } else {
@@ -348,149 +340,42 @@ class DesktopShell with WindowListener, TrayListener {
     }
   }
 
-  Future<CloseAskResult?> _showAsk({
+  Future<CloseChoice?> _showAsk({
     required bool busy,
     required ClosePrefs prefs,
   }) async {
-    final ctx = navigatorKey?.currentContext;
-    if (ctx == null || !ctx.mounted) {
-      return const CloseAskResult(action: CloseAskAction.tray, remember: false);
-    }
-    return showCloseAskDialog(
-      ctx,
-      busy: busy,
-      taskLabel: readMonitorState?.call().config.courseWatch == true
-          ? '值守'
-          : '检测',
-      rememberDefaultChecked: prefs.rememberCheckboxDefault,
+    final bound = callbacks;
+    if (bound == null) return (toTray: true, remember: false);
+    return bound.askClose(
+      busy,
+      readMonitorState?.call().courseWatch == true,
+      prefs.rememberCheckboxDefault,
     );
   }
 
   @override
   void onTrayIconMouseDown() {
-    _run(showMainWindow());
+    runGuarded(showMainWindow());
   }
 
   @override
   void onTrayIconRightMouseDown() {
-    _run(trayManager.popUpContextMenu());
+    runGuarded(trayManager.popUpContextMenu());
   }
 
   @override
   void onTrayMenuItemClick(MenuItem menuItem) {
     switch (menuItem.key) {
       case 'show':
-        _run(showMainWindow());
+        runGuarded(showMainWindow());
       case 'rollcalls':
-        _run(showRollcallFromNotification());
+        runGuarded(showRollcallFromNotification());
       case 'stop':
-        stopMonitor?.call();
+        callbacks?.stopMonitor();
       case 'quit':
-        _run(quitApp(stopPolling: true));
+        runGuarded(quitApp(stopPolling: true));
       default:
         break;
     }
-  }
-}
-
-/// Binds [DesktopShell] callbacks to Riverpod and keeps [navigatorKey] fresh.
-class DesktopShellBinder extends ConsumerStatefulWidget {
-  const DesktopShellBinder({
-    super.key,
-    required this.navigatorKey,
-    required this.child,
-  });
-
-  final GlobalKey<NavigatorState> navigatorKey;
-  final Widget child;
-
-  @override
-  ConsumerState<DesktopShellBinder> createState() => _DesktopShellBinderState();
-}
-
-class _DesktopShellBinderState extends ConsumerState<DesktopShellBinder> {
-  @override
-  void initState() {
-    super.initState();
-    _wire();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      DesktopShell.instance._run(DesktopShell.instance.init());
-    });
-  }
-
-  @override
-  void didUpdateWidget(covariant DesktopShellBinder oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _wire();
-  }
-
-  @override
-  void reassemble() {
-    super.reassemble();
-    _wire();
-    if (DesktopShell.instance.trayAvailable.value) {
-      DesktopShell.instance._run(
-        DesktopShell.instance.updateTrayStatus(force: true),
-      );
-      DesktopShell.instance._run(DesktopShell.instance.updateTrayMenu());
-    }
-  }
-
-  void _wire() {
-    final shell = DesktopShell.instance;
-    shell.navigatorKey = widget.navigatorKey;
-    shell.readMonitorState = () => ref.read(globalMonitorStateProvider);
-    shell.stopMonitor = () => unawaited(
-      ref
-          .read(monitorControllerProvider.notifier)
-          .stopAllAsync(reason: 'desktop_stop'),
-    );
-    shell.readPrefs = () => ref.read(closePrefsProvider);
-    shell.applyAskChoice = ({required toTray, required remember}) {
-      return ref
-          .read(closePrefsProvider.notifier)
-          .applyAskChoice(toTray: toTray, remember: remember);
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Keep prefs / monitor identity warm so close handler sees latest.
-    ref.watch(closePrefsProvider);
-    ref.watch(
-      globalMonitorStateProvider.select(
-        (s) => (s.running, s.config.courseWatch),
-      ),
-    );
-    ref.listen(
-      globalMonitorStateProvider.select(
-        (s) => (s.running, s.config.courseWatch),
-      ),
-      (_, _) {
-        if (DesktopShell.instance.trayAvailable.value) {
-          DesktopShell.instance._run(DesktopShell.instance.updateTrayMenu());
-        }
-      },
-    );
-    ref.listen(globalMonitorStateProvider.select(desktopTrayStatus), (_, _) {
-      if (DesktopShell.instance.trayAvailable.value) {
-        DesktopShell.instance._run(DesktopShell.instance.updateTrayStatus());
-      }
-    });
-    _wire();
-    return widget.child;
-  }
-
-  @override
-  void dispose() {
-    final shell = DesktopShell.instance;
-    if (shell.navigatorKey == widget.navigatorKey) {
-      shell.navigatorKey = null;
-      shell.readMonitorState = null;
-      shell.stopMonitor = null;
-      shell.readPrefs = null;
-      shell.applyAskChoice = null;
-    }
-    super.dispose();
   }
 }

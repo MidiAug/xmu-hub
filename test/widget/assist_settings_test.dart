@@ -1,9 +1,9 @@
 import 'package:xmu_hub/core/config/app_capabilities.dart';
 import 'dart:io';
+import 'package:xmu_hub/core/identity/account_credential_keys.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
 import 'package:xmu_hub/core/session/assist_identity_store.dart';
 import 'package:xmu_hub/core/session/session_credential.dart';
-import 'package:xmu_hub/core/session/assist_service.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -280,7 +280,7 @@ void main() {
               ),
             );
             await memory.write(
-              AssistService.accountCredKey(2),
+              accountCredKey(2),
               '{"username":"fixture"}',
             );
             await memory.write(
@@ -313,7 +313,7 @@ void main() {
             await tester.tap(find.text('清理旧协助凭据'));
             await tester.pumpAndSettle();
             expect(await AssistIdentityStore(memory).list(), isEmpty);
-            expect(await memory.read(AssistService.accountCredKey(2)), isNull);
+            expect(await memory.read(accountCredKey(2)), isNull);
             expect(
               await memory.read('${SecureStore.assistSessionCookiePrefix}2'),
               isNull,

@@ -1,3 +1,5 @@
+import 'package:xmu_hub/core/capabilities/platform_ports.dart';
+
 enum RollcallType { number, radar, qrcode, unknown }
 
 RollcallType resolveRollcallType(Map<String, dynamic> data) {
@@ -48,6 +50,12 @@ class RollcallItem {
     this.numberCode,
     this.numberCodeError,
   });
+
+  PlatformRollcallAlert get platformAlert => (
+    rollcallId: rollcallId,
+    courseTitle: courseTitle,
+    typeLabel: type == RollcallType.unknown ? null : typeLabel,
+  );
 
   final int rollcallId;
   final String courseTitle;

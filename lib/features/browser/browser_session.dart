@@ -1,27 +1,12 @@
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/providers.dart';
+import 'package:xmu_hub/core/identity/identity_scope.dart';
 import 'package:xmu_hub/core/session/session_key.dart';
-import 'package:xmu_hub/features/assist/assist_controller.dart';
-import 'package:xmu_hub/features/auth/auth_controller.dart';
-import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/assist/identity_selection.dart';
 
-typedef BrowserIdentity = ({int? ownerId, int? userId, int? assistId});
-
-final browserIdentityProvider = Provider<BrowserIdentity>((ref) {
-  final auth = ref.watch(authControllerProvider);
-  if (!auth.isSignedIn) return (ownerId: null, userId: null, assistId: null);
-  final assist = ref.watch(selectedRollcallAccountProvider);
-  final validAssist = ref
-      .watch(assistControllerProvider)
-      .identities
-      .any((a) => a.userId == assist);
-  return (
-    ownerId: auth.profile!.id,
-    userId: validAssist ? assist : auth.profile!.id,
-    assistId: validAssist ? assist : null,
-  );
-});
+typedef BrowserIdentity = IdentityScope;
+final browserIdentityProvider = identityScopeProvider;
 
 String browserProfileName(BrowserIdentity identity) => identity.userId == null
     ? 'anonymous'

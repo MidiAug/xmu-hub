@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/core/cache/cache_invalidation.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
-import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/core/identity/identity_scope.dart';
 
 /// Cached snapshot returned by [ScopedSwrNotifier.readCache].
 class ScopedCacheHit<T> {
@@ -28,18 +28,21 @@ class ScopedCacheHit<T> {
 /// Shared identity-scoped Stale-While-Revalidate (SWR) base notifier.
 ///
 /// Centralizes:
-/// - `BrowserIdentity` generation guards across async boundaries
+/// - `IdentityScope` generation guards across async boundaries
 /// - Singleflight in-flight request coalescing (including cold `build()`)
 /// - 15s manual refresh throttle (bypassable after local mutations)
 /// - Session-persistent exponential automatic failure backoff (5m -> 15m -> 30m)
 /// - Session-persistent unchanged content-hash backoff
 /// - Cross-domain [CacheInvalidationBus] subscriptions & [CacheTelemetry]
 abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
+  ScopedSwrNotifier(this.identityScopeProvider);
+
+  final Provider<IdentityScope> identityScopeProvider;
   DateTime? fetchedAt;
   bool updating = false;
   String? warning;
 
-  late BrowserIdentity _identity;
+  late IdentityScope _identity;
   int _revision = 0;
   int _refreshSeq = 0;
   int _epoch = RemoteCacheBarrier.clearEpoch;
@@ -55,7 +58,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
   }
 
   @protected
-  BrowserIdentity get identity => _identity;
+  IdentityScope get identity => _identity;
 
   @protected
   int get currentRevision => _revision;
@@ -75,7 +78,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
   bool isCurrent(int revision) =>
       revision == _revision &&
       RemoteCacheBarrier.current(_epoch) &&
-      ref.read(browserIdentityProvider) == _identity;
+      ref.read(identityScopeProvider) == _identity;
 
   @protected
   DateTime now() => ref.read(cacheClockProvider)();
@@ -113,7 +116,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
   void watchExtraDependencies() {}
 
   @protected
-  void onIdentityReset(BrowserIdentity next) {}
+  void onIdentityReset(IdentityScope next) {}
 
   @protected
   void onDisposeResources() {}
@@ -145,27 +148,27 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
   Future<void>? get refreshFlight => _flight;
 
   @protected
-  Future<ScopedCacheHit<T>?> readCache(BrowserIdentity identity);
+  Future<ScopedCacheHit<T>?> readCache(IdentityScope identity);
 
   @protected
   Future<T?> prepareBeforeColdFetch(
     int revision,
-    BrowserIdentity identity,
+    IdentityScope identity,
   ) async => null;
 
   @protected
-  Future<T> fetchRemote(int revision, BrowserIdentity identity);
+  Future<T> fetchRemote(int revision, IdentityScope identity);
 
   @protected
   Future<void> writeCache(
     int revision,
-    BrowserIdentity identity,
+    IdentityScope identity,
     T value,
     DateTime fetchedAt,
   );
 
   @protected
-  void onCacheWritten(BrowserIdentity identity, T value, DateTime fetchedAt) {}
+  void onCacheWritten(IdentityScope identity, T value, DateTime fetchedAt) {}
 
   @protected
   Duration freshFor(T value, DateTime now);
@@ -193,7 +196,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
     if (keepAliveOnBuild) {
       ref.keepAlive();
     }
-    _identity = ref.watch(browserIdentityProvider);
+    _identity = ref.watch(identityScopeProvider);
     watchExtraDependencies();
     onIdentityReset(_identity);
 
@@ -210,7 +213,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
         ref.invalidateSelf();
         return;
       }
-      if (ref.read(browserIdentityProvider) != _identity) return;
+      if (ref.read(identityScopeProvider) != _identity) return;
       unawaited(
         refresh(
           automatic: !event.bypassThrottle,
@@ -465,7 +468,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
   Future<void> _commit(
     int revision,
     int version,
-    BrowserIdentity owner,
+    IdentityScope owner,
     T value,
     DateTime stamp,
   ) async {

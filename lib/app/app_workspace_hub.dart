@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/app_metric.dart';
+import 'package:xmu_hub/app/chrome_base.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 /// One tab option in [AppTabBar] (borderless underline tab strip).

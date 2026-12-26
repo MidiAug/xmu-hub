@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/core/cache/cache_invalidation.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
-import 'package:xmu_hub/features/browser/browser_session.dart';
+import 'package:xmu_hub/core/identity/identity_scope.dart';
 
 class FeatureCacheEntry<T> {
   const FeatureCacheEntry(this.data, this.fetchedAt);
@@ -170,8 +170,10 @@ class FeatureSessionCache {
   }
 }
 
-final featureSessionCacheProvider = Provider<FeatureSessionCache>((ref) {
-  ref.watch(browserIdentityProvider);
+Provider<FeatureSessionCache> createFeatureSessionCacheProvider(
+  Provider<IdentityScope> identityScopeProvider,
+) => Provider<FeatureSessionCache>((ref) {
+  ref.watch(identityScopeProvider);
   final cache = FeatureSessionCache(
     now: ref.read(cacheClockProvider),
     telemetry: ref.read(cacheTelemetryProvider),

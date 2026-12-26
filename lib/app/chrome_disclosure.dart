@@ -1,4 +1,4 @@
-part of 'chrome.dart';
+part of 'chrome_base.dart';
 
 /// Quiet, keyboard-operable disclosure shared by settings and reading panels.
 class AppDisclosure extends StatefulWidget {

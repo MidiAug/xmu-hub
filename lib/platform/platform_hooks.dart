@@ -3,11 +3,12 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:xmu_hub/app/app_brand.dart';
-import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/core/capabilities/platform_ports.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 abstract final class PlatformHooks {
+  static late PlatformAppIdentity identity;
+
   static bool get isDesktop {
     if (kIsWeb) return false;
     return Platform.isWindows || Platform.isLinux || Platform.isMacOS;
@@ -24,8 +25,9 @@ abstract final class PlatformHooks {
   }
 
   /// Only fresh discoveries, preserving course and type for platform reminders.
-  static Future<void> Function(List<RollcallItem> items)? onRollcallsDiscovered;
-  static Future<void> Function(RollcallItem item, bool ok)?
+  static Future<void> Function(List<PlatformRollcallAlert> items)?
+  onRollcallsDiscovered;
+  static Future<void> Function(PlatformRollcallAlert item, bool ok)?
   onAutomaticAnswerResult;
 
   /// Icon for “跟随系统” appearance — matches current form factor.
@@ -50,14 +52,15 @@ abstract final class PlatformHooks {
     return Icons.smartphone_outlined;
   }
 
-  static Future<void> initOptional() async {
+  static Future<void> initOptional(PlatformAppIdentity app) async {
+    identity = app;
     if (!isDesktop) return;
     await windowManager.ensureInitialized();
     final options = WindowOptions(
       size: AppLayout.windowSize,
       minimumSize: AppLayout.minimumWindowSize,
       maximumSize: const Size(10000, 10000),
-      title: kAppDisplayName,
+      title: identity.appName,
       titleBarStyle: TitleBarStyle.hidden,
       backgroundColor: Colors.transparent,
     );

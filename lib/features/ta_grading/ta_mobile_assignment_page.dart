@@ -1,3 +1,4 @@
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/chrome.dart';
@@ -77,6 +78,7 @@ class _TaMobileAssignmentPageState extends ConsumerState<TaMobileAssignmentPage>
           orElse: () => _summary,
         ),
       );
+      final epoch = JsonDiskCache.captureWriteEpoch();
       final result = await _repository.students(
         widget.courseId,
         widget.assignment.id,
@@ -90,6 +92,7 @@ class _TaMobileAssignmentPageState extends ConsumerState<TaMobileAssignmentPage>
           widget.courseId,
           widget.assignment.id,
           result,
+          clearEpoch: epoch,
         );
       }
       return result;

@@ -1,8 +1,8 @@
 import 'package:cookie_jar/cookie_jar.dart';
+import 'package:xmu_hub/core/identity/account_credential_keys.dart';
 import 'package:xmu_hub/core/identity/device_identity.dart';
 import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/session/assist_identity_store.dart';
-import 'package:xmu_hub/core/session/assist_service.dart';
 import 'package:xmu_hub/core/session/session_client_registry.dart';
 import 'package:xmu_hub/features/academic/academic_session.dart';
 import 'package:dio/dio.dart';
@@ -365,7 +365,7 @@ class AuthRepository {
         await attempt(
           () => store.delete(SessionKey.assist(id).secureCookieKey),
         );
-        await attempt(() => store.delete(AssistService.accountCredKey(id)));
+        await attempt(() => store.delete(accountCredKey(id)));
         await clearAccount(id);
       }
       await roster.clear();

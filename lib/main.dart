@@ -10,9 +10,11 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app.dart';
 import 'package:xmu_hub/app/auth_session.dart';
+import 'package:xmu_hub/core/identity/identity_scope.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/features/browser/browser_profile_cleanup.dart';
 import 'package:xmu_hub/platform/platform_hooks.dart';
 import 'package:xmu_hub/features/rollcall/desktop_qr_preview.dart';
 import 'package:xmu_hub/features/rollcall/desktop_qr_window.dart';
@@ -73,7 +75,7 @@ Future<void> main(List<String> arguments) async {
         return true;
       };
 
-      await PlatformHooks.initOptional();
+      await PlatformHooks.initOptional(platformAppIdentity);
       AppLog.attachLifecycleListener();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         AppLog.event(
@@ -97,6 +99,7 @@ Future<void> main(List<String> arguments) async {
         ProviderScope(
           overrides: [
             authControllerProvider.overrideWith(createAppAuthController),
+            identityCleanupProvider.overrideWith(browserProfileCleanup),
           ],
           child: const XmuHubApp(),
         ),

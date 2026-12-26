@@ -8,20 +8,13 @@ const _coreFeatures = {
   'core/cache/course_catalog_store.dart -> features/rollcall/session_block.dart',
   'core/cache/course_rollcalls_store.dart -> features/rollcall/rollcall_models.dart',
   'core/cache/course_schedule_store.dart -> features/rollcall/session_block.dart',
-  'core/cache/feature_session_cache.dart -> features/browser/browser_session.dart',
   'core/cache/history_candidates.dart -> features/rollcall/session_block.dart',
   'core/cache/history_candidates.dart -> features/schedule/course_period_clock.dart',
-  'core/cache/scoped_swr_notifier.dart -> features/browser/browser_session.dart',
   'core/logging/http_log_summary.dart -> features/rollcall/rollcall_models.dart',
   'core/network/campus_cas_client.dart -> features/auth/ids_auth.dart',
-  'core/session/assist_service.dart -> features/academic/academic_session.dart',
-  'core/session/assist_service.dart -> features/auth/auth_models.dart',
-  'core/session/assist_service.dart -> features/auth/auth_repository.dart',
 };
 
 const _platformFeatures = {
-  'platform/android_monitor_shell.dart -> features/monitor/monitor_models.dart',
-  'platform/android_monitor_store.dart -> features/monitor/monitor_models.dart',
   'platform/android_monitor_task.dart -> features/location/course_radar_store.dart',
   'platform/android_monitor_task.dart -> features/location/location_validation_store.dart',
   'platform/android_monitor_task.dart -> features/monitor/automatic_rollcall_answer.dart',
@@ -29,35 +22,14 @@ const _platformFeatures = {
   'platform/android_monitor_task.dart -> features/rollcall/rollcall_models.dart',
   'platform/android_monitor_task.dart -> features/rollcall/rollcall_repository.dart',
   'platform/android_monitor_task.dart -> features/schedule/schedule_detection.dart',
-  'platform/app_update_installer.dart -> features/update/app_release.dart',
-  'platform/desktop_notification_content.dart -> features/rollcall/rollcall_models.dart',
-  'platform/desktop_notifications.dart -> features/rollcall/rollcall_models.dart',
-  'platform/desktop_shell.dart -> features/monitor/monitor_controller.dart',
-  'platform/desktop_shell.dart -> features/rollcall/rollcall_models.dart',
-  'platform/desktop_shell.dart -> features/settings/close_prefs_controller.dart',
-  'platform/desktop_tray_status.dart -> features/monitor/monitor_controller.dart',
-  'platform/platform_hooks.dart -> features/rollcall/rollcall_models.dart',
-  'platform/shell_debug_preview.dart -> features/monitor/monitor_controller.dart',
 };
 
-const _platformApp = {
-  'platform/android_monitor_notifications.dart -> app/app_brand.dart',
-  'platform/android_monitor_shell.dart -> app/shell_navigation.dart',
-  'platform/desktop_shell.dart -> app/app_brand.dart',
-  'platform/desktop_shell.dart -> app/app_toast.dart',
-  'platform/desktop_shell.dart -> app/close_ask_dialog.dart',
-  'platform/desktop_shell.dart -> app/shell_navigation.dart',
-  'platform/desktop_tray_status.dart -> app/app_brand.dart',
-  'platform/platform_hooks.dart -> app/app_brand.dart',
-  'platform/shell_debug_preview.dart -> app/app_toast.dart',
-  'platform/windows_desktop_notifications.dart -> app/app_brand.dart',
-};
+const _platformApp = <String>{};
 
 const _featurePairs = {
   'features/academic <-> features/auth',
   'features/academic <-> features/grades',
   'features/agenda <-> features/campus',
-  'features/assist <-> features/browser',
   'features/assist <-> features/monitor',
   'features/assist <-> features/rollcall',
   'features/assist <-> features/schedule',
@@ -78,41 +50,7 @@ const _featurePairs = {
   'features/rollcall <-> features/schedule',
 };
 
-const _cycleEdges = {
-  'app/academic_initialization.dart -> app/startup_prewarm.dart',
-  'app/startup_prewarm.dart -> app/academic_initialization.dart',
-
-  'core/session/assist_service.dart -> features/auth/auth_repository.dart',
-  'features/auth/auth_repository.dart -> core/session/assist_service.dart',
-
-  'features/assist/assist_controller.dart -> features/browser/browser_environment.dart',
-  'features/assist/assist_controller.dart -> features/browser/browser_session.dart',
-  'features/browser/browser_environment.dart -> features/browser/browser_session.dart',
-  'features/browser/browser_session.dart -> features/assist/assist_controller.dart',
-  'features/browser/browser_session.dart -> features/rollcall/rollcall_account.dart',
-  'features/rollcall/rollcall_account.dart -> features/assist/assist_controller.dart',
-
-  'app/app_adaptive_modal.dart -> app/app_dialogs.dart',
-  'app/app_adaptive_modal.dart -> app/chrome.dart',
-  'app/app_dialogs.dart -> app/app_form_controls.dart',
-  'app/app_dialogs.dart -> app/app_icon_button.dart',
-  'app/app_error_state.dart -> app/app_form_controls.dart',
-  'app/app_error_state.dart -> app/chrome.dart',
-  'app/app_form_controls.dart -> app/app_icon_button.dart',
-  'app/app_form_controls.dart -> app/chrome.dart',
-  'app/app_icon_button.dart -> app/chrome.dart',
-  'app/app_skeleton.dart -> app/chrome.dart',
-  'app/app_workspace_hub.dart -> app/chrome.dart',
-  'app/chrome.dart -> app/app_adaptive_modal.dart',
-  'app/chrome.dart -> app/app_dialogs.dart',
-  'app/chrome.dart -> app/app_error_state.dart',
-  'app/chrome.dart -> app/app_form_controls.dart',
-  'app/chrome.dart -> app/app_icon_button.dart',
-  'app/chrome.dart -> app/app_skeleton.dart',
-  'app/chrome.dart -> app/app_workspace_hub.dart',
-  'app/chrome.dart -> app/shell_tab_exit_guard.dart',
-  'app/shell_tab_exit_guard.dart -> app/app_dialogs.dart',
-};
+const _cycleEdges = <String>{};
 
 typedef _Graph = Map<String, Set<String>>;
 

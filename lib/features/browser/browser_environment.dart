@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
-import 'browser_session.dart';
+import 'package:xmu_hub/core/identity/identity_scope.dart';
 
-BrowserIdentity? _lastNonWindowsWebViewIdentity;
+IdentityScope? _lastNonWindowsWebViewIdentity;
 
 /// Clears shared WebView cookies and web storage on non-Windows platforms
 /// (Android/iOS/macOS share a single WebView cookie/storage store).
@@ -20,8 +20,8 @@ Future<void> clearSharedWebViewData() async {
 }
 
 /// Ensures non-Windows WebView storage is cleared whenever the active
-/// [BrowserIdentity] changes between WebView opens.
-Future<void> ensureNonWindowsWebViewIsolation(BrowserIdentity identity) async {
+/// [IdentityScope] changes between WebView opens.
+Future<void> ensureNonWindowsWebViewIsolation(IdentityScope identity) async {
   if (Platform.isWindows) return;
   if (_lastNonWindowsWebViewIdentity != null &&
       _lastNonWindowsWebViewIdentity != identity) {

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:xmu_hub/features/monitor/monitor_models.dart';
+import 'package:xmu_hub/core/capabilities/monitor_config.dart';
 
 /// Only task metadata belongs in preferences. Cookies stay in secure storage.
 class AndroidMonitorRun {

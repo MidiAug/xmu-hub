@@ -7,11 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/app/auth_session.dart';
 import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
+import 'package:xmu_hub/core/identity/account_credential_keys.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_http_client.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
 import 'package:xmu_hub/core/session/assist_identity_store.dart';
-import 'package:xmu_hub/core/session/assist_service.dart';
 import 'package:xmu_hub/core/session/session_client_registry.dart';
 import 'package:xmu_hub/core/session/session_credential.dart';
 import 'package:xmu_hub/core/session/session_key.dart';
@@ -490,7 +490,7 @@ void main() {
         AcademicSession.credentialKey(101): 'owner-jw',
         'lecture_session_v1_101_101': 'owner-lecture',
         'academic_student_profile_v1_101': 'owner-profile',
-        AssistService.accountCredKey(202): '{"username":"202","password":"p"}',
+        accountCredKey(202): '{"username":"202","password":"p"}',
         SessionKey.assist(202).secureCookieKey: 'assist-cookies',
         AcademicSession.credentialKey(202): 'assist-jw',
         'lecture_session_v1_101_202': 'assist-lecture',
@@ -527,7 +527,7 @@ void main() {
 
       expect(await roster.list(), isEmpty);
       expect(await store.read(AssistIdentityStore.rosterKey), isNull);
-      expect(await store.read(AssistService.accountCredKey(202)), isNull);
+      expect(await store.read(accountCredKey(202)), isNull);
       expect(await store.read(SessionKey.assist(202).secureCookieKey), isNull);
       expect(await store.read(AcademicSession.credentialKey(101)), isNull);
       expect(await store.read(AcademicSession.credentialKey(202)), isNull);

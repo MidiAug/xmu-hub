@@ -1,8 +1,8 @@
+import 'package:xmu_hub/features/assist/identity_cache.dart';
 import 'package:xmu_hub/features/campus_card/electricity_provider.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
-import 'package:xmu_hub/core/cache/feature_session_cache.dart';
 import 'package:xmu_hub/features/campus_card/campus_card_records.dart';
 import 'dart:async';
 import 'dart:convert';

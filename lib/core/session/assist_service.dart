@@ -1,15 +1,16 @@
 import 'dart:async';
-import 'package:xmu_hub/core/identity/device_identity.dart';
-import 'package:xmu_hub/features/auth/auth_models.dart';
 import 'dart:convert';
-import 'package:dio/dio.dart';
-import 'package:xmu_hub/core/network/request_failure.dart';
 
 import 'package:cookie_jar/cookie_jar.dart';
+import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
+import 'package:xmu_hub/core/identity/account_credential_keys.dart';
+import 'package:xmu_hub/core/identity/device_identity.dart';
+import 'package:xmu_hub/core/identity/user_profile.dart';
 import 'package:xmu_hub/core/network/campus_cas_client.dart';
-import 'package:xmu_hub/core/network/tron_http_client.dart';
+import 'package:xmu_hub/core/network/request_failure.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
+import 'package:xmu_hub/core/network/tron_http_client.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
 import 'package:xmu_hub/core/session/assist_identity_store.dart';
 import 'package:xmu_hub/core/session/session_client_registry.dart';
@@ -17,8 +18,6 @@ import 'package:xmu_hub/core/session/session_credential.dart';
 import 'package:xmu_hub/core/session/session_credential_crypto.dart';
 import 'package:xmu_hub/core/session/session_key.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
-import 'package:xmu_hub/features/academic/academic_session.dart';
-import 'package:xmu_hub/features/auth/auth_repository.dart';
 
 class AssistProfileSnapshot {
   const AssistProfileSnapshot({
@@ -79,10 +78,10 @@ class AssistService {
   final AssistTokenCodec _codec;
   final AssistIdentityStore _roster;
   final AssistProfileProber? probeProfile;
+  /// Required for password imports and reauthentication. Cookie-only
+  /// sessions can be handled without an authentication backend.
   final AssistAccountLoginFn? accountLogin;
   final AssistCourseCatalogFn? courseCatalog;
-
-  static String accountCredKey(int userId) => 'assist_account_cred_$userId';
 
   Future<List<AssistIdentity>> listIdentities() async {
     final list = await _roster.list();
@@ -461,7 +460,7 @@ class AssistService {
     }
     await registry.disposeAssist(userId);
     await _store.delete(accountCredKey(userId));
-    await _store.delete(AcademicSession.credentialKey(userId));
+    await _store.delete(academicCredentialKey(userId));
     final ownerId = int.tryParse(await _store.read(SecureStore.keyUserId) ?? '');
     if (ownerId != null) {
       await _store.delete('lecture_session_v1_${ownerId}_$userId');
@@ -491,17 +490,7 @@ class AssistService {
         targetClient: targetClient,
       );
     }
-    await targetClient.init();
-    final auth = AuthRepository(
-      http: targetClient,
-      store: SecureStore.memory(),
-    );
-    final profile = await auth.signIn(username: username, password: password);
-    return AssistProfileSnapshot(
-      id: profile.id,
-      name: profile.name,
-      studentNo: profile.studentNo ?? username,
-    );
+    throw StateError('Account login requires an AssistAccountLoginFn');
   }
 
   Future<AssistProfileSnapshot> _probe(TronHttpClient client) async {
@@ -512,14 +501,12 @@ class AssistService {
     );
     final data = res.data;
     if (data == null) throw AssistException('协助账号验证失败，请重新导入');
-    final id = (data['id'] as num?)?.toInt() ?? 0;
-    final name =
-        (data['name'] as String?) ?? (data['user_name'] as String?) ?? '用户';
-    if (id <= 0) throw AssistException('协助账号无效，请重新导入');
+    final profile = UserProfile.fromJson(data);
+    if (profile.id <= 0) throw AssistException('协助账号无效，请重新导入');
     return AssistProfileSnapshot(
-      id: id,
-      name: name,
-      studentNo: UserProfile.fromJson(data).studentNo,
+      id: profile.id,
+      name: profile.name,
+      studentNo: profile.studentNo,
     );
   }
 }

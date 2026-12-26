@@ -346,7 +346,8 @@ class SettingsDataPage extends ConsumerWidget {
                           ? '最小化后发一条发现通知（L1）'
                           : '直接测试声音与震动，不影响正在进行的检测',
                       trailing: Icon(AppIcons.right, color: p.muted, size: 18),
-                      onTap: () => ShellDebugPreview.notifyNow(context),
+                      onTap: () =>
+                          ShellDebugPreview.notifyNow(context, AppToast.show),
                     ),
                     SettingsRow(
                       leading: _dataLeading(
@@ -364,7 +365,10 @@ class SettingsDataPage extends ConsumerWidget {
                       trailing: Icon(AppIcons.right, color: p.muted, size: 18),
                       onTap: () => ShellDebugPreview.scheduleDiscovery(
                         context,
-                        ref,
+                        AppToast.show,
+                        ref
+                            .read(monitorControllerProvider.notifier)
+                            .debugScheduleDiscovery,
                         delay: Duration(
                           seconds: PlatformHooks.isAndroid ? 30 : 10,
                         ),

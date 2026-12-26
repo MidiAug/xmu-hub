@@ -1,3 +1,5 @@
+import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/app/app_brand.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/features/monitor/monitor_controller.dart';
@@ -6,6 +8,7 @@ import 'package:xmu_hub/platform/desktop_shell.dart';
 import 'package:xmu_hub/platform/desktop_tray_status.dart';
 
 void main() {
+  PlatformHooks.identity = (appName: kAppDisplayName, appId: kAppApplicationId);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('waiting, processing and retry retain the active task indicator', () {
@@ -22,21 +25,21 @@ void main() {
         running.copyWith(consecutiveFailures: 1): '获取失败，等待重试',
       };
       for (final entry in phases.entries) {
-        final status = desktopTrayStatus(entry.key);
+        final status = desktopTrayStatus(entry.key.trayStatus);
         expect(status.active, isTrue);
         expect(status.tooltip, endsWith('\n$task：${entry.value}'));
         expect(status.tooltip, isNot(contains('·')));
       }
       expect(
-        desktopTrayStatus(running.copyWith(running: false)).active,
+        desktopTrayStatus(running.copyWith(running: false).trayStatus).active,
         isFalse,
       );
       expect(
-        desktopTrayStatus(running.copyWith(running: false)).tooltip,
+        desktopTrayStatus(running.copyWith(running: false).trayStatus).tooltip,
         endsWith('未运行签到任务'),
       );
       final starting = desktopTrayStatus(
-        running.copyWith(running: false, starting: true),
+        running.copyWith(running: false, starting: true).trayStatus,
       );
       expect(starting.active, isFalse);
       expect(starting.tooltip, endsWith('$task：正在启动'));
@@ -51,7 +54,7 @@ void main() {
       final shell = DesktopShell.instance;
       final previous = shell.readMonitorState;
       var state = const MonitorState(config: MonitorConfig(courseWatch: true));
-      shell.readMonitorState = () => state;
+      shell.readMonitorState = () => state.trayStatus;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
             calls.add(call);

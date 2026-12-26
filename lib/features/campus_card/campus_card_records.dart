@@ -5,8 +5,8 @@ import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/pull_to_refresh.dart';
-import 'package:xmu_hub/core/cache/feature_session_cache.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/features/assist/identity_cache.dart';
 import 'campus_card_providers.dart';
 import 'campus_card_page_session.dart';
 

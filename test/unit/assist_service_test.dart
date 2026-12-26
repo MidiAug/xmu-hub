@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xmu_hub/core/identity/account_credential_keys.dart';
 import 'package:xmu_hub/core/network/tron_http_client.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
 import 'package:xmu_hub/core/session/assist_identity_store.dart';
@@ -233,7 +234,7 @@ void main() {
       expect(identity.kind, AssistCredentialKind.account);
       expect(identity.deviceId, 'acc-dev');
       expect(
-        await store.read(AssistService.accountCredKey(2002)),
+        await store.read(accountCredKey(2002)),
         isNotNull,
       );
     });

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_hub/app/startup_prewarm.dart';
 import 'package:xmu_hub/features/academic/academic_progress_provider.dart';
 import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
@@ -23,11 +22,13 @@ typedef AcademicInitializationStep =
 class AcademicInitializationCoordinator {
   AcademicInitializationCoordinator({
     this.appRef,
+    this.schedulePrewarm,
     required this.currentOwnerId,
     required this.currentSelectedUid,
   });
 
   final Ref? appRef;
+  final Future<void> Function()? schedulePrewarm;
   final int? Function() currentOwnerId;
   final int? Function() currentSelectedUid;
   final Map<
@@ -57,7 +58,7 @@ class AcademicInitializationCoordinator {
       username: username,
       password: password,
     );
-    unawaited(ref.read(startupPrewarmProvider).scheduleForCurrentSession());
+    unawaited(schedulePrewarm?.call());
     return flight;
   }
 
@@ -250,34 +251,6 @@ class AcademicInitializationCoordinator {
       currentOwnerId() == ownerId &&
       currentSelectedUid() == selectedUid;
 }
-
-final academicInitializationProvider =
-    Provider<AcademicInitializationCoordinator>((ref) {
-      final coordinator = AcademicInitializationCoordinator(
-        appRef: ref,
-        currentOwnerId: () => ref.read(authControllerProvider).profile?.id,
-        currentSelectedUid: () => ref.read(selectedRollcallAccountProvider),
-      );
-      ref.listen(authControllerProvider, (previous, next) {
-        if (previous?.profile?.id != next.profile?.id ||
-            previous?.isSignedIn != next.isSignedIn) {
-          coordinator.invalidate();
-        }
-      });
-      ref.listen(selectedRollcallAccountProvider, (previous, next) {
-        if (previous != next) {
-          coordinator.invalidate();
-          // A restored or manually selected identity starts its own warm-up;
-          // cancelling the old queue alone would leave imported accounts cold.
-          final auth = ref.read(authControllerProvider);
-          if (auth.isSignedIn && auth.profile != null) {
-            unawaited(coordinator.initializeOwner(ownerId: auth.profile!.id));
-          }
-        }
-      });
-      ref.onDispose(coordinator.dispose);
-      return coordinator;
-    });
 
 /// Holds the auto-dispose profile provider until its existing read/refresh settles.
 Future<void> initializeAcademicStudentProfile(Ref ref, int ownerId) async {

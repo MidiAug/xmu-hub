@@ -1,3 +1,4 @@
+import 'package:xmu_hub/core/storage/json_disk_cache.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -128,6 +129,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
         orElse: () => _summary,
       );
       _changed();
+      final epoch = JsonDiskCache.captureWriteEpoch();
       final students = await _repository.students(
         widget.courseId,
         widget.assignment.id,
@@ -148,6 +150,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
         widget.courseId,
         widget.assignment.id,
         _students,
+        clearEpoch: epoch,
       );
       unawaited(_checkZip());
     } catch (_) {

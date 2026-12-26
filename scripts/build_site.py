@@ -15,6 +15,23 @@ PAGES = {
     "privacy.html": ("账号与数据说明｜鹭汐第三方开源校园助手", "了解 MidiAug 独立维护的鹭汐网站与客户端的数据边界、统一身份认证直连机制、本机安全凭据存储、更新校验和问题反馈规范。"),
 }
 
+SCREENSHOTS = (
+    "windows-today.png",
+    "windows-tools.png",
+    "windows-gpa.png",
+    "android-today.png",
+    "android-homework.png",
+    "android-timetable.png",
+)
+
+OBSOLETE_SCREENSHOTS = (
+    "windows-rollcall.png",
+    "android-rollcall.png",
+    "android-homework-native.png",
+    "android-homework-native-dark.png",
+    "android-homework-dark.png",
+)
+
 
 def build(base_url: str) -> Path:
     parts = urlsplit(base_url)
@@ -31,10 +48,9 @@ def build(base_url: str) -> Path:
     (assets / "rollcall-web.woff2").unlink(missing_ok=True)
     shutil.copyfile(ROOT / "site/fonts/OFL.txt", assets / "font-OFL.txt")
     shutil.copyfile(ROOT / "assets/icon/app_icon.png", assets / "app_icon.png")
-    for name in ("windows-rollcall.png", "windows-tools.png", "windows-gpa.png",
-                 "android-homework-native.png", "android-homework-native-dark.png"):
+    for name in SCREENSHOTS:
         shutil.copyfile(ROOT / "assets/screenshots" / name, assets / name)
-    for obsolete in ("android-rollcall.png", "android-homework.png", "android-homework-dark.png"):
+    for obsolete in OBSOLETE_SCREENSHOTS:
         (assets / obsolete).unlink(missing_ok=True)
     for filename, (title, description) in PAGES.items():
         url = base_url + ("" if filename == "index.html" else filename)
@@ -51,7 +67,7 @@ def build(base_url: str) -> Path:
 <meta property="og:title" content="{html.escape(title, quote=True)}">
 <meta property="og:description" content="{html.escape(description, quote=True)}">
 <meta property="og:url" content="{html.escape(url, quote=True)}">
-<meta property="og:image" content="{html.escape(base_url, quote=True)}assets/windows-rollcall.png">
+<meta property="og:image" content="{html.escape(base_url, quote=True)}assets/windows-today.png">
 <meta name="twitter:card" content="summary_large_image">'''
         if structured:
             head += f'\n<script type="application/ld+json">{structured}</script>'
@@ -61,7 +77,7 @@ def build(base_url: str) -> Path:
         page = f'''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>{head}
-<meta name="theme-color" content="#ffffff"><link rel="icon" href="assets/app_icon.png">
+<meta name="color-scheme" content="light"><meta name="theme-color" content="#ffffff"><link rel="icon" href="assets/app_icon.png">
 <link rel="stylesheet" href="assets/style.css"><script src="assets/motion.js" defer></script></head><body>
 <a class="skip" href="#main">跳到正文</a>
 <header><div class="nav wrap"><a class="brand" href="index.html"><img src="assets/app_icon.png" width="32" height="32" alt="">鹭汐</a><nav aria-label="主导航">{nav}<a class="nav-source" href="{REPO}">GitHub</a></nav></div></header>

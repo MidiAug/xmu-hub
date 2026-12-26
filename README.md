@@ -25,42 +25,31 @@ Android / Windows　第三方开源项目，非学校官方应用。
 
 ### Windows 桌面工作台
 
-侧栏直达今日概览、课表、作业待办与校园服务目录；桌面端支持课件公告双栏阅读、助教批量批改及窗口自适应布局。
+侧栏直达今日概览、课表、作业待办与校园服务目录；桌面端支持今日上课轻签到、课件公告双栏阅读、助教批量批改及窗口自适应布局。
 
-![Windows 工作台预览](assets/screenshots/windows-rollcall.png)
+![Windows 今日工作台预览](assets/screenshots/windows-today.png)
 
 <details open>
-<summary><strong>作业待办、校园服务目录与学业工具</strong></summary>
+<summary><strong>校园服务目录与 GPA 学业工具</strong></summary>
 
-| 作业与提交状态 | 校园服务目录 |
+| 校园服务目录 | GPA 计算与模拟 |
 | :---: | :---: |
-| ![作业页面组件预览，区分进行中与已截止，显示提交和成绩状态](assets/screenshots/windows-homework.png) | ![Windows 校园服务目录](assets/screenshots/windows-tools.png) |
-
-| GPA 计算与模拟 | 课堂签到记录 |
-| :---: | :---: |
-| ![GPA 页面，按总绩点、学年、近学期或学期计算，并选择参与计算的课程](assets/screenshots/windows-gpa.png) | ![签到记录页面，按状态、类型和时间筛选](assets/screenshots/windows-history.png) |
+| ![Windows 校园服务目录](assets/screenshots/windows-tools.png) | ![GPA 页面，按总绩点、学年、近学期或学期计算，并选择参与计算的课程](assets/screenshots/windows-gpa.png) |
 
 </details>
 
 ### Android 随身端
 
-手机底部提供今日、课表、待办、校园、我的五个核心入口及全局功能检索，深色与浅色主题自适应切换。
+手机底部提供今日、课表、待办、校园、我的五个核心入口及全局功能检索，支持下拉检测轻签到与实时课表时间线。
 
 <table>
-  <tr><th>课堂与今日概览</th><th>深色主题</th><th>作业待办与成绩</th></tr>
+  <tr><th>今日概览与轻签到</th><th>本周课表与实时时间线</th><th>作业待办与成绩</th></tr>
   <tr>
-    <td align="center"><img src="assets/screenshots/android-rollcall.png" width="240" alt="手机今日与课堂界面" /></td>
-    <td align="center"><img src="assets/screenshots/android-rollcall-dark.png" width="240" alt="手机深色模式界面" /></td>
-    <td align="center"><img src="assets/screenshots/android-homework-native.png" width="240" alt="手机作业列表，显示进行中、已截止、提交状态和分数" /></td>
+    <td align="center"><img src="assets/screenshots/android-today.png" width="240" alt="手机今日概览与轻签到界面" /></td>
+    <td align="center"><img src="assets/screenshots/android-timetable.png" width="240" alt="手机本周课表与实时时间线界面" /></td>
+    <td align="center"><img src="assets/screenshots/android-homework.png" width="240" alt="手机作业列表，显示进行中、已截止、提交状态和分数" /></td>
   </tr>
 </table>
-
-<details>
-<summary>查看深色作业页</summary>
-
-<img src="assets/screenshots/android-homework-native-dark.png" width="300" alt="深色模式作业页面" />
-
-</details>
 
 ## 功能版图
 

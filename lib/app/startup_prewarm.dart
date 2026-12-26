@@ -577,12 +577,39 @@ Future<void> _prewarmCampusCard(Ref ref, bool Function() isCurrent) async {
   }
 }
 
-Future<void> _prewarmElectricity(Ref ref, bool Function() isCurrent) async {
+Future<void> _prewarmElectricity(
+  Ref ref,
+  bool Function() isCurrent, {
+  required int ownerId,
+  required int activeUid,
+}) async {
   final sub = ref.container.listen(electricityProvider, (_, _) {});
   try {
     await ref.read(electricityProvider.future);
     if (!isCurrent()) return;
-    await ref.read(electricityProvider.notifier).ensureFresh();
+    final notifier = ref.read(electricityProvider.notifier);
+    var hasRooms = await hasSavedElectricRooms(
+      ownerId: ownerId,
+      userId: activeUid,
+    );
+    if (!isCurrent()) return;
+    if (!hasRooms) {
+      final prefs = await SharedPreferences.getInstance();
+      final attemptKey =
+          'campus_card_dorm_autodetect_v1_${ownerId}_$activeUid';
+      if (prefs.getBool(attemptKey) != true) {
+        await prefs.setBool(attemptKey, true);
+        final detected = await notifier.autoDetectPersonalRoom();
+        if (!isCurrent()) return;
+        if (detected != null) {
+          hasRooms = true;
+          await notifier.autoDetectSharedRoom(detected);
+          if (!isCurrent()) return;
+        }
+      }
+    }
+    if (!hasRooms) return;
+    await notifier.ensureFresh();
   } finally {
     sub.close();
   }
@@ -732,12 +759,11 @@ final startupPrewarmProvider = Provider<StartupPrewarmCoordinator>((ref) {
             ),
             StartupPrewarmStep(
               name: 'electricity',
-              shouldRun: () =>
-                  hasSavedElectricRooms(ownerId: ownerId, userId: activeUid),
-              skipReason: 'no_saved_dorm',
               run: () => _prewarmElectricity(
                 ref,
                 () => isStillActive(ownerId, selectedUid),
+                ownerId: ownerId,
+                activeUid: activeUid,
               ),
             ),
           ],

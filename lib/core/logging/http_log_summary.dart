@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:xmu_hub/core/academic/rollcall_type.dart';
 import 'package:xmu_hub/core/logging/log_redactor.dart';
-import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 /// Path-aware HTTP body projections for diagnostic export (denylist_v1).
 ///

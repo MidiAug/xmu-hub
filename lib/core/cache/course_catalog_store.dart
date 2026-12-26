@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 import 'package:xmu_hub/core/cache/course_schedule_store.dart';
 import 'package:xmu_hub/core/storage/json_disk_cache.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
 
 /// One course in the sticky CourseCatalog (R-35 §4).
 class CatalogCourse {

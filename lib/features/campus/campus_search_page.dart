@@ -15,17 +15,11 @@ import 'package:xmu_hub/core/config/app_capabilities.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
-import 'package:xmu_hub/features/homework/homework_detail_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
-import 'package:xmu_hub/features/schedule/courses_page.dart';
 
 /// A real local index and official guide directory. No external AI requests.
 class CampusSearchPage extends ConsumerStatefulWidget {
-  const CampusSearchPage({
-    super.key,
-    this.modal = false,
-    this.hostContext,
-  });
+  const CampusSearchPage({super.key, this.modal = false, this.hostContext});
 
   final bool modal;
   final BuildContext? hostContext;
@@ -60,7 +54,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
     });
   }
 
-  Future<void> _open(CampusSearchEntry entry, {bool help = false}) async {
+  Future<void> _open(ServiceDescriptor entry, {bool help = false}) async {
     FocusScope.of(context).unfocus();
     final target = widget.modal ? (widget.hostContext ?? context) : context;
     if (widget.modal) {
@@ -73,17 +67,20 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
         title: entry.title,
         url: Uri.parse(entry.url!),
       );
-    } else if (entry.page != null) {
+    } else if (entry.action case final action?) {
+      final buildPage = ref.read(campusServiceBuilderProvider);
       unawaited(
         AppPageRoutes.push(
           target,
-          help ? _FeatureHelpPage(entry: entry) : entry.page!(target),
+          help
+              ? _FeatureHelpPage(entry: entry, open: () => buildPage(action))
+              : buildPage(action),
         ),
       );
     }
   }
 
-  void _openPersonal(Widget page, int? owner, int? scope) {
+  void _openPersonal(CampusServiceAction action, int? owner, int? scope) {
     if (ref.read(authControllerProvider).profile?.id != owner ||
         ref.read(selectedRollcallAccountProvider) != scope) {
       return;
@@ -94,7 +91,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
       Navigator.of(context).pop();
     }
     if (!target.mounted) return;
-    AppPageRoutes.push(target, page);
+    AppPageRoutes.push(target, ref.read(campusServiceBuilderProvider)(action));
   }
 
   @override
@@ -127,17 +124,8 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
       capabilities: ref.watch(appCapabilitiesProvider),
     );
     final guides = campusSearchGuides;
-    final matchedFeatures = features
-        .where(
-          (e) => campusSearchMatches(
-            q,
-            '${e.title} ${e.description} ${e.keywords}',
-          ),
-        )
-        .toList();
-    final matchedGuides = guides
-        .where((e) => campusSearchMatches(q, '${e.title} ${e.keywords}'))
-        .toList();
+    final matchedFeatures = features.matching(q);
+    final matchedGuides = guides.matching(q, includeDescription: false);
     final homework = q.isEmpty
         ? []
         : (data?.homework ?? [])
@@ -170,9 +158,9 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
               SettingsSection(padTop: false, children: rows),
             ],
           );
-    Widget entry(CampusSearchEntry e) => SettingsRow(
+    Widget entry(ServiceDescriptor e) => SettingsRow(
       truncateTitle: true,
-      leading: e.page != null
+      leading: e.action != null
           ? AppServiceSymbol(
               icon: switch (e.title) {
                 'GPA 计算器' => AppIcons.serviceGpa,
@@ -295,7 +283,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
                                           size: 15,
                                         ),
                                         onTap: () => _openPersonal(
-                                          HomeworkDetailPage(seed: item),
+                                          HomeworkDetailAction(item),
                                           owner,
                                           scope,
                                         ),
@@ -316,7 +304,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
                                           size: 15,
                                         ),
                                         onTap: () => _openPersonal(
-                                          CoursesPage(assistUserId: scope),
+                                          TimetableAction(scope),
                                           owner,
                                           scope,
                                         ),
@@ -409,9 +397,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
 
     final resultsList = ListView(
       padding: android
-          ? EdgeInsets.only(
-              bottom: MediaQuery.viewPaddingOf(context).bottom,
-            )
+          ? EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom)
           : const EdgeInsets.only(bottom: 16),
       keyboardDismissBehavior: android
           ? ScrollViewKeyboardDismissBehavior.onDrag
@@ -433,9 +419,7 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
                         '培养完成情况',
                         '厦大指南',
                       ])
-                        matchedFeatures.firstWhere(
-                          (e) => e.title == title,
-                        ),
+                        matchedFeatures.firstWhere((e) => e.title == title),
                     ]
                   : matchedFeatures)
               .map(entry)
@@ -453,11 +437,8 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
               subtitle: item.courseName,
               subtitleMaxLines: 1,
               trailing: const Icon(AppIcons.right, size: 18),
-              onTap: () => _openPersonal(
-                HomeworkDetailPage(seed: item),
-                owner,
-                scope,
-              ),
+              onTap: () =>
+                  _openPersonal(HomeworkDetailAction(item), owner, scope),
             ),
         ]),
         section('当前账号的课程', [
@@ -471,15 +452,10 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
               title: name,
               subtitle: '在课表中查看',
               trailing: const Icon(AppIcons.right, size: 18),
-              onTap: () => _openPersonal(
-                CoursesPage(assistUserId: scope),
-                owner,
-                scope,
-              ),
+              onTap: () => _openPersonal(TimetableAction(scope), owner, scope),
             ),
         ]),
-        if (q.isNotEmpty)
-          section('校园知识与办事', matchedGuides.map(entry).toList()),
+        if (q.isNotEmpty) section('校园知识与办事', matchedGuides.map(entry).toList()),
         if (q.isNotEmpty &&
             matchedFeatures.isEmpty &&
             matchedGuides.isEmpty &&
@@ -554,8 +530,9 @@ class _CampusSearchPageState extends ConsumerState<CampusSearchPage> {
 }
 
 class _FeatureHelpPage extends StatelessWidget {
-  const _FeatureHelpPage({required this.entry});
-  final CampusSearchEntry entry;
+  const _FeatureHelpPage({required this.entry, required this.open});
+  final Widget Function() open;
+  final ServiceDescriptor entry;
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
@@ -587,7 +564,7 @@ class _FeatureHelpPage extends StatelessWidget {
             const SizedBox(height: AppSpace.lg),
             AppButton(
               label: '打开功能',
-              onPressed: () => AppPageRoutes.push(context, entry.page!(context)),
+              onPressed: () => AppPageRoutes.push(context, open()),
             ),
           ],
         ),
@@ -599,8 +576,8 @@ class _FeatureHelpPage extends StatelessWidget {
 class _QuickSearchGrid extends StatelessWidget {
   const _QuickSearchGrid({required this.entries, required this.onTap});
 
-  final List<CampusSearchEntry> entries;
-  final ValueChanged<CampusSearchEntry> onTap;
+  final List<ServiceDescriptor> entries;
+  final ValueChanged<ServiceDescriptor> onTap;
 
   AppSettingsGlyphKind _glyphFor(String title) => switch (title) {
     '本学期课表' => AppSettingsGlyphKind.calendar,
@@ -636,11 +613,7 @@ class _QuickSearchGrid extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              AppSettingsGlyph(
-                _glyphFor(item.title),
-                size: 24,
-                color: p.muted,
-              ),
+              AppSettingsGlyph(_glyphFor(item.title), size: 24, color: p.muted),
               const SizedBox(height: 10),
               Text(
                 label,

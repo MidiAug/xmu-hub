@@ -11,7 +11,7 @@ import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
-import 'package:xmu_hub/features/campus/campus_search_match.dart';
+import 'package:xmu_hub/core/text/campus_search_match.dart';
 import 'package:xmu_hub/features/github_auth/github_auth_controller.dart';
 import 'package:xmu_hub/features/github_auth/github_star_bubble.dart';
 

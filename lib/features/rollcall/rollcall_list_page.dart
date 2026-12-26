@@ -1,10 +1,8 @@
 import 'package:xmu_hub/features/assist/assist_overview.dart';
 import 'package:xmu_hub/features/location/course_meeting.dart';
 import 'package:xmu_hub/features/location/course_radar_store.dart';
-import 'package:xmu_hub/features/location/location_models.dart';
 import 'package:xmu_hub/features/location/location_providers.dart';
 import 'package:xmu_hub/features/location/place_providers.dart';
-import 'package:xmu_hub/features/location/place_matching.dart';
 import 'package:xmu_hub/features/location/location_validation_store.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import 'package:xmu_hub/platform/platform_hooks.dart';
@@ -19,7 +17,6 @@ import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/app/refresh_feedback.dart';
 import 'package:xmu_hub/core/network/request_failure.dart';
-import 'package:xmu_hub/core/logging/rollcall_log.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/login_page.dart';
@@ -30,6 +27,8 @@ import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
 import 'package:xmu_hub/features/campus/campus_summary.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';
+import 'rollcall_tile_logic.dart';
+import 'rollcall_tile_controller.dart';
 
 class RollcallListPage extends ConsumerWidget {
   const RollcallListPage({
@@ -271,17 +270,8 @@ class RollcallTaskCard extends ConsumerStatefulWidget {
   ConsumerState<RollcallTaskCard> createState() => _RollcallTileState();
 }
 
-typedef _RadarTaskLocation = ({
-  CourseRadarPref? point,
-  bool fromPreference,
-  String? meeting,
-});
-
 class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
-  Object? _locationDisplayKey;
-  Future<_RadarTaskLocation>? _locationDisplay;
-  _RadarTaskLocation? _lastLocation;
-  (int?, int?, int, String?)? _lastLocationIdentity;
+  final _display = RadarDisplayCache();
   bool _numberFailed = false;
   bool _radarLocationRejected = false;
 
@@ -291,10 +281,7 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
     if (oldWidget.assistUserId != widget.assistUserId ||
         oldWidget.item.rollcallId != widget.item.rollcallId ||
         oldWidget.item.courseId != widget.item.courseId) {
-      _locationDisplayKey = null;
-      _locationDisplay = null;
-      _lastLocation = null;
-      _lastLocationIdentity = null;
+      _display.clear();
       _numberFailed = false;
       _radarLocationRejected = false;
     } else if (oldWidget.item.numberCode != widget.item.numberCode) {
@@ -302,63 +289,40 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
     }
   }
 
-  Future<_RadarTaskLocation> _resolveRadarLocation(
+  RadarTaskResolver _resolver(
     int owner,
     DateTime at,
     VoidCallback requireCurrent,
-  ) async {
+  ) {
     final item = widget.item;
-    final meeting = await resolveRadarMeeting(
-      ownerId: owner,
-      assistUserId: widget.assistUserId,
-      courseId: item.courseId,
+    final assist = widget.assistUserId;
+    final user = assist ?? owner;
+    return RadarTaskResolver(
+      item: item,
       at: at,
+      classroom: () => widget.meeting,
+      readMeeting: () => resolveRadarMeeting(
+        ownerId: owner,
+        assistUserId: assist,
+        courseId: item.courseId,
+        at: at,
+      ),
+      readPreference: (meeting) => readAutomaticRadarLocation(
+        ownerId: owner,
+        assistUserId: assist,
+        courseId: item.courseId,
+        meetingKey: meeting,
+        at: at,
+      ),
+      ready: () async {
+        await ref
+            .read(ref.read(savedLocationsForUserProvider(user)).notifier)
+            .ready;
+      },
+      places: () => ref.read(knownLocationsForUserProvider(user)),
+      rejected: (point) => isRejectedLocation(owner, user, point),
+      requireCurrent: requireCurrent,
     );
-    var point = await readAutomaticRadarLocation(
-      ownerId: owner,
-      assistUserId: widget.assistUserId,
-      courseId: item.courseId,
-      meetingKey: meeting,
-      at: at,
-    );
-    requireCurrent();
-    final fromPreference = point != null;
-    final classroom = widget.meeting;
-    if (point == null &&
-        classroom != null &&
-        !at.isBefore(classroom.start.subtract(const Duration(minutes: 30))) &&
-        !at.isAfter(classroom.end.add(const Duration(minutes: 30))) &&
-        classroom.room.trim().isNotEmpty &&
-        item.courseId?.isNotEmpty == true) {
-      final user = widget.assistUserId ?? owner;
-      await ref
-          .read(ref.read(savedLocationsForUserProvider(user)).notifier)
-          .ready;
-      requireCurrent();
-      final place = matchCoursePlace(
-        classroom.room,
-        ref.read(knownLocationsForUserProvider(user)),
-      );
-      if (place != null) {
-        point = CourseRadarPref(
-          courseTitle: item.courseTitle,
-          courseId: item.courseId!,
-          latitude: place.latitude,
-          longitude: place.longitude,
-          accuracy: place.accuracy,
-          placeId: place.id,
-          labelSnapshot: place.note,
-          obtainedVia: RadarObtainedVia.place.storageKey,
-          meetingKey: meeting ?? '',
-        );
-      }
-    }
-    if (point != null &&
-        await isRejectedLocation(owner, widget.assistUserId ?? owner, point)) {
-      point = null;
-    }
-    requireCurrent();
-    return (point: point, fromPreference: fromPreference, meeting: meeting);
   }
 
   Widget _radarLocationSummary(AppPalette p) {
@@ -369,50 +333,26 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
     );
     final places = ref.watch(ref.watch(savedLocationsForUserProvider(user)));
     final issues = ref.watch(locationIssuesForUserProvider(user));
-    final key = (
-      owner,
-      widget.assistUserId,
-      widget.item,
-      widget.meeting,
-      preferences,
-      places,
-      issues,
+
+    _display.update(
+      owner: owner,
+      assistUserId: widget.assistUserId,
+      item: widget.item,
+      classroom: widget.meeting,
+      preferences: preferences,
+      places: places,
+      issues: issues,
+      resolve: (id) => _resolver(
+        id,
+        radarActivityReferenceTime(widget.item, DateTime.now()),
+        () {
+          if (!mounted) throw StateError('页面已关闭');
+        },
+      ).resolve(),
     );
-    final identity = (
-      owner,
-      widget.assistUserId,
-      widget.item.rollcallId,
-      widget.item.courseId,
-    );
-    if (identity != _lastLocationIdentity) {
-      _lastLocationIdentity = identity;
-      _lastLocation = null;
-    }
-    if (key != _locationDisplayKey) {
-      _locationDisplayKey = key;
-      if (owner == null) {
-        _locationDisplay = null;
-      } else {
-        late final Future<_RadarTaskLocation> future;
-        future =
-            _resolveRadarLocation(
-              owner,
-              radarActivityReferenceTime(widget.item, DateTime.now()),
-              () {
-                if (!mounted) throw StateError('页面已关闭');
-              },
-            ).then((resolved) {
-              if (mounted && identical(_locationDisplay, future)) {
-                _lastLocation = resolved;
-              }
-              return resolved;
-            });
-        _locationDisplay = future;
-      }
-    }
-    return FutureBuilder<_RadarTaskLocation>(
-      future: _locationDisplay,
-      initialData: _lastLocation,
+    return FutureBuilder<RadarTaskLocation>(
+      future: _display.future,
+      initialData: _display.last,
       builder: (context, snapshot) {
         final loading =
             snapshot.connectionState == ConnectionState.waiting &&
@@ -492,304 +432,69 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
       AppToast.show(context, '账号或签到已变化，请重新打开');
       return;
     }
-    await _oneClickNumber(codeOverride: code.trim());
+    await _submitDirect(codeOverride: code.trim());
   }
 
-  Future<void> _oneClickNumber({String? codeOverride}) async {
+  Future<void> _submitDirect({String? codeOverride}) async {
+    if (_submitting || _answered || widget.item.isExpired) return;
     final item = widget.item;
-    if (_submitting || item.isExpired || _answered) return;
-    final code = codeOverride ?? item.numberCode;
-    if (code == null || code.isEmpty) {
-      AppToast.show(context, item.numberCodeError ?? '尚无签到码，请下拉刷新或手填');
-      return;
-    }
-    if (_answered) {
-      AppToast.show(context, '已签到');
-      return;
-    }
+    final assist = widget.assistUserId;
     final owner = ref.read(authControllerProvider).profile?.id;
-    final selection = ref.read(selectedRollcallAccountProvider);
-    bool current() =>
-        mounted &&
-        ref.read(authControllerProvider).profile?.id == owner &&
-        ref.read(selectedRollcallAccountProvider) == selection;
-    setState(() => _submitting = true);
-    final opId = RollcallLog.newOpId();
-    final started = DateTime.now();
-    final session = widget.assistUserId == null ? 'owner' : 'assist';
-    bool? ok;
-    try {
-      RollcallLog.start(
-        opId: opId,
-        type: 'number',
-        rollcallId: item.rollcallId,
-        courseTitle: item.courseTitle,
-        session: session,
-        assistUserId: widget.assistUserId,
-      );
-      RollcallLog.numberCode(opId: opId, numberCode: code);
-      final repo = ref.read(rollcallRepositoryForProvider(widget.assistUserId));
-      final result = await repo.answerNumber(
-        rollcallId: item.rollcallId,
-        numberCode: code,
-        opId: opId,
-      );
-      ok = result.ok;
-      if (!current()) return;
-      if (result.ok) {
-        setState(() {
-          _numberFailed = false;
-          _submittedFor = (owner, widget.assistUserId, item.rollcallId);
-        });
-        if (codeOverride != null &&
-            ref.exists(activeRollcallsProvider(widget.assistUserId))) {
-          ref
-              .read(activeRollcallsProvider(widget.assistUserId).notifier)
-              .patchItem(
-                item.copyWith(
-                  numberCode: code,
-                  clearNumberCodeError: true,
-                  status: 'on_call_fine',
-                ),
-              );
+    final attempt = RollcallTileController(
+      ref: ProviderScope.containerOf(context, listen: false),
+      item: item,
+      assistUserId: assist,
+      sameTask: () =>
+          mounted &&
+          widget.assistUserId == assist &&
+          widget.item.rollcallId == item.rollcallId &&
+          widget.item.courseId == item.courseId,
+      onResult: (ok) => setState(() {
+        if (!item.isRadar) _numberFailed = !ok;
+        if (ok) _submittedFor = (owner, assist, item.rollcallId);
+      }),
+      feedback: (message, {required error}) {
+        if (item.isRadar && !error) {
+          setState(() => _radarLocationRejected = false);
         }
-      } else {
-        setState(() => _numberFailed = true);
-      }
-      await ref
-          .read(ref.read(localHistoryForProvider(widget.assistUserId)).notifier)
-          .add(
-            RollcallHistoryEntry(
-              rollcallId: item.rollcallId,
-              courseTitle: item.courseTitle,
-              typeLabel: '数字',
-              ok: result.ok,
-              at: DateTime.now(),
-              detail: result.message,
-            ),
-          );
-      if (!mounted || !current()) return;
-      AppToast.show(
-        context,
-        result.message ?? (result.ok ? '成功' : '失败'),
-        error: !result.ok,
-      );
-      if (result.ok) {
-        await ref
-            .read(activeRollcallsProvider(widget.assistUserId).notifier)
-            .refresh();
-      }
-    } catch (e, st) {
-      RollcallLog.exception(
-        opId: opId,
-        rollcallId: item.rollcallId,
-        error: e,
-        stackTrace: st,
-      );
-      if (!mounted || !current()) return;
-      AppToast.show(context, '签到未完成，请重试', error: true);
-    } finally {
-      RollcallLog.end(
-        opId: opId,
-        rollcallId: item.rollcallId,
-        durationMs: DateTime.now().difference(started).inMilliseconds,
-        ok: ok,
-      );
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  Future<void> _oneClickRadar() async {
-    final item = widget.item;
-    if (_submitting || _answered || item.isExpired) return;
-    final owner = ref.read(authControllerProvider).profile?.id;
-    final selection = ref.read(selectedRollcallAccountProvider);
-    if (owner == null) return;
-    bool current() =>
-        mounted &&
-        ref.read(authControllerProvider).profile?.id == owner &&
-        ref.read(selectedRollcallAccountProvider) == selection;
-    void requireCurrent() {
-      if (!current()) throw StateError('账号已切换');
-    }
-
+        AppToast.show(context, message, error: error);
+      },
+    );
     setState(() => _submitting = true);
-    final started = DateTime.now();
-    final opId = RollcallLog.newOpId();
-    bool? ok;
     try {
-      final at = radarActivityReferenceTime(item, started);
-      final resolved = await _resolveRadarLocation(owner, at, requireCurrent);
-      final point = resolved.point;
-      final meeting = resolved.meeting;
-      final fromPreference = resolved.fromPreference;
-      if (point == null) {
-        if (mounted && current()) _openSecondary();
-        return;
-      }
-      requireCurrent();
-      final submitted = point;
-      Future<bool> pointUnchanged() async {
-        if (fromPreference) {
-          final latest = await readAutomaticRadarLocation(
-            ownerId: owner,
-            assistUserId: widget.assistUserId,
-            courseId: item.courseId,
-            meetingKey: meeting,
-            at: at,
-          );
-          return latest != null &&
-              latest.latitude == submitted.latitude &&
-              latest.longitude == submitted.longitude &&
-              latest.accuracy == submitted.accuracy;
-        }
-        final latest = matchCoursePlace(
-          widget.meeting!.room,
-          ref.read(knownLocationsForUserProvider(widget.assistUserId ?? owner)),
-        );
-        return latest != null &&
-            latest.id == submitted.placeId &&
-            latest.latitude == submitted.latitude &&
-            latest.longitude == submitted.longitude &&
-            latest.accuracy == submitted.accuracy;
-      }
-
-      RollcallLog.start(
-        opId: opId,
-        type: 'radar',
-        rollcallId: item.rollcallId,
-        courseTitle: item.courseTitle,
-        session: widget.assistUserId == null ? 'owner' : 'assist',
-        assistUserId: widget.assistUserId,
+      await attempt.submit(
+        codeOverride: codeOverride,
+        resolverFor: _resolver,
+        canSubmit: () => !widget.item.isExpired && !_answered,
+        missingLocation: _openSecondary,
+        rejectedLocation: () async {
+          setState(() => _radarLocationRejected = true);
+          AppToast.show(context, '位置不在范围内，请重新选择位置', error: true);
+          await _openRadarPicker();
+        },
       );
-      final result = await ref
-          .read(rollcallRepositoryForProvider(widget.assistUserId))
-          .answerRadar(
-            rollcallId: item.rollcallId,
-            latitude: submitted.latitude,
-            longitude: submitted.longitude,
-            accuracy: submitted.accuracy,
-            opId: opId,
-            beforeSend: () async {
-              requireCurrent();
-              if (widget.item.isExpired || _answered) {
-                throw StateError('签到状态已改变');
-              }
-              if (!await pointUnchanged()) {
-                throw StateError('签到位置已改变');
-              }
-              requireCurrent();
-            },
-          );
-      ok = result.ok;
-      if (!current()) return;
-      if (result.ok) {
-        setState(
-          () => _submittedFor = (owner, widget.assistUserId, item.rollcallId),
-        );
-      }
-      await ref
-          .read(ref.read(localHistoryForProvider(widget.assistUserId)).notifier)
-          .add(
-            RollcallHistoryEntry(
-              rollcallId: item.rollcallId,
-              courseTitle: item.courseTitle,
-              typeLabel: '雷达',
-              ok: result.ok,
-              at: DateTime.now(),
-              detail: result.message,
-            ),
-          );
-      if (!current()) return;
-      if (result.ok) {
-        await ref
-            .read(courseRadarDefaultsForProvider(widget.assistUserId).notifier)
-            .rememberSuccess(
-              courseTitle: item.courseTitle,
-              courseId: item.courseId,
-              latitude: submitted.latitude,
-              longitude: submitted.longitude,
-              accuracy: submitted.accuracy,
-              placeId: submitted.placeId,
-              obtainedVia: RadarObtainedVia.values.firstWhere(
-                (value) => value.storageKey == submitted.obtainedVia,
-                orElse: () => RadarObtainedVia.map,
-              ),
-              labelSnapshot: submitted.labelSnapshot,
-              meetingKey: submitted.meetingKey,
-              submittedAtMicros: started.microsecondsSinceEpoch,
-            );
-        if (!current()) return;
-        await ref
-            .read(activeRollcallsProvider(widget.assistUserId).notifier)
-            .refresh();
-      } else if (result.isLocationRejected && await pointUnchanged()) {
-        if (!current()) return;
-        await recordLocationIssue(
-          owner,
-          widget.assistUserId ?? owner,
-          submitted,
-        );
-        if (!current()) return;
-        ref.invalidate(locationIssuesProvider);
-      }
-      if (!result.ok && result.isLocationRejected && mounted && current()) {
-        setState(() => _radarLocationRejected = true);
-        AppToast.show(context, '位置不在范围内，请重新选择位置', error: true);
-        await _openRadarPicker();
-        return;
-      }
-      if (result.ok && mounted) {
-        setState(() => _radarLocationRejected = false);
-      }
-      if (mounted && current()) {
-        AppToast.show(
-          context,
-          result.message ?? (result.ok ? '签到成功' : '签到失败，可更换位置后重试'),
-          error: !result.ok,
-        );
-      }
-    } catch (error, stack) {
-      RollcallLog.exception(
-        opId: opId,
-        rollcallId: item.rollcallId,
-        error: error,
-        stackTrace: stack,
-      );
-      if (mounted && current()) {
-        AppToast.show(context, '签到未完成，请重试或检查位置', error: true);
-      }
     } finally {
-      RollcallLog.end(
-        opId: opId,
-        rollcallId: item.rollcallId,
-        durationMs: DateTime.now().difference(started).inMilliseconds,
-        ok: ok,
-      );
       if (mounted) setState(() => _submitting = false);
     }
   }
 
   void _submitTask() {
     if (_submitting) return;
-    if (widget.item.isRadar) {
-      if (_radarLocationRejected) {
+
+    switch (rollcallAction(
+      widget.item,
+      directNumber:
+          _desktop || Theme.of(context).platform == TargetPlatform.android,
+      numberFailed: _numberFailed,
+      locationRejected: _radarLocationRejected,
+    )) {
+      case RollcallAction.picker:
         _openRadarPicker();
-      } else {
-        _oneClickRadar();
-      }
-      return;
-    }
-    if (!_desktop && Theme.of(context).platform != TargetPlatform.android) {
-      _openSecondary(prefillNumber: true);
-      return;
-    }
-    if (widget.item.isNumber &&
-        widget.item.numberCode?.isNotEmpty == true &&
-        !_numberFailed) {
-      _oneClickNumber();
-    } else {
-      _openSecondary(prefillNumber: true);
+      case RollcallAction.radar:
+      case RollcallAction.number:
+        _submitDirect();
+      case RollcallAction.secondary:
+        _openSecondary(prefillNumber: true);
     }
   }
 
@@ -823,7 +528,7 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
         initialNumberCode: prefillNumber ? item.numberCode : null,
       ),
     ).then((_) {
-      if (mounted) setState(() => _locationDisplayKey = null);
+      if (mounted) setState(() => _display.invalidate());
     });
   }
 
@@ -846,7 +551,7 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
         return;
       }
       setState(() {
-        _locationDisplayKey = null;
+        _display.invalidate();
         if (success == true) {
           _submittedFor = (owner, widget.assistUserId, activity);
         }
@@ -914,48 +619,20 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
           ],
         );
 
-  Widget _taskActionButton(
-    RollcallItem item, {
-    required bool done,
-    required bool unavailable,
-    bool resolving = false,
-    bool hasLocation = true,
-  }) => SizedBox(
-    width: _desktop ? 144 : 104,
-    child: FilledButton(
-      onPressed: done || unavailable || _submitting || resolving
-          ? null
-          : _submitTask,
-      style: FilledButton.styleFrom(
-        minimumSize: _desktop ? const Size(144, 48) : const Size(104, 44),
-        disabledBackgroundColor: done
-            ? AppPalette.of(context).successSurface
-            : null,
-        disabledForegroundColor: done ? AppPalette.of(context).success : null,
-        tapTargetSize: MaterialTapTargetSize.padded,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      child: Text(
-        done
-            ? '已签到'
-            : item.isExpired
-            ? '已结束'
-            : _submitting
-            ? '提交中…'
-            : item.isQrcode
-            ? '扫码'
-            : item.isNumber &&
-                  (item.numberCode?.isNotEmpty != true || _numberFailed)
-            ? '手动输入'
-            : item.isRadar && _radarLocationRejected
-            ? '重选位置'
-            : item.isRadar && !hasLocation && !resolving
-            ? '选择位置'
-            : '签到',
-      ),
-    ),
-  );
+  Widget _taskStrip(AppPalette p, RollcallItem item) {
+    final method = _taskMethod(p, item);
+    return _TaskStrip(
+      method: method,
+      item: item,
+      desktop: _desktop,
+      done: _answered,
+      submitting: _submitting,
+      numberFailed: _numberFailed,
+      locationRejected: _radarLocationRejected,
+      onSubmit: _submitTask,
+      display: _display,
+    );
+  }
 
   Widget _mobileCard(AppPalette p, RollcallItem item, String title) {
     final done = _answered;
@@ -1029,51 +706,7 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
             color: !done && !unavailable ? p.heroRim : p.divider,
           ),
           const SizedBox(height: 18),
-          LayoutBuilder(
-            builder: (context, bounds) {
-              final stacked =
-                  bounds.maxWidth <
-                  270 * MediaQuery.textScalerOf(context).scale(1);
-              final method = _taskMethod(p, item);
-              final action = item.isRadar
-                  ? FutureBuilder<_RadarTaskLocation>(
-                      future: _locationDisplay,
-                      initialData: _lastLocation,
-                      builder: (context, snapshot) => _taskActionButton(
-                        item,
-                        done: done,
-                        unavailable: unavailable,
-                        resolving:
-                            snapshot.connectionState ==
-                                ConnectionState.waiting &&
-                            !snapshot.hasData,
-                        hasLocation: snapshot.data?.point != null,
-                      ),
-                    )
-                  : _taskActionButton(
-                      item,
-                      done: done,
-                      unavailable: unavailable,
-                    );
-              return Flex(
-                direction: stacked ? Axis.vertical : Axis.horizontal,
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: stacked
-                    ? CrossAxisAlignment.stretch
-                    : CrossAxisAlignment.center,
-                children: [
-                  Flexible(child: method),
-                  SizedBox(width: stacked ? 0 : 16, height: stacked ? 16 : 0),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: action,
-                  ),
-                ],
-              );
-            },
-          ),
+          _taskStrip(p, item),
         ],
       ),
     );
@@ -1131,55 +764,9 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
           const SizedBox(height: 24),
           Divider(height: 1, color: active ? p.heroRim : p.divider),
           const SizedBox(height: 24),
-          _desktopTaskStrip(p, item),
+          _taskStrip(p, item),
         ],
       ),
-    );
-  }
-
-  Widget _desktopTaskStrip(AppPalette p, RollcallItem item) {
-    final method = _taskMethod(p, item);
-    final action = item.isRadar
-        ? FutureBuilder<_RadarTaskLocation>(
-            future: _locationDisplay,
-            initialData: _lastLocation,
-            builder: (context, snapshot) => _taskActionButton(
-              item,
-              done: _answered,
-              unavailable: item.isExpired,
-              resolving:
-                  snapshot.connectionState == ConnectionState.waiting &&
-                  !snapshot.hasData,
-              hasLocation: snapshot.data?.point != null,
-            ),
-          )
-        : _taskActionButton(
-            item,
-            done: _answered,
-            unavailable: item.isExpired || item.type == RollcallType.unknown,
-          );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final scale = MediaQuery.textScalerOf(context).scale(1);
-        final stacked = constraints.maxWidth < 440 * scale;
-        return Flex(
-          direction: stacked ? Axis.vertical : Axis.horizontal,
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: stacked
-              ? CrossAxisAlignment.stretch
-              : CrossAxisAlignment.end,
-          children: [
-            Flexible(child: method),
-            SizedBox(width: stacked ? 0 : 24, height: stacked ? 16 : 0),
-            Align(
-              alignment: Alignment.centerRight,
-              widthFactor: 1,
-              heightFactor: 1,
-              child: action,
-            ),
-          ],
-        );
-      },
     );
   }
 
@@ -1232,8 +819,7 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
             : wide
             ? 32
             : 30,
-        fontFamily:
-            _desktop && defaultTargetPlatform == TargetPlatform.windows
+        fontFamily: _desktop && defaultTargetPlatform == TargetPlatform.windows
             ? 'Segoe UI'
             : null,
         fontWeight: _desktop ? FontWeight.w700 : FontWeight.w600,
@@ -1267,6 +853,150 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
               Icon(Icons.copy_rounded, size: 15, color: palette.muted),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TaskStrip extends StatelessWidget {
+  const _TaskStrip({
+    required this.method,
+    required this.item,
+    required this.desktop,
+    required this.done,
+    required this.submitting,
+    required this.numberFailed,
+    required this.locationRejected,
+    required this.onSubmit,
+    required this.display,
+  });
+  final Widget method;
+  final RollcallItem item;
+  final bool desktop, done, submitting, numberFailed, locationRejected;
+  final VoidCallback onSubmit;
+  final RadarDisplayCache display;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button({bool resolving = false, bool hasLocation = true}) =>
+        _TaskAction(
+          item: item,
+          desktop: desktop,
+          done: done,
+          submitting: submitting,
+          numberFailed: numberFailed,
+          locationRejected: locationRejected,
+          onSubmit: onSubmit,
+          resolving: resolving,
+          hasLocation: hasLocation,
+        );
+    final action = item.isRadar
+        ? FutureBuilder<RadarTaskLocation>(
+            future: display.future,
+            initialData: display.last,
+            builder: (context, snapshot) => button(
+              resolving:
+                  snapshot.connectionState == ConnectionState.waiting &&
+                  !snapshot.hasData,
+              hasLocation: snapshot.data?.point != null,
+            ),
+          )
+        : button();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final stacked = constraints.maxWidth < (desktop ? 440 : 270) * scale;
+        return Flex(
+          direction: stacked ? Axis.vertical : Axis.horizontal,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: stacked
+              ? CrossAxisAlignment.stretch
+              : desktop
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.center,
+          children: [
+            Flexible(child: method),
+            SizedBox(
+              width: stacked
+                  ? 0
+                  : desktop
+                  ? 24
+                  : 16,
+              height: stacked ? 16 : 0,
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: action,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TaskAction extends StatelessWidget {
+  const _TaskAction({
+    required this.item,
+    required this.desktop,
+    required this.done,
+    required this.submitting,
+    required this.numberFailed,
+    required this.locationRejected,
+    required this.onSubmit,
+    required this.resolving,
+    required this.hasLocation,
+  });
+  final RollcallItem item;
+  final bool desktop,
+      done,
+      submitting,
+      numberFailed,
+      locationRejected,
+      resolving,
+      hasLocation;
+  final VoidCallback onSubmit;
+  @override
+  Widget build(BuildContext context) {
+    final unavailable = item.isExpired || item.type == RollcallType.unknown;
+    return SizedBox(
+      width: desktop ? 144 : 104,
+      child: FilledButton(
+        onPressed: done || unavailable || submitting || resolving
+            ? null
+            : onSubmit,
+        style: FilledButton.styleFrom(
+          minimumSize: desktop ? const Size(144, 48) : const Size(104, 44),
+          disabledBackgroundColor: done
+              ? AppPalette.of(context).successSurface
+              : null,
+          disabledForegroundColor: done ? AppPalette.of(context).success : null,
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        child: Text(
+          done
+              ? '已签到'
+              : item.isExpired
+              ? '已结束'
+              : submitting
+              ? '提交中…'
+              : item.isQrcode
+              ? '扫码'
+              : item.isNumber &&
+                    (item.numberCode?.isNotEmpty != true || numberFailed)
+              ? '手动输入'
+              : item.isRadar && locationRejected
+              ? '重选位置'
+              : item.isRadar && !hasLocation && !resolving
+              ? '选择位置'
+              : '签到',
         ),
       ),
     );

@@ -1,6 +1,3 @@
-import 'package:xmu_hub/core/storage/json_disk_cache.dart';
-import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,10 +8,8 @@ import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/app/shell_tab_scope.dart';
-import 'package:xmu_hub/core/network/request_failure.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
-import 'ta_batch.dart';
-import 'ta_csv.dart';
+import 'ta_assignment_controller.dart';
 import 'ta_csv_review_dialog.dart';
 import 'ta_models.dart';
 import 'ta_providers.dart';
@@ -44,145 +39,46 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
   @override
   void onShellTabHidden() {
     super.onShellTabHidden();
-    _batch.stop();
-    _repository.dispose();
-    _poll?.cancel();
+    _controller.stop();
   }
 
-  late final TaGradingRepository _repository;
+  late final TaAssignmentController _controller;
   late Future<void> _loading;
-  TaAssignment? _detail;
-  late TaAssignment _summary;
-  List<TaStudent> _students = [];
-  final _selected = <int>{};
   final _searchController = TextEditingController();
   String _search = '';
   int _submissionFilter = 0;
-  final _scoreDrafts = <int, String>{};
-  final _localScores = <int, double>{};
-  int? _savingStudent;
-  bool _rosterReady = false, _refreshingRoster = false;
-  TaZip? _zip, _oldZip;
-  Set<int>? _requestedStudentIds, _packedStudentIds;
-  bool _building = false, _zipBusy = false, _importing = false;
-  String? _zipMessage;
-  Timer? _poll;
-  int _checks = 0;
-  bool _zipCoolingDown = false;
-  Timer? _zipCooldown;
-  List<TaGradeRow> _rows = [];
-  final _csvChanges = ValueNotifier<int>(0);
-  String? _csvError;
-  bool _overwrite = false, _allowUnsubmitted = false;
-  final _batch = TaGradeBatch();
-
-  List<int> get _packTargets => [
-    for (final student in _students)
-      if (student.submitted &&
-          (_selected.isEmpty || _selected.contains(student.id)))
-        student.id,
-  ];
-
-  bool get _downloadMatchesScope =>
-      _zip?.download != null &&
-      !_building &&
-      _packedStudentIds != null &&
-      setEquals(_packedStudentIds, _packTargets.toSet());
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _summary = widget.assignment;
-    _repository = widget.repository.fork();
-    _loading = _load();
+    _controller = TaAssignmentController(
+      repository: widget.repository,
+      courseId: widget.courseId,
+      assignment: widget.assignment,
+      canPoll: () {
+        final state = WidgetsBinding.instance.lifecycleState;
+        return (state == null || state == AppLifecycleState.resumed) &&
+            (ModalRoute.of(context)?.isCurrent ?? true);
+      },
+      onMessage: (text, {required error}) =>
+          AppToast.show(context, text, error: error),
+    )..addListener(_rebuild);
+    _loading = _controller.load();
   }
 
-  Future<void> _load({bool refreshSummary = false}) async {
-    _refreshingRoster = true;
-    _localScores.clear();
-    try {
-      final cached = await _repository.restoreStudents(
-        widget.courseId,
-        widget.assignment.id,
-      );
-      if (!mounted || !_repository.active) return;
-      if (cached != null && !_rosterReady) {
-        _students = cached.students;
-        _rosterReady = true;
-        _changed();
-      }
-      final detail = await _repository.detail(
-        widget.courseId,
-        widget.assignment.id,
-      );
-      if (!mounted || !_repository.active) return;
-      _detail = detail;
-      // Activity detail has no count fields in the captured response. Counts
-      // come from the course assignment list, never the parser's zero defaults.
-      final assignments = await _repository.assignments(
-        widget.courseId,
-        refresh: refreshSummary,
-      );
-      if (!mounted || !_repository.active) return;
-      _summary = assignments.firstWhere(
-        (a) => a.id == widget.assignment.id,
-        orElse: () => _summary,
-      );
-      _changed();
-      final epoch = JsonDiskCache.captureWriteEpoch();
-      final students = await _repository.students(
-        widget.courseId,
-        widget.assignment.id,
-      );
-      if (!mounted || !_repository.active) return;
-      setState(() {
-        _students = [
-          for (final s in students)
-            if (_localScores.containsKey(s.id))
-              s.withScore(_localScores[s.id])
-            else
-              s,
-        ];
-        _rosterReady = true;
-        _selected.removeWhere((id) => !_students.any((s) => s.id == id));
-      });
-      await _repository.cacheStudents(
-        widget.courseId,
-        widget.assignment.id,
-        _students,
-        clearEpoch: epoch,
-      );
-      unawaited(_checkZip());
-    } catch (_) {
-      if (!mounted || !_repository.active) return;
-      if (!_rosterReady) rethrow;
-      _message('更新失败，保留已加载的名单和成绩');
-    } finally {
-      _refreshingRoster = false;
-      _changed();
-    }
-  }
+  void _rebuild() => setState(() {});
 
   @override
   void dispose() {
-    _poll?.cancel();
-    _zipCooldown?.cancel();
-    _batch.stop();
-    _csvChanges.dispose();
+    _controller.dispose();
     _searchController.dispose();
-    _repository.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _poll?.cancel();
-  }
-
-  void _changed() {
-    if (mounted) setState(() {});
-    _csvChanges.value++;
+    if (state != AppLifecycleState.resumed) _controller.cancelPolling();
   }
 
   void _message(String text) {
@@ -191,316 +87,30 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
     }
   }
 
-  Future<void> _checkZip() async {
-    if (!mounted ||
-        !_repository.active ||
-        _zipBusy ||
-        !(ModalRoute.of(context)?.isCurrent ?? true)) {
-      return;
-    }
-    if (WidgetsBinding.instance.lifecycleState case final state?
-        when state != AppLifecycleState.resumed) {
-      return;
-    }
-    if (_zipCoolingDown) {
-      return;
-    }
-    _zipCoolingDown = true;
-    _zipCooldown?.cancel();
-    _zipCooldown = Timer(const Duration(seconds: 5), () {
-      _zipCoolingDown = false;
-      _changed();
-    });
-    _zipBusy = true;
-    try {
-      final zip = await _repository.zipStatus(widget.assignment.id);
-      if (!mounted) {
-        return;
-      }
-      final fresh =
-          _oldZip == null || zip.id != _oldZip!.id || zip.key != _oldZip!.key;
-      if (!_building || fresh && zip.download != null) {
-        if (!_building && (_zip?.id != zip.id || _zip?.key != zip.key)) {
-          _packedStudentIds = null;
-        }
-        _zip = zip;
-        if (_building && zip.download != null) {
-          _packedStudentIds = _requestedStudentIds;
-        }
-        if (zip.download != null) {
-          _building = false;
-          _zipMessage = null;
-        }
-      }
-      if (zip.status == 'failed' || zip.status == 'error') {
-        _building = false;
-        _zipMessage = '服务器打包失败，可重新打包';
-      }
-    } catch (error) {
-      if (mounted) _zipMessage = requestFailureMessage(error);
-    } finally {
-      _zipBusy = false;
-      _changed();
-      if (mounted && _building && _repository.active && ++_checks < 60) {
-        _poll?.cancel();
-        _poll = Timer(const Duration(seconds: 5), _checkZip);
-      }
-    }
-  }
-
-  Future<void> _pack() async {
-    if (_zipBusy || _building || _batch.running || !_repository.active) {
-      return;
-    }
-    // Search and submission filters are only a view. Capture the complete
-    // assignment scope before awaiting the previous package status.
-    final targets = _packTargets;
-    final all = _students.map((s) => s.id).toList();
-    if (targets.isEmpty) {
-      _message('当前范围没有已提交的学生');
-      return;
-    }
-    _poll?.cancel();
-    setState(() {
-      _zipBusy = true;
-      _zipMessage = null;
-      _requestedStudentIds = targets.toSet();
-      _packedStudentIds = null;
-    });
-    try {
-      // Obtain a baseline immediately before re-packaging; stale ready packages
-      // remain hidden until the server returns a different package identity.
-      _oldZip = await _repository.zipStatus(widget.assignment.id);
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _zip = null;
-        _building = true;
-        _checks = 0;
-      });
-      await _repository.startZip(widget.assignment.id, targets, all);
-      if (mounted) _zipMessage = '服务器正在打包，请稍候';
-    } catch (error) {
-      if (mounted) {
-        _zipMessage = _building
-            ? '打包请求未确认，请检查状态后再决定是否重新打包'
-            : requestFailureMessage(error);
-      }
-    } finally {
-      _zipBusy = false;
-      _zipCooldown?.cancel();
-      _zipCoolingDown = false;
-      _changed();
-      if (mounted && _building) {
-        unawaited(_checkZip());
-      }
-    }
-  }
-
-  Future<void> _import() async {
-    if (_batch.running || _importing || !_repository.active) {
-      return;
-    }
-    setState(() {
-      _importing = true;
-      _csvError = null;
-    });
-    _csvChanges.value++;
-    try {
-      final text = await ref.read(taCsvReaderProvider)();
-      if (text == null || !mounted || !_repository.active) {
-        return;
-      }
-      final rows = parseTaCsv(text, _students);
-      setState(() {
-        _rows = rows;
-        _overwrite = false;
-        _allowUnsubmitted = false;
-      });
-    } on FormatException catch (error) {
-      _csvError = error.message;
-    } catch (_) {
-      _csvError = '无法读取 CSV，请检查文件编码与访问权限';
-    } finally {
-      if (mounted) {
-        _importing = false;
-        _changed();
-      }
-    }
-  }
-
   Future<void> _submit() async {
-    if (_batch.running || _savingStudent != null || !_repository.active) {
+    if (_controller.batchRunning ||
+        _controller.savingStudent != null ||
+        !_controller.active) {
       return;
     }
     final yes = await showAppConfirmDialog(
       context,
       title: '确认提交成绩',
       message:
-          '作业：${widget.assignment.title}\n将逐条处理 ${_rows.where((r) => r.status == TaRowStatus.ready).length} 行成绩。'
-          '\n${_overwrite ? '允许覆盖已有成绩' : '已有成绩将跳过'}'
-          '\n${_allowUnsubmitted ? '允许为未提交学生评分' : '未提交学生将跳过'}',
+          '作业：${widget.assignment.title}\n将逐条处理 ${_controller.rows.where((r) => r.status == TaRowStatus.ready).length} 行成绩。'
+          '\n${_controller.overwrite ? '允许覆盖已有成绩' : '已有成绩将跳过'}'
+          '\n${_controller.allowUnsubmitted ? '允许为未提交学生评分' : '未提交学生将跳过'}',
       cancelLabel: '取消',
       confirmLabel: '确认提交',
     );
-    if (yes != true || !mounted || !_repository.active) {
+    if (yes != true || !mounted || !_controller.active) {
       return;
     }
-    widget.repository.markAssignmentsStale(widget.courseId);
-    await _batch.run(
-      repository: _repository,
-      activityId: widget.assignment.id,
-      rows: _rows,
-      overwrite: _overwrite,
-      allowUnsubmitted: _allowUnsubmitted,
-      onChanged: _changed,
-    );
-    if (!mounted || !_repository.active) {
-      return;
-    }
-    final saved = {
-      for (final row in _rows)
-        if (row.status == TaRowStatus.saved)
-          row.student!.id: double.parse(row.score),
-    };
-    setState(
-      () => _students = [
-        for (final student in _students)
-          if (saved.containsKey(student.id))
-            student.withScore(saved[student.id])
-          else
-            student,
-      ],
-    );
-    _localScores.addAll(saved);
-    _scoreDrafts.removeWhere((id, _) => saved.containsKey(id));
-    try {
-      await _repository.cacheStudentScores(
-        widget.courseId,
-        widget.assignment.id,
-        saved,
-      );
-    } catch (_) {
-      if (!mounted || !_repository.active) return;
-      rethrow;
-    }
-    if (!mounted || !_repository.active) return;
-    await _refreshSummary();
-  }
-
-  Future<void> _refreshSummary() async {
-    try {
-      _repository.markAssignmentsStale(widget.courseId);
-      final assignments = await _repository.assignments(widget.courseId);
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _summary = assignments.firstWhere(
-          (a) => a.id == widget.assignment.id,
-          orElse: () => _summary,
-        );
-      });
-    } catch (_) {
-      if (mounted && _repository.active) {
-        _message('作业进度未更新，请稍后刷新');
-      }
-    }
-  }
-
-  Future<void> _saveInline(TaStudent student, String text) async {
-    if (_batch.running ||
-        _importing ||
-        !_repository.active ||
-        _detail?.canGrade != true ||
-        _savingStudent != null) {
-      return;
-    }
-    if (!student.submitted) {
-      _message('未提交作业不能直接评分');
-      return;
-    }
-    final score = text.trim();
-    final issue = taPercentageScoreIssue(score);
-    if (issue != null) {
-      AppToast.show(context, issue, error: true);
-      return;
-    }
-    _savingStudent = student.id;
-    final row = TaGradeRow(
-      line: 1,
-      number: student.number,
-      score: score,
-      student: student,
-    );
-    widget.repository.markAssignmentsStale(widget.courseId);
-    try {
-      await _batch.run(
-        repository: _repository,
-        activityId: widget.assignment.id,
-        rows: [row],
-        overwrite: true,
-        allowUnsubmitted: false,
-        onChanged: _changed,
-      );
-      if (!mounted || !_repository.active) return;
-      // A lost acknowledgement is resolved by a read, never by retrying a PUT.
-      if (row.status == TaRowStatus.uncertain) {
-        try {
-          if (await _repository.currentScore(
-                widget.assignment.id,
-                student.id,
-              ) ==
-              double.parse(score)) {
-            row.status = TaRowStatus.saved;
-          }
-        } catch (_) {
-          /* Keep the draft when the server is still unavailable. */
-        }
-      }
-      if (!mounted || !_repository.active) return;
-      if (row.status == TaRowStatus.saved ||
-          row.status == TaRowStatus.skipped) {
-        final value = double.parse(score);
-        setState(() {
-          _localScores[student.id] = value;
-          _scoreDrafts.remove(student.id);
-          _students = [
-            for (final s in _students)
-              if (s.id == student.id) s.withScore(value) else s,
-          ];
-        });
-        _message(
-          row.status == TaRowStatus.saved ? '${student.name}的成绩已保存' : '成绩未变化',
-        );
-        await _repository.cacheStudentScores(
-          widget.courseId,
-          widget.assignment.id,
-          {student.id: value},
-        );
-        await _refreshSummary();
-      } else {
-        AppToast.show(
-          context,
-          row.status == TaRowStatus.uncertain
-              ? '成绩同步失败，输入已保留，请稍后刷新'
-              : '保存失败，输入已保留',
-          error: true,
-        );
-      }
-    } catch (_) {
-      if (mounted && _repository.active) {
-        AppToast.show(context, '成绩同步失败，输入已保留', error: true);
-      }
-    } finally {
-      _savingStudent = null;
-      _changed();
-    }
+    await _controller.submit();
   }
 
   Future<void> _openScoreHistory(TaStudent student) async {
-    if (!_repository.active) return;
+    if (!_controller.active) return;
     await showDialog<void>(
       context: context,
       builder: (context) => Consumer(
@@ -509,7 +119,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
                 ref.watch(taRepositoryProvider).valueOrNull,
                 widget.repository,
               ) ||
-              !_repository.active) {
+              !_controller.active) {
             return AppNoticeDialog(
               title: '当前页面已失效',
               message: '请返回后重新打开作业',
@@ -517,7 +127,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
             );
           }
           return TaScoreHistoryDialog(
-            repository: _repository,
+            repository: _controller.repository,
             activityId: widget.assignment.id,
             student: student,
           );
@@ -527,7 +137,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
   }
 
   Future<void> _openCsvReview() async {
-    if (!_repository.active) {
+    if (!_controller.active) {
       return;
     }
     try {
@@ -540,7 +150,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
                   dialogRef.watch(taRepositoryProvider).valueOrNull,
                   widget.repository,
                 ) ||
-                !_repository.active) {
+                !_controller.active) {
               return AppNoticeDialog(
                 title: '当前页面已失效',
                 message: '请返回后重新选择账号与作业。',
@@ -548,27 +158,19 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
               );
             }
             return TaCsvReviewDialog(
-              changes: _csvChanges,
-              readRows: () => _rows,
-              readError: () => _csvError,
-              isImporting: () => _importing,
-              isBatchRunning: () => _batch.running,
-              readOverwrite: () => _overwrite,
-              readAllowUnsubmitted: () => _allowUnsubmitted,
-              onOverwriteChanged: (v) {
-                _overwrite = v;
-                _changed();
-              },
-              onAllowUnsubmittedChanged: (v) {
-                _allowUnsubmitted = v;
-                _changed();
-              },
-              onImport: _import,
+              changes: _controller,
+              readRows: () => _controller.rows,
+              readError: () => _controller.csvError,
+              isImporting: () => _controller.importing,
+              isBatchRunning: () => _controller.batchRunning,
+              readOverwrite: () => _controller.overwrite,
+              readAllowUnsubmitted: () => _controller.allowUnsubmitted,
+              onOverwriteChanged: _controller.setOverwrite,
+              onAllowUnsubmittedChanged: _controller.setAllowUnsubmitted,
+              onImport: () =>
+                  _controller.importCsv(ref.read(taCsvReaderProvider)),
               onSubmit: _submit,
-              onStopBatch: () {
-                _batch.stop();
-                _changed();
-              },
+              onStopBatch: _controller.stopBatch,
             );
           },
         ),
@@ -590,7 +192,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
         child: Center(child: Text('账号已变更，请返回重新选择课程')),
       );
     }
-    if (!_repository.active) {
+    if (!_controller.active) {
       return PageScaffold(
         onBack: () => Navigator.of(context).maybePop(),
         title: '修改作业',
@@ -605,9 +207,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) {
-          _batch.stop();
-          _repository.dispose();
-          _poll?.cancel();
+          _controller.stop();
         }
       },
       child: PageScaffold(
@@ -615,7 +215,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
         title: widget.assignment.title,
         subtitleWidget: narrowHeader
             ? null
-            : TaAssignmentSummaryBar(assignment: _summary),
+            : TaAssignmentSummaryBar(assignment: _controller.summary),
         child: Material(
           color: p.canvas,
           child: Column(
@@ -627,24 +227,26 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
                     horizontal: AppSpace.pageXOf(context),
                     vertical: AppSpace.xs,
                   ),
-                  child: TaAssignmentSummaryBar(assignment: _summary),
+                  child: TaAssignmentSummaryBar(
+                    assignment: _controller.summary,
+                  ),
                 ),
               Expanded(
                 child: FutureBuilder<void>(
                   future: _loading,
                   builder: (context, snapshot) {
-                    if (snapshot.hasError && !_rosterReady) {
+                    if (snapshot.hasError && !_controller.rosterReady) {
                       return TaFailureView(
                         error: snapshot.error!,
                         retry: () => setState(() {
-                          _loading = _load();
+                          _loading = _controller.load();
                         }),
                       );
                     }
-                    if (!_rosterReady) {
+                    if (!_controller.rosterReady) {
                       return const Center(child: CircularProgressIndicator());
                     }
-                    final visible = _students
+                    final visible = _controller.students
                         .where(
                           (s) =>
                               '${s.number} ${s.name}'.contains(_search) &&
@@ -655,21 +257,22 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
                         )
                         .toList();
                     final blocked =
-                        _batch.running ||
-                        _importing ||
-                        _zipBusy ||
-                        _savingStudent != null;
+                        _controller.batchRunning ||
+                        _controller.importing ||
+                        _controller.zipBusy ||
+                        _controller.savingStudent != null;
                     return Padding(
                       padding: const EdgeInsets.fromLTRB(24, 6, 24, 12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (_building || _zipMessage != null)
+                          if (_controller.building ||
+                              _controller.zipMessage != null)
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               child: Row(
                                 children: [
-                                  if (_building)
+                                  if (_controller.building)
                                     const Padding(
                                       padding: EdgeInsets.only(right: 8),
                                       child: SizedBox(
@@ -682,16 +285,18 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
                                     ),
                                   Expanded(
                                     child: Text(
-                                      _zipMessage ?? '正在打包',
+                                      _controller.zipMessage ?? '正在打包',
                                       style: Theme.of(
                                         context,
                                       ).textTheme.bodySmall,
                                     ),
                                   ),
                                   TextButton(
-                                    onPressed: _zipBusy || _zipCoolingDown
+                                    onPressed:
+                                        _controller.zipBusy ||
+                                            _controller.zipCoolingDown
                                         ? null
-                                        : _checkZip,
+                                        : _controller.checkZip,
                                     child: const Text('检查状态'),
                                   ),
                                 ],
@@ -797,7 +402,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
   Future<void> _downloadPackage() async {
     try {
       if (!await launchUrl(
-        _zip!.download!,
+        _controller.zip!.download!,
         mode: LaunchMode.externalApplication,
       )) {
         _message('无法打开下载链接');
@@ -809,11 +414,14 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
 
   Widget _studentToolbar(bool blocked) {
     final p = AppPalette.of(context);
-    final selected = _selected.isNotEmpty;
-    final targets = _packTargets;
+    final selected = _controller.selected.isNotEmpty;
+    final targets = _controller.packTargets;
     final style =
         Theme.of(context).textTheme.labelLarge ?? AppTypography.control;
-    final digits = List.filled(_students.length.toString().length, '8').join();
+    final digits = List.filled(
+      _controller.students.length.toString().length,
+      '8',
+    ).join();
     double labelWidth(String label) {
       final painter = TextPainter(
         text: TextSpan(text: label, style: style),
@@ -837,20 +445,23 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
     final importWidth = labelWidth('导入成绩') + 48;
     final selectionWidth = labelWidth('已选 $digits 人') + AppSpace.xs + 32;
     final extent = AppDensity.controlHeight(context);
-    final hasDownload = _zip?.download != null && !_building;
+    final hasDownload =
+        _controller.zip?.download != null && !_controller.building;
     final pack = AppButton(
       key: const ValueKey('ta-pack'),
       compact: true,
       kind: selected ? AppButtonKind.primary : AppButtonKind.secondary,
-      label: _downloadMatchesScope
+      label: _controller.downloadMatchesScope
           ? '下载打包'
           : '${selected ? '打包所选已提交' : '打包全部已提交'} ${targets.length}',
-      icon: _downloadMatchesScope ? AppIcons.download : AppIcons.archive,
-      onPressed: _downloadMatchesScope
+      icon: _controller.downloadMatchesScope
+          ? AppIcons.download
+          : AppIcons.archive,
+      onPressed: _controller.downloadMatchesScope
           ? _downloadPackage
-          : blocked || _building || targets.isEmpty
+          : blocked || _controller.building || targets.isEmpty
           ? null
-          : _pack,
+          : _controller.pack,
     );
     final importAction = AppButton(
       compact: true,
@@ -858,7 +469,9 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
       kind: selected ? AppButtonKind.secondary : AppButtonKind.primary,
       icon: AppIcons.upload,
       onPressed:
-          _detail?.canGrade != true || _batch.running || _savingStudent != null
+          _controller.detail?.canGrade != true ||
+              _controller.batchRunning ||
+              _controller.savingStudent != null
           ? null
           : _openCsvReview,
     );
@@ -870,7 +483,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
               children: [
                 Expanded(
                   child: Text(
-                    '已选 ${_selected.length} 人',
+                    '已选 ${_controller.selected.length} 人',
                     style: style.copyWith(color: p.ink),
                   ),
                 ),
@@ -881,7 +494,9 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
                   icon: const Icon(AppIcons.close, size: 15),
                   onPressed: blocked
                       ? null
-                      : () => _changeSelection(() => _selected.clear()),
+                      : () => _changeSelection(
+                          () => _controller.selected.clear(),
+                        ),
                 ),
               ],
             )
@@ -892,15 +507,15 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
       child: hasDownload
           ? AppActionMenu<String>(
               tooltip: '下载选项',
-              enabled: !blocked && !_building,
+              enabled: !blocked && !_controller.building,
               actions: [
-                if (_downloadMatchesScope)
+                if (_controller.downloadMatchesScope)
                   const AppMenuAction(
                     'repack',
                     '重新打包当前范围',
                     icon: AppIcons.archive,
                   ),
-                if (!_downloadMatchesScope)
+                if (!_controller.downloadMatchesScope)
                   const AppMenuAction(
                     'download',
                     '下载上次打包',
@@ -910,14 +525,14 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
               ],
               onSelected: (action) async {
                 if (action == 'repack') {
-                  if (!blocked && !_building && targets.isNotEmpty) {
-                    await _pack();
+                  if (!blocked && !_controller.building && targets.isNotEmpty) {
+                    await _controller.pack();
                   }
                 } else if (action == 'download') {
                   await _downloadPackage();
                 } else {
                   await Clipboard.setData(
-                    ClipboardData(text: _zip!.download.toString()),
+                    ClipboardData(text: _controller.zip!.download.toString()),
                   );
                   _message('下载链接已复制');
                 }
@@ -977,14 +592,16 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
                   AppRefreshButton(
                     extent: extent,
                     tooltip: '更新名单和成绩',
-                    busy: _refreshingRoster || _savingStudent != null,
+                    busy:
+                        _controller.refreshingRoster ||
+                        _controller.savingStudent != null,
                     onRefresh: () async {
-                      if (_batch.running ||
-                          _refreshingRoster ||
-                          _savingStudent != null) {
+                      if (_controller.batchRunning ||
+                          _controller.refreshingRoster ||
+                          _controller.savingStudent != null) {
                         return;
                       }
-                      final pending = _load(refreshSummary: true);
+                      final pending = _controller.load(refreshSummary: true);
                       setState(() {
                         _loading = pending;
                       });
@@ -1040,9 +657,10 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
     final all =
         heading &&
         visible.isNotEmpty &&
-        visible.every((s) => _selected.contains(s.id));
+        visible.every((s) => _controller.selected.contains(s.id));
     final some =
-        heading && (all || visible.any((s) => _selected.contains(s.id)));
+        heading &&
+        (all || visible.any((s) => _controller.selected.contains(s.id)));
     final score =
         student?.score?.toString().replaceFirst(RegExp(r'\.0$'), '') ?? '';
     return Container(
@@ -1051,7 +669,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
       decoration: BoxDecoration(
         color: heading
             ? p.content
-            : _selected.contains(student?.id)
+            : _controller.selected.contains(student?.id)
             ? p.primary.withValues(alpha: .06)
             : null,
         border: Border(bottom: BorderSide(color: p.border)),
@@ -1071,20 +689,22 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
                         : some
                         ? null
                         : false
-                  : _selected.contains(student!.id),
+                  : _controller.selected.contains(student!.id),
               onChanged: blocked
                   ? null
                   : (v) => _changeSelection(() {
                       if (heading) {
                         if (all) {
-                          _selected.removeAll(visible.map((s) => s.id));
+                          _controller.selected.removeAll(
+                            visible.map((s) => s.id),
+                          );
                         } else {
-                          _selected.addAll(visible.map((s) => s.id));
+                          _controller.selected.addAll(visible.map((s) => s.id));
                         }
                       } else {
                         v == true
-                            ? _selected.add(student!.id)
-                            : _selected.remove(student!.id);
+                            ? _controller.selected.add(student!.id)
+                            : _controller.selected.remove(student!.id);
                       }
                     }),
             ),
@@ -1156,7 +776,7 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
                       key: ValueKey('ta-score-${student!.id}'),
                       name: student.name,
                       showDisabledField: !student.submitted,
-                      value: _scoreDrafts[student.id] ?? score,
+                      value: _controller.scoreDrafts[student.id] ?? score,
                       hint: !student.submitted
                           ? '未提交'
                           : student.scoreChecked
@@ -1164,18 +784,18 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
                           : '—',
                       enabled:
                           !blocked &&
-                          _detail?.canGrade == true &&
+                          _controller.detail?.canGrade == true &&
                           student.submitted,
-                      saving: _savingStudent == student.id,
+                      saving: _controller.savingStudent == student.id,
                       readOnlyReason: !student.submitted
                           ? '未提交'
-                          : _detail == null
+                          : _controller.detail == null
                           ? '正在核对评分权限'
-                          : !_detail!.canGrade
+                          : !_controller.detail!.canGrade
                           ? '本作业只读'
                           : null,
-                      onChanged: (v) => _scoreDrafts[student.id] = v,
-                      onSubmitted: (v) => _saveInline(student, v),
+                      onChanged: (v) => _controller.scoreDrafts[student.id] = v,
+                      onSubmitted: (v) => _controller.saveInline(student, v),
                     ),
                   ),
           ),
@@ -1190,7 +810,9 @@ class _TaAssignmentPageState extends ConsumerState<TaAssignmentPage>
                       tooltip: '查看评分记录',
                       extent: 32,
                       icon: const Icon(AppIcons.history, size: 18),
-                      onPressed: _savingStudent != null || _batch.running
+                      onPressed:
+                          _controller.savingStudent != null ||
+                              _controller.batchRunning
                           ? null
                           : () => _openScoreHistory(student),
                     ),

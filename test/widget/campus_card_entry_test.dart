@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xmu_hub/app/campus_service_routes.dart';
 import 'package:xmu_hub/features/campus/campus_search_index.dart';
 import 'package:xmu_hub/features/campus/campus_tools_page.dart';
 import 'package:xmu_hub/features/lifestyle/life_services_page.dart';
@@ -20,6 +21,6 @@ void main() {
     );
     final context = tester.element(find.byType(SizedBox));
     expect(tool.page(context), isA<LifeServicesPage>());
-    expect(entry.page!(context), isA<LifeServicesPage>());
+    expect(buildCampusService(entry.action!), isA<LifeServicesPage>());
   });
 }

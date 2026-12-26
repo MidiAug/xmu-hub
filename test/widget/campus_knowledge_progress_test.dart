@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_hub/app/campus_service_routes.dart';
 import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
@@ -616,6 +617,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          campusServiceRoutes,
           secureStoreProvider.overrideWithValue(SecureStore.memory()),
           campusCachedDataProvider.overrideWith(
             (ref) async => const CampusCachedData(),

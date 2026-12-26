@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_hub/core/academic/course_rollcall_record.dart';
 import 'package:xmu_hub/core/storage/json_disk_cache.dart';
-import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 /// Per-course rollcall disk envelope (R-35 §3). Shared by history + session prior.
 enum CourseRollcallsFetchState {

@@ -4,15 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 // Paths are relative to lib/. Delete entries as dependencies are removed.
 // Keep individual cycle edges frozen so a new shortcut inside an SCC fails too.
-const _coreFeatures = {
-  'core/cache/course_catalog_store.dart -> features/rollcall/session_block.dart',
-  'core/cache/course_rollcalls_store.dart -> features/rollcall/rollcall_models.dart',
-  'core/cache/course_schedule_store.dart -> features/rollcall/session_block.dart',
-  'core/cache/history_candidates.dart -> features/rollcall/session_block.dart',
-  'core/cache/history_candidates.dart -> features/schedule/course_period_clock.dart',
-  'core/logging/http_log_summary.dart -> features/rollcall/rollcall_models.dart',
-  'core/network/campus_cas_client.dart -> features/auth/ids_auth.dart',
-};
+const _coreFeatures = <String>{};
 
 const _platformFeatures = {
   'platform/android_monitor_task.dart -> features/location/course_radar_store.dart',
@@ -38,7 +30,6 @@ const _featurePairs = {
   'features/campus <-> features/rollcall',
   'features/campus <-> features/schedule',
   'features/campus <-> features/settings',
-  'features/campus <-> features/study_resources',
   'features/campus_card <-> features/lifestyle',
   'features/history <-> features/rollcall',
   'features/homework <-> features/rollcall',

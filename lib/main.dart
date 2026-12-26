@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/app/campus_service_routes.dart';
 import 'package:xmu_hub/app/app.dart';
 import 'package:xmu_hub/app/auth_session.dart';
 import 'package:xmu_hub/core/identity/identity_scope.dart';
@@ -98,6 +99,7 @@ Future<void> main(List<String> arguments) async {
       runApp(
         ProviderScope(
           overrides: [
+            campusServiceRoutes,
             authControllerProvider.overrideWith(createAppAuthController),
             identityCleanupProvider.overrideWith(browserProfileCleanup),
           ],

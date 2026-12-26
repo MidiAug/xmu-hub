@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:xmu_hub/features/auth/ids_auth.dart';
+import 'package:xmu_hub/core/network/ids_auth_protocol.dart';
 
 /// Thrown when the active account switches during an in-flight campus request.
 ///

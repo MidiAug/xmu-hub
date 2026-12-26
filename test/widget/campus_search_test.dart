@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:xmu_hub/app/campus_service_routes.dart';
 import 'package:xmu_hub/core/config/app_capabilities.dart';
 import 'package:xmu_hub/features/campus/campus_search_index.dart';
 import 'dart:io';
@@ -16,8 +17,34 @@ import 'package:xmu_hub/features/campus/campus_search_page.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
+import 'package:xmu_hub/features/schedule/courses_page.dart';
+import 'package:xmu_hub/features/study_resources/study_repo_browser_page.dart';
 
 void main() {
+  test(
+    'service routes cover the catalog and preserve the selected identity',
+    () {
+      final entries = campusSearchFeatures(
+        42,
+        capabilities: const AppCapabilities.internalFull(),
+      );
+      final actions = entries.map((e) => e.action!);
+      expect(
+        actions.whereType<CampusService>(),
+        unorderedEquals(CampusService.values),
+      );
+      final page = buildCampusService(
+        actions.whereType<TimetableAction>().single,
+      );
+      expect((page as CoursesPage).assistUserId, 42);
+      final repo = actions.whereType<RepositoryAction>().first;
+      expect(
+        (buildCampusService(repo) as StudyRepoBrowserPage).item,
+        same(repo.item),
+      );
+    },
+  );
+
   test('public campus search matches student requests', () {
     final entries = campusSearchFeatures(
       null,
@@ -70,6 +97,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final container = ProviderContainer(
       overrides: [
+        campusServiceRoutes,
         appCapabilitiesProvider.overrideWithValue(
           const AppCapabilities.publicCampus(),
         ),

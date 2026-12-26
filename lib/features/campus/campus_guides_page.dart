@@ -7,7 +7,7 @@ import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
 import 'campus_knowledge.dart';
 import 'package:xmu_hub/features/academic/academic_progress_page.dart';
-import 'campus_search_match.dart';
+import 'package:xmu_hub/core/text/campus_search_match.dart';
 
 final _academicTopicPattern = RegExp('学业|培养|学籍|毕业|学位|交流|科研|创新|就业');
 final _networkTopicPattern = RegExp('网络|数字');

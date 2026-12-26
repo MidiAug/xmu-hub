@@ -1,7 +1,7 @@
+import 'package:xmu_hub/core/academic/course_period_clock.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/course_rollcalls_store.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
-import 'package:xmu_hub/features/schedule/course_period_clock.dart';
 
 bool historyNeedsFullScan(Iterable<CourseRollcallsSnapshot?> snaps) =>
     !snaps.any((s) => s?.lastSuccessfulFetch != null);

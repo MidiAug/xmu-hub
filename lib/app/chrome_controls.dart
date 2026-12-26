@@ -300,10 +300,12 @@ class AppHoverSurface extends StatelessWidget {
     // Transparent black introduces a gray dip while RGB and alpha interpolate.
     // Match the hover hue at zero alpha to preserve the underlying glass.
     final idle = background.a == 0 ? AppPalette.clearOf(hover) : background;
+    final animate =
+        !MediaQuery.disableAnimationsOf(context) && TickerMode.valuesOf(context).enabled;
+    final duration = animate ? AppMotion.fast : Duration.zero;
     final body = AnimatedContainer(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : AppMotion.fast,
+      key: ValueKey(p.isDark),
+      duration: duration,
       curve: AppMotion.fastCurve,
       padding: padding,
       decoration: BoxDecoration(
@@ -324,6 +326,7 @@ class AppHoverSurface extends StatelessWidget {
       ),
       child: quiet
           ? TweenAnimationBuilder<Color?>(
+              key: ValueKey(p.isDark),
               tween: ColorTween(
                 end: pressed || focused
                     ? p.primary
@@ -331,9 +334,7 @@ class AppHoverSurface extends StatelessWidget {
                     ? p.ink
                     : p.muted,
               ),
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : AppMotion.fast,
+              duration: duration,
               child: child,
               builder: (context, color, child) => IconTheme.merge(
                 data: IconThemeData(size: 18, color: color),
@@ -602,9 +603,12 @@ class AppFilterChoice extends StatelessWidget {
               states.contains(WidgetState.pressed) ||
               states.contains(WidgetState.focused);
           return AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : AppMotion.fast,
+            key: ValueKey(p.isDark),
+            duration:
+                !MediaQuery.disableAnimationsOf(context) &&
+                    TickerMode.valuesOf(context).enabled
+                ? AppMotion.fast
+                : Duration.zero,
             curve: AppMotion.fastCurve,
             padding: EdgeInsets.symmetric(
               horizontal: 12,
@@ -763,9 +767,12 @@ class _AppFilterPill extends StatelessWidget {
           final countColor = selected ? p.primary : p.muted;
 
           return AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : AppMotion.fast,
+            key: ValueKey(p.isDark),
+            duration:
+                !MediaQuery.disableAnimationsOf(context) &&
+                    TickerMode.valuesOf(context).enabled
+                ? AppMotion.fast
+                : Duration.zero,
             curve: AppMotion.fastCurve,
             constraints: BoxConstraints(minHeight: minHeight),
             padding: EdgeInsets.symmetric(

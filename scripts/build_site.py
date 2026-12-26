@@ -26,6 +26,7 @@ def build(base_url: str) -> Path:
     assets = output / "assets"
     assets.mkdir(exist_ok=True)
     shutil.copyfile(ROOT / "site" / "style.css", assets / "style.css")
+    shutil.copyfile(ROOT / "site" / "motion.js", assets / "motion.js")
     shutil.copyfile(ROOT / "site/fonts/luxi-web.woff2", assets / "luxi-web.woff2")
     (assets / "rollcall-web.woff2").unlink(missing_ok=True)
     shutil.copyfile(ROOT / "site/fonts/OFL.txt", assets / "font-OFL.txt")
@@ -61,12 +62,12 @@ def build(base_url: str) -> Path:
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>{head}
 <meta name="theme-color" content="#ffffff"><link rel="icon" href="assets/app_icon.png">
-<link rel="stylesheet" href="assets/style.css"></head><body>
+<link rel="stylesheet" href="assets/style.css"><script src="assets/motion.js" defer></script></head><body>
 <a class="skip" href="#main">跳到正文</a>
 <header><div class="nav wrap"><a class="brand" href="index.html"><img src="assets/app_icon.png" width="32" height="32" alt="">鹭汐</a><nav aria-label="主导航">{nav}<a class="nav-source" href="{REPO}">GitHub</a></nav></div></header>
 <div class="identity-bar">MidiAug 第三方开源项目，非学校官方应用。<a href="privacy.html">账号与数据说明</a></div>
 <main id="main">{body}</main>
-<footer><div class="wrap"><div class="footer-inner"><span>鹭汐 / xmu-hub</span><div class="footer-links"><a href="privacy.html">账号与数据</a><a href="{REPO}/blob/main/LICENSE">MIT 许可</a><a href="{REPO}/issues">反馈问题</a></div></div><p class="footer-note">由 <a href="https://github.com/MidiAug">MidiAug</a> 独立维护，与厦门大学及 TronClass 官方无隶属关系。本站不提供校园账号登录或凭证上传。请遵守学校规定。</p></div></footer>
+<footer><div class="wrap"><div class="footer-inner"><span>鹭汐 / xmu-hub</span><div class="footer-links"><a href="privacy.html">账号与数据</a><a href="{REPO}/blob/main/LICENSE">AGPL-3.0 许可</a><a href="{REPO}/issues">反馈问题</a></div></div><p class="footer-note">由 <a href="https://github.com/MidiAug">MidiAug</a> 独立维护，与厦门大学及 TronClass 官方无隶属关系。本站不提供校园账号登录或凭证上传。请遵守学校规定。</p></div></footer>
 </body></html>\n'''
         (output / filename).write_text(page, encoding="utf-8")
     locations = [base_url + ("" if p == "index.html" else p) for p in PAGES]

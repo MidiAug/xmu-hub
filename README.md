@@ -11,7 +11,7 @@ Android / Windows　第三方开源项目，非学校官方应用。
 [![Release](https://img.shields.io/github/v/release/MidiAug/xmu-hub?label=正式版)](https://github.com/MidiAug/xmu-hub/releases/latest)
 [![Checks](https://github.com/MidiAug/xmu-hub/actions/workflows/checks.yml/badge.svg)](https://github.com/MidiAug/xmu-hub/actions/workflows/checks.yml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.9-02569B?logo=flutter&logoColor=white)](https://flutter.dev/)
-[![License](https://img.shields.io/badge/License-MIT-64748B)](LICENSE)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-1C5FD4)](LICENSE)
 
 **[下载最新版](https://github.com/MidiAug/xmu-hub/releases/latest)**　[更新记录](CHANGELOG.md)　[安装指南](https://midiaug.github.io/xmu-hub/install.html)　[反馈问题](https://github.com/MidiAug/xmu-hub/issues)
 
@@ -136,4 +136,4 @@ Windows 安装包构建另需 NSIS（缺少时脚本会自动拉取并校验便�
 
 ## 许可与致谢
 
-本项目采用 [MIT License](LICENSE) 开源，由 [MidiAug](https://github.com/MidiAug) 独立开发维护，与厦门大学及畅课（TronClass）官方无隶属关系。使用时请遵守学校相关网络与教学管理规定。
+本项目采用 [GNU AGPL-3.0](LICENSE) 开源，由 [MidiAug](https://github.com/MidiAug) 独立开发维护，与厦门大学及畅课（TronClass）官方无隶属关系。使用时请遵守学校相关网络与教学管理规定。

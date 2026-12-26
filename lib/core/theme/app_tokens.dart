@@ -5,7 +5,7 @@ export 'app_typography.dart';
 /// Neutral porcelain and graphite surfaces, with distinct semantic states.
 /// Text/graphic success colors are separate so bright status accents retain
 /// readable labels. Hover surfaces interpolate within opaque theme colors.
-class AppPalette {
+class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
     required this.canvas,
     required this.surface,
@@ -191,8 +191,60 @@ class AppPalette {
   static Color clearOf(Color c) => c.withValues(alpha: 0);
 
   static AppPalette of(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return dark ? darkPalette : lightPalette;
+    final theme = Theme.of(context);
+    return theme.extension<AppPalette>() ??
+        (theme.brightness == Brightness.dark ? darkPalette : lightPalette);
+  }
+
+  @override
+  AppPalette copyWith({
+    Color? canvas,
+    Color? surface,
+    Color? surfaceHigh,
+    Color? content,
+    Color? ink,
+    Color? muted,
+    Color? primary,
+    Color? danger,
+    Color? border,
+    Color? borderStrong,
+    Color? hover,
+    Color? cardHover,
+    Color? selected,
+  }) => AppPalette(
+    canvas: canvas ?? this.canvas,
+    surface: surface ?? this.surface,
+    surfaceHigh: surfaceHigh ?? this.surfaceHigh,
+    content: content ?? this.content,
+    ink: ink ?? this.ink,
+    muted: muted ?? this.muted,
+    primary: primary ?? this.primary,
+    danger: danger ?? this.danger,
+    border: border ?? this.border,
+    borderStrong: borderStrong ?? this.borderStrong,
+    hover: hover ?? this.hover,
+    cardHover: cardHover ?? this.cardHover,
+    selected: selected ?? this.selected,
+  );
+
+  @override
+  AppPalette lerp(covariant ThemeExtension<AppPalette>? other, double t) {
+    if (other is! AppPalette || identical(this, other)) return this;
+    return AppPalette(
+      canvas: Color.lerp(canvas, other.canvas, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      surfaceHigh: Color.lerp(surfaceHigh, other.surfaceHigh, t)!,
+      content: Color.lerp(content, other.content, t)!,
+      ink: Color.lerp(ink, other.ink, t)!,
+      muted: Color.lerp(muted, other.muted, t)!,
+      primary: Color.lerp(primary, other.primary, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+      border: Color.lerp(border, other.border, t)!,
+      borderStrong: Color.lerp(borderStrong, other.borderStrong, t)!,
+      hover: Color.lerp(hover, other.hover, t)!,
+      cardHover: Color.lerp(cardHover, other.cardHover, t)!,
+      selected: Color.lerp(selected, other.selected, t)!,
+    );
   }
 
   static const darkPalette = AppPalette(

@@ -13,7 +13,7 @@ import 'package:xmu_hub/features/auth/login_page.dart';
 import 'package:xmu_hub/features/campus/campus_context_panel.dart';
 import 'package:xmu_hub/features/campus/campus_summary.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
-import 'package:xmu_hub/features/history/history_summary.dart';
+import 'package:xmu_hub/core/academic/history_summary.dart';
 import 'package:xmu_hub/features/homework/homework_models.dart';
 import 'package:xmu_hub/features/monitor/monitor_controller.dart';
 import 'package:xmu_hub/features/monitor/monitor_quick_control.dart';

@@ -1,4 +1,4 @@
-import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'course_rollcall_record.dart';
 
 enum HistoryAttendance { signed, unsigned, other }
 

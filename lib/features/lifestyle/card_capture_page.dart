@@ -8,7 +8,7 @@ import 'package:xmu_hub/core/theme/app_tokens.dart';
 
 import '../campus_card/campus_card_entry.dart';
 import '../campus_card/campus_card_web_page.dart';
-import 'card_capture.dart';
+import 'package:xmu_hub/features/campus_card/card_capture.dart';
 
 /// 开发模式专用：连接校园网后跑一次，把接入生活服务还缺的信息保存到本机。
 ///

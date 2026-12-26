@@ -2,12 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 abstract final class AppTypography {
-  static String? get family => switch (defaultTargetPlatform) {
-    TargetPlatform.windows => 'Microsoft YaHei UI',
-    TargetPlatform.macOS || TargetPlatform.iOS => 'PingFang SC',
-    TargetPlatform.android => null,
-    _ => 'Noto Sans CJK SC',
-  };
   static const fallback = [
     'Microsoft YaHei UI',
     'Microsoft YaHei',
@@ -16,9 +10,45 @@ abstract final class AppTypography {
     'Segoe UI',
     'Roboto',
   ];
+
+  static PlatformTypography forPlatform({TargetPlatform? platform}) =>
+      PlatformTypography._(platform ?? defaultTargetPlatform);
+
+  static String? get family => forPlatform().family;
   static List<String>? get fallbackForPlatform =>
-      family == null ? null : fallback;
-  static TextStyle get metric => TextStyle(
+      forPlatform().fallbackForPlatform;
+  static TextStyle get metric => forPlatform().metric;
+  static TextStyle get pageTitle => forPlatform().pageTitle;
+  static TextStyle get cardTitle => forPlatform().cardTitle;
+  static TextStyle get sheetTitle => forPlatform().sheetTitle;
+  static TextStyle get sectionTitle => forPlatform().sectionTitle;
+  static TextStyle get listTitle => forPlatform().listTitle;
+  static TextStyle get body => forPlatform().body;
+  static TextStyle get control => forPlatform().control;
+  static TextStyle get caption => forPlatform().caption;
+  static TextStyle get micro => forPlatform().micro;
+
+  /// Applies tabular (monospaced) digits so live counters, scores, and clock
+  /// readouts never jitter horizontally on update.
+  static TextStyle tabular(TextStyle style) =>
+      style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+}
+
+/// Typography resolved once for the requested theme platform.
+final class PlatformTypography {
+  const PlatformTypography._(this.platform);
+
+  final TargetPlatform platform;
+
+  String? get family => switch (platform) {
+    TargetPlatform.windows => 'Microsoft YaHei UI',
+    TargetPlatform.macOS || TargetPlatform.iOS => 'PingFang SC',
+    TargetPlatform.android => null,
+    _ => 'Noto Sans CJK SC',
+  };
+  List<String>? get fallbackForPlatform =>
+      family == null ? null : AppTypography.fallback;
+  TextStyle get metric => TextStyle(
     fontFamily: family,
     fontFamilyFallback: fallbackForPlatform,
     fontSize: 28,
@@ -27,7 +57,7 @@ abstract final class AppTypography {
     letterSpacing: 0,
     fontFeatures: const [FontFeature.tabularFigures()],
   );
-  static TextStyle get pageTitle => TextStyle(
+  TextStyle get pageTitle => TextStyle(
     fontFamily: family,
     fontFamilyFallback: fallbackForPlatform,
     fontSize: 26,
@@ -35,7 +65,7 @@ abstract final class AppTypography {
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
   );
-  static TextStyle get cardTitle => TextStyle(
+  TextStyle get cardTitle => TextStyle(
     fontFamily: family,
     fontFamilyFallback: fallbackForPlatform,
     fontSize: 20,
@@ -43,27 +73,27 @@ abstract final class AppTypography {
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
   );
-  static TextStyle get sheetTitle => TextStyle(
+  TextStyle get sheetTitle => TextStyle(
     fontFamily: family,
     fontFamilyFallback: fallbackForPlatform,
     fontSize: 17,
     height: 1.35,
-    fontWeight: defaultTargetPlatform == TargetPlatform.android
+    fontWeight: platform == TargetPlatform.android
         ? FontWeight.w500
         : FontWeight.w600,
     letterSpacing: 0,
   );
-  static TextStyle get sectionTitle => TextStyle(
+  TextStyle get sectionTitle => TextStyle(
     fontFamily: family,
     fontFamilyFallback: fallbackForPlatform,
     fontSize: 16,
     height: 1.4,
-    fontWeight: defaultTargetPlatform == TargetPlatform.android
+    fontWeight: platform == TargetPlatform.android
         ? FontWeight.w500
         : FontWeight.w600,
     letterSpacing: 0,
   );
-  static TextStyle get listTitle => TextStyle(
+  TextStyle get listTitle => TextStyle(
     fontFamily: family,
     fontFamilyFallback: fallbackForPlatform,
     fontSize: 15,
@@ -71,7 +101,7 @@ abstract final class AppTypography {
     fontWeight: FontWeight.w500,
     letterSpacing: 0,
   );
-  static TextStyle get body => TextStyle(
+  TextStyle get body => TextStyle(
     fontFamily: family,
     fontFamilyFallback: fallbackForPlatform,
     fontSize: 14,
@@ -79,14 +109,9 @@ abstract final class AppTypography {
     fontWeight: FontWeight.w400,
     letterSpacing: 0,
   );
-  static TextStyle get control =>
+  TextStyle get control =>
       body.copyWith(fontSize: 13, fontWeight: FontWeight.w500, height: 1.4);
-  static TextStyle get caption => body.copyWith(fontSize: 12, height: 1.45);
-  static TextStyle get micro =>
+  TextStyle get caption => body.copyWith(fontSize: 12, height: 1.45);
+  TextStyle get micro =>
       body.copyWith(fontSize: 11, fontWeight: FontWeight.w500, height: 1.3);
-
-  /// Applies tabular (monospaced) digits so live counters, scores, and clock
-  /// readouts never jitter horizontally on update.
-  static TextStyle tabular(TextStyle style) =>
-      style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 }

@@ -1,4 +1,4 @@
-import 'package:xmu_hub/features/schedule/academic_calendar.dart';
+import 'academic_terms.dart';
 
 class AcademicExamDates {
   const AcademicExamDates({

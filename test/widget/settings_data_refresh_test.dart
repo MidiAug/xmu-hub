@@ -20,7 +20,7 @@ import 'package:xmu_hub/features/auth/auth_models.dart';
 import 'package:xmu_hub/features/auth/auth_repository.dart';
 import 'package:xmu_hub/features/grades/academic_grade_reader.dart';
 import 'package:xmu_hub/features/grades/grade_models.dart';
-import 'package:xmu_hub/features/grades/grade_release_policy.dart';
+import 'package:xmu_hub/core/academic/grade_release_policy.dart';
 import 'package:xmu_hub/features/grades/grade_providers.dart';
 import 'package:xmu_hub/features/exams/academic_exam_reader.dart';
 import 'package:xmu_hub/features/exams/exam_cache.dart';

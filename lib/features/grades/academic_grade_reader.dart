@@ -1,5 +1,5 @@
 import 'package:xmu_hub/features/exams/academic_exam_reader.dart';
-import 'grade_release_policy.dart';
+import 'package:xmu_hub/core/academic/grade_release_policy.dart';
 import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
 import 'dart:convert';

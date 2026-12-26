@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/features/grades/grade_models.dart';
-import 'package:xmu_hub/features/grades/grade_release_policy.dart';
+import 'package:xmu_hub/core/academic/grade_release_policy.dart';
 import 'package:xmu_hub/features/schedule/academic_calendar.dart';
 
 void main() {

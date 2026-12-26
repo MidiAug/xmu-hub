@@ -4,7 +4,7 @@ import 'package:xmu_hub/core/cache/cache_revisions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
-import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
+import 'package:xmu_hub/core/academic/campus_clock.dart';
 import 'package:xmu_hub/features/campus_card/campus_card_models.dart';
 import 'package:xmu_hub/features/campus_card/electricity_provider.dart';
 import 'package:xmu_hub/features/exams/exam_cache.dart';
@@ -16,6 +16,7 @@ import 'package:xmu_hub/features/schedule/academic_meetings.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 
+import 'agenda_cache.dart';
 import 'agenda_models.dart';
 
 /// Injectable clock for agenda aggregation and tests; defaults to [campusNowProvider].

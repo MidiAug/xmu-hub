@@ -12,7 +12,7 @@ import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pointycastle/export.dart';
 
-import '../campus_card/campus_card_entry.dart';
+import 'campus_card_entry.dart';
 
 const centralServiceBase = 'https://www.xzxpay.com.cn/xzxin_server/';
 

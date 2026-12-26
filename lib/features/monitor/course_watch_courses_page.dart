@@ -1,5 +1,5 @@
 import 'package:xmu_hub/core/cache/course_rollcalls_store.dart';
-import 'package:xmu_hub/features/history/history_summary.dart';
+import 'package:xmu_hub/core/academic/history_summary.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/app/chrome.dart';

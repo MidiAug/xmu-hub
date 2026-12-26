@@ -11,7 +11,7 @@ import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'academic_identity.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
-import 'package:xmu_hub/features/grades/grade_release_policy.dart';
+import 'package:xmu_hub/core/academic/grade_release_policy.dart';
 import 'academic_access.dart';
 import 'academic_progress.dart';
 import 'academic_session.dart';

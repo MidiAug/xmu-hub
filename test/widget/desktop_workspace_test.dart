@@ -1,3 +1,4 @@
+import 'package:xmu_hub/app/campus_service_routes.dart';
 import 'package:xmu_hub/features/rollcall/attendance_count_row.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_list_page.dart';
@@ -387,6 +388,7 @@ void main() {
             key: boundary,
             child: ProviderScope(
               overrides: [
+                campusServiceRoutes,
                 secureStoreProvider.overrideWithValue(SecureStore.memory()),
                 authControllerProvider.overrideWith((ref) => _Auth()),
                 assistControllerProvider.overrideWith(

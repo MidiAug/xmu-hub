@@ -15,8 +15,8 @@ import 'package:xmu_hub/features/browser/browser_preferences.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'package:xmu_hub/features/browser/campus_web_page.dart'
     show CampusWebFrame;
-import 'package:xmu_hub/features/lifestyle/card_capture.dart';
-import 'package:xmu_hub/features/lifestyle/life_service_balance.dart';
+import 'package:xmu_hub/features/campus_card/card_capture.dart';
+import 'package:xmu_hub/features/campus_card/life_service_provider.dart';
 
 import 'card_pay_instruction.dart';
 import 'card_pay_launcher.dart';

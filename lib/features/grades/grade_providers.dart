@@ -1,7 +1,6 @@
 import 'package:xmu_hub/features/academic/academic_access.dart';
-import 'grade_release_policy.dart';
+import 'package:xmu_hub/core/academic/grade_release_policy.dart';
 import 'package:xmu_hub/features/exams/exam_cache.dart';
-export 'grade_release_policy.dart' show gradeReleaseWindow;
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +11,9 @@ import 'package:xmu_hub/features/academic/academic_progress_provider.dart';
 import 'academic_grade_reader.dart';
 import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 import 'grade_models.dart';
+
+export 'package:xmu_hub/core/academic/grade_release_policy.dart'
+    show gradeReleaseWindow;
 
 String gradeCacheKey(int owner, int uid) => 'grades_v1_${owner}_$uid';
 final gradeClockProvider = Provider<DateTime Function()>(

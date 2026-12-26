@@ -6,21 +6,39 @@ abstract final class AppTheme {
   static final Map<TargetPlatform, ThemeData> _lightByPlatform = {};
   static final Map<TargetPlatform, ThemeData> _darkByPlatform = {};
 
-  static ThemeData dark() => _darkByPlatform.putIfAbsent(
-    defaultTargetPlatform,
-    () => _fromPalette(brightness: Brightness.dark, p: AppPalette.darkPalette),
-  );
+  static ThemeData dark({TargetPlatform? platform}) {
+    final target = platform ?? defaultTargetPlatform;
+    return _darkByPlatform.putIfAbsent(
+      target,
+      () => _fromPalette(
+        platform: target,
+        brightness: Brightness.dark,
+        p: AppPalette.darkPalette,
+      ),
+    );
+  }
 
-  static ThemeData light() => _lightByPlatform.putIfAbsent(
-    defaultTargetPlatform,
-    () =>
-        _fromPalette(brightness: Brightness.light, p: AppPalette.lightPalette),
-  );
+  static ThemeData light({TargetPlatform? platform}) {
+    final target = platform ?? defaultTargetPlatform;
+    return _lightByPlatform.putIfAbsent(
+      target,
+      () => _fromPalette(
+        platform: target,
+        brightness: Brightness.light,
+        p: AppPalette.lightPalette,
+      ),
+    );
+  }
 
   static ThemeData _fromPalette({
+    required TargetPlatform platform,
     required Brightness brightness,
     required AppPalette p,
   }) {
+    final typography = AppTypography.forPlatform(platform: platform);
+    final mobile =
+        platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+    final textTheme = _textTheme(p.ink, p.muted, p.inkBody, mobile: mobile);
     final scheme = ColorScheme(
       brightness: brightness,
       primary: p.primary,
@@ -36,6 +54,8 @@ abstract final class AppTheme {
     );
 
     return ThemeData(
+      platform: platform,
+      extensions: <ThemeExtension<dynamic>>[p],
       useMaterial3: true,
       brightness: brightness,
       visualDensity: VisualDensity.standard,
@@ -51,22 +71,18 @@ abstract final class AppTheme {
         surfaceContainerHighest: p.surfaceHigh,
         outline: p.border,
       ),
-      fontFamily: AppTypography.family,
-      fontFamilyFallback: AppTypography.fallbackForPlatform,
-      textTheme: AppTypography.family == null
-          ? _textTheme(p.ink, p.muted, p.inkBody)
-          : _textTheme(
-              p.ink,
-              p.muted,
-              p.inkBody,
-            ).apply(fontFamily: AppTypography.family),
+      fontFamily: typography.family,
+      fontFamilyFallback: typography.fallbackForPlatform,
+      textTheme: typography.family == null
+          ? textTheme
+          : textTheme.apply(fontFamily: typography.family),
       appBarTheme: AppBarTheme(
         backgroundColor: p.surface,
         foregroundColor: p.ink,
         elevation: 0,
         scrolledUnderElevation: 0,
-        centerTitle: _mobile,
-        titleTextStyle: AppTypography.sheetTitle.copyWith(color: p.ink),
+        centerTitle: mobile,
+        titleTextStyle: typography.sheetTitle.copyWith(color: p.ink),
       ),
       cardTheme: CardThemeData(
         color: p.surface,
@@ -98,7 +114,7 @@ abstract final class AppTheme {
                 borderRadius: BorderRadius.circular(AppRadii.button),
               ),
               elevation: 0,
-              textStyle: AppTypography.control,
+              textStyle: typography.control,
               overlayColor: Colors.transparent,
             ).copyWith(
               backgroundColor: WidgetStateProperty.resolveWith(
@@ -139,7 +155,7 @@ abstract final class AppTheme {
               elevation: 0,
               overlayColor: Colors.transparent,
               foregroundColor: p.ink,
-              textStyle: AppTypography.control,
+              textStyle: typography.control,
             ).copyWith(
               backgroundColor: WidgetStateProperty.resolveWith(
                 (s) => s.contains(WidgetState.pressed)
@@ -169,7 +185,7 @@ abstract final class AppTheme {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadii.button),
               ),
-              textStyle: AppTypography.control,
+              textStyle: typography.control,
             ).copyWith(
               backgroundColor: WidgetStateProperty.resolveWith(
                 (s) => s.contains(WidgetState.disabled)
@@ -361,12 +377,12 @@ abstract final class AppTheme {
     );
   }
 
-  static bool get _mobile =>
-      defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
-
-  static TextTheme _textTheme(Color ink, Color muted, Color body) {
-    final mobile = _mobile;
+  static TextTheme _textTheme(
+    Color ink,
+    Color muted,
+    Color body, {
+    required bool mobile,
+  }) {
     return TextTheme(
       displaySmall: TextStyle(
         fontSize: 28,

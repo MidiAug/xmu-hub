@@ -23,7 +23,7 @@ import 'package:xmu_hub/features/schedule/academic_sync.dart';
 import 'package:xmu_hub/features/grades/academic_grade_reader.dart';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';
 import 'package:xmu_hub/features/exams/exam_models.dart';
-import 'package:xmu_hub/features/grades/grade_release_policy.dart';
+import 'package:xmu_hub/core/academic/grade_release_policy.dart';
 
 class _AuthRepo extends Fake implements AuthRepository {}
 

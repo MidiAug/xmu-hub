@@ -89,6 +89,8 @@ void main() {
           browserIdentityProvider.overrideWithValue(identity),
           campusCardClientFactoryProvider.overrideWithValue(() => client),
           electricityClientFactoryProvider.overrideWithValue(directory),
+          // Manual room selection must not start a real student affairs login.
+          xmuxgDormResolverProvider.overrideWithValue((_, _) async => null),
           academicIdentityResolverProvider.overrideWithValue(
             (uid) async => AcademicIdentity(
               username: '20260000000001',

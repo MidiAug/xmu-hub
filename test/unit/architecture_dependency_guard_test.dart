@@ -20,8 +20,6 @@ const _platformApp = <String>{};
 
 const _featurePairs = {
   'features/academic <-> features/auth',
-  'features/academic <-> features/grades',
-  'features/agenda <-> features/campus',
   'features/assist <-> features/monitor',
   'features/assist <-> features/rollcall',
   'features/assist <-> features/schedule',
@@ -30,8 +28,6 @@ const _featurePairs = {
   'features/campus <-> features/rollcall',
   'features/campus <-> features/schedule',
   'features/campus <-> features/settings',
-  'features/campus_card <-> features/lifestyle',
-  'features/history <-> features/rollcall',
   'features/homework <-> features/rollcall',
   'features/location <-> features/rollcall',
   'features/location <-> features/schedule',

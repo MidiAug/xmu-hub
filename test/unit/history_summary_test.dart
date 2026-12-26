@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_hub/features/history/history_summary.dart';
+import 'package:xmu_hub/core/academic/history_summary.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 
 CourseRollcallRecord record(

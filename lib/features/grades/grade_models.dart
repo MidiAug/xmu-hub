@@ -1,4 +1,4 @@
-import 'grade_release_policy.dart';
+import 'package:xmu_hub/core/academic/grade_release_policy.dart';
 import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 
 double? gradeNumber(Object? value) {

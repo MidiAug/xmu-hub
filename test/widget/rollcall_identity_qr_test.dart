@@ -1,3 +1,4 @@
+import 'package:xmu_hub/app/campus_service_routes.dart';
 import 'package:xmu_hub/app/app_checkbox.dart';
 import 'package:xmu_hub/features/monitor/detection_window_provider.dart';
 import 'package:xmu_hub/features/monitor/detection_window_setting.dart';
@@ -316,6 +317,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          campusServiceRoutes,
           secureStoreProvider.overrideWithValue(store),
           appCapabilitiesProvider.overrideWithValue(
             const AppCapabilities.internalFull(),

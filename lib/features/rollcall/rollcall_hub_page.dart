@@ -1,7 +1,7 @@
 import 'package:xmu_hub/features/monitor/monitor_status_line.dart';
 import 'package:xmu_hub/features/rollcall/mobile_rollcall_home.dart';
 import 'package:xmu_hub/features/monitor/detection_window_setting.dart';
-import 'package:xmu_hub/features/history/history_summary.dart';
+import 'package:xmu_hub/core/academic/history_summary.dart';
 import 'package:xmu_hub/features/homework/homework_detail_page.dart';
 import 'package:xmu_hub/features/homework/homework_hub_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
@@ -26,7 +26,7 @@ import 'package:xmu_hub/core/logging/app_log.dart';
 import 'package:xmu_hub/features/assist/assist_controller.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account_menu.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
-import 'package:xmu_hub/features/history/history_page.dart';
+import 'package:xmu_hub/features/campus/campus_service_registry.dart';
 import 'package:xmu_hub/features/monitor/monitor_controller.dart';
 import 'package:xmu_hub/features/monitor/monitor_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_list_page.dart';
@@ -221,7 +221,8 @@ class _RollcallHubPageState extends ConsumerState<RollcallHubPage>
   }
 
   void _openHistory(BuildContext context) {
-    AppPageRoutes.push(context, const HistoryPage());
+    final buildPage = ref.read(campusServiceBuilderProvider);
+    AppPageRoutes.push(context, buildPage(CampusService.history));
   }
 
   @override

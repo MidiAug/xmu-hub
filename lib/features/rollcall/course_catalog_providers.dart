@@ -181,7 +181,15 @@ class CourseCatalogNotifier extends AsyncNotifier<CourseCatalogSnapshot?> {
               (term != null &&
                   teachingMondayFromCourses(previous.courses, term) !=
                       teachingMondayFromCourses(fetched.courses, term)))) {
-        ref.read(academicRevisionProvider.notifier).state++;
+        // Defer so CourseCatalogNotifier.build() resolves its future cleanly
+        // before self-rebuilding from the freshly written disk cache.
+        unawaited(
+          Future<void>.microtask(() {
+            if (revision == _revision) {
+              ref.read(academicRevisionProvider.notifier).state++;
+            }
+          }),
+        );
       }
       return _withSchedules(userId, snap);
     }();

@@ -5,7 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/app/academic_initialization.dart';
+import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
+import 'package:xmu_hub/features/academic/academic_student_profile.dart';
+import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
 import 'package:xmu_hub/features/campus_card/campus_card_providers.dart';
@@ -105,6 +108,7 @@ class StartupPrewarmCoordinator {
     required this.buildLanes,
     this.isColdSession,
     this.onInitialSyncingChanged,
+    this.initialSyncTimeout = const Duration(seconds: 25),
   });
 
   final bool Function() isSignedIn;
@@ -114,6 +118,7 @@ class StartupPrewarmCoordinator {
   final StartupPrewarmLanesBuilder buildLanes;
   final FutureOr<bool> Function(int ownerId, int? selectedUid)? isColdSession;
   final void Function(bool syncing)? onInitialSyncingChanged;
+  final Duration initialSyncTimeout;
 
   int _generation = 0;
   bool _disposed = false;
@@ -369,6 +374,16 @@ class StartupPrewarmCoordinator {
         if (!_isCurrent(ownerId, selectedUid, generation)) return;
         if (isCold) {
           _setInitialSyncing(true);
+          if (initialSyncTimeout > Duration.zero) {
+            late final Timer safetyTimer;
+            safetyTimer = Timer(initialSyncTimeout, () {
+              _activeTimers.remove(safetyTimer);
+              if (_isCurrent(ownerId, selectedUid, generation)) {
+                _setInitialSyncing(false);
+              }
+            });
+            _activeTimers.add(safetyTimer);
+          }
         }
       }
 
@@ -539,9 +554,14 @@ Future<void> _prewarmHomeworkOverview(
 ) async {
   final sub = ref.container.listen(homeworkOverviewProvider, (_, _) {});
   try {
-    await ref.read(homeworkOverviewProvider.future);
+    await ref
+        .read(homeworkOverviewProvider.future)
+        .timeout(const Duration(seconds: 25));
     if (!isCurrent()) return;
-    await ref.read(homeworkOverviewProvider.notifier).ensureFresh();
+    await ref
+        .read(homeworkOverviewProvider.notifier)
+        .ensureFresh()
+        .timeout(const Duration(seconds: 25));
   } finally {
     sub.close();
   }
@@ -661,6 +681,14 @@ final startupPrewarmProvider = Provider<StartupPrewarmCoordinator>((ref) {
             ),
             StartupPrewarmStep(
               name: 'exams',
+              shouldRun: () async {
+                final raw = await ref
+                    .read(secureStoreProvider)
+                    .read(academicStudentProfileKey(activeUid));
+                final profile = decodeAcademicStudentProfile(raw);
+                return profile?.isGraduate != true;
+              },
+              skipReason: 'graduate_no_undergrad_exams',
               run: () => _prewarmExams(
                 ref,
                 () => isStillActive(ownerId, selectedUid),

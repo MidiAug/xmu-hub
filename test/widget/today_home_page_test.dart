@@ -68,6 +68,7 @@ Future<void> _pumpToday(
   Size size = const Size(1120, 780),
   bool dark = false,
   TargetPlatform? platform,
+  bool settle = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -86,7 +87,11 @@ Future<void> _pumpToday(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
 }
 
 void main() {
@@ -1331,6 +1336,91 @@ void main() {
         );
         await tester.pump();
         expect(desktopRefreshes, 1);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'initialSyncing pill shows only when signed in and initialSyncing is true',
+      (tester) async {
+        // Hidden by default (warm start).
+        await _pumpToday(
+          tester,
+          size: const Size(390, 844),
+          platform: TargetPlatform.iOS,
+          child: TodayHomeView(
+            data: CampusCachedData(schedule: _sampleSchedule()),
+            now: DateTime(2026, 11, 20, 10, 30),
+            onTimetable: () {},
+            onHomework: () {},
+            onOpenHomework: (_) {},
+          ),
+        );
+        expect(
+          find.byKey(const ValueKey('today-initial-sync-pill')),
+          findsNothing,
+        );
+
+        // Visible on cold signed-in start (compact layout).
+        await _pumpToday(
+          tester,
+          size: const Size(390, 844),
+          platform: TargetPlatform.iOS,
+          settle: false,
+          child: TodayHomeView(
+            data: const CampusCachedData(),
+            now: DateTime(2026, 11, 20, 10, 30),
+            initialSyncing: true,
+            onTimetable: () {},
+            onHomework: () {},
+            onOpenHomework: (_) {},
+          ),
+        );
+        expect(
+          find.byKey(const ValueKey('today-initial-sync-pill')),
+          findsOneWidget,
+        );
+        expect(find.text('正在同步课表、作业与校园信息'), findsOneWidget);
+
+        // Visible on cold signed-in start (wide layout).
+        await _pumpToday(
+          tester,
+          size: const Size(1120, 780),
+          platform: TargetPlatform.windows,
+          settle: false,
+          child: TodayHomeView(
+            data: const CampusCachedData(),
+            now: DateTime(2026, 11, 20, 10, 30),
+            initialSyncing: true,
+            onTimetable: () {},
+            onHomework: () {},
+            onOpenHomework: (_) {},
+          ),
+        );
+        expect(
+          find.byKey(const ValueKey('today-initial-sync-pill')),
+          findsOneWidget,
+        );
+
+        // Hidden when signed out even if initialSyncing is passed as true.
+        await _pumpToday(
+          tester,
+          size: const Size(390, 844),
+          platform: TargetPlatform.iOS,
+          child: TodayHomeView(
+            data: const CampusCachedData(),
+            now: DateTime(2026, 11, 20, 10, 30),
+            signedIn: false,
+            initialSyncing: true,
+            onTimetable: () {},
+            onHomework: () {},
+            onOpenHomework: (_) {},
+          ),
+        );
+        expect(
+          find.byKey(const ValueKey('today-initial-sync-pill')),
+          findsNothing,
+        );
         expect(tester.takeException(), isNull);
       },
     );

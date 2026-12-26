@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:xmu_hub/features/auth/ids_auth.dart';
 
 /// Thrown when the active account switches during an in-flight campus request.
@@ -151,6 +153,38 @@ class CampusSsoCookiePool {
   }
 }
 
+/// Process-wide FIFO async mutex serializing `ids.xmu.edu.cn` CAS handshake
+/// hops so concurrent campus clients never race on IDS login or TGT issuance.
+class CampusCasGate {
+  CampusCasGate._();
+
+  static Future<void> _tail = Future<void>.value();
+
+  /// Runs [action] exclusively in FIFO order.
+  ///
+  /// Exceptions thrown by [action] are propagated to the caller and never
+  /// wedge subsequent queued callers.
+  static Future<T> run<T>(Future<T> Function() action) async {
+    final previous = _tail;
+    final current = Completer<void>();
+    _tail = current.future;
+    await previous;
+    try {
+      return await action();
+    } finally {
+      if (!current.isCompleted) {
+        current.complete();
+      }
+    }
+  }
+
+  /// Resets queue state for unit tests.
+  @visibleForTesting
+  static void resetForTest() {
+    _tail = Future<void>.value();
+  }
+}
+
 /// Outcome of inspecting a non-redirect response in [runCampusCasRedirectLoop].
 sealed class CasLoopStep {
   const CasLoopStep();
@@ -189,13 +223,27 @@ Future<Uri> runCampusCasRedirectLoop({
   onNonRedirect,
   bool requireIdsHostForLoginForm = true,
 }) async {
+  Future<Response<dynamic>> gatedHop(
+    String method,
+    Uri target, {
+    Object? data,
+    String? contentType,
+  }) {
+    if (target.host == CampusSsoCookiePool.idsHost) {
+      return CampusCasGate.run(
+        () => hop(method, target, data: data, contentType: contentType),
+      );
+    }
+    return hop(method, target, data: data, contentType: contentType);
+  }
+
   var uri = initialUri;
   var submitted = false;
   for (var i = 0; i < maxHops; i++) {
     if (normalizeUri != null) uri = normalizeUri(uri);
     if (isTargetUri != null && isTargetUri(uri)) return uri;
 
-    final response = await hop('GET', uri);
+    final response = await gatedHop('GET', uri);
     onResponse?.call(uri, response);
 
     final html = '${response.data ?? ''}';
@@ -209,7 +257,7 @@ Future<Uri> runCampusCasRedirectLoop({
       submitted = true;
       try {
         uri = await IdsAuth(
-          hop,
+          gatedHop,
         ).submit(url: uri, html: html, username: username, password: password);
       } on FormatException catch (error) {
         final mapped = onAuthError?.call(error);

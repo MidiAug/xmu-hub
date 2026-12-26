@@ -183,14 +183,15 @@ List<AcademicCreditProgress> parseAcademicProgress(
 }
 
 class AcademicProgressReader {
-  AcademicProgressReader(this.session);
+  AcademicProgressReader(this.session, {this.isGraduateHint});
   final AcademicSession session;
+  bool? isGraduateHint;
   Future<AcademicProgressSnapshot> fetch(
     int uid,
     AcademicIdentity identity,
     DateTime at,
   ) async {
-    var graduate = false;
+    var graduate = isGraduateHint == true;
     Future<void> connect(String application) => session.connect(
       uid,
       applicationId: application,
@@ -199,11 +200,20 @@ class AcademicProgressReader {
       sso: identity.sso,
     );
     try {
-      try {
-        await connect(undergraduateProgressApp);
-      } on AcademicApplicationDenied {
-        graduate = true;
-        await connect(graduateProgressApp);
+      if (graduate) {
+        try {
+          await connect(graduateProgressApp);
+        } on AcademicApplicationDenied {
+          graduate = false;
+          await connect(undergraduateProgressApp);
+        }
+      } else {
+        try {
+          await connect(undergraduateProgressApp);
+        } on AcademicApplicationDenied {
+          graduate = true;
+          await connect(graduateProgressApp);
+        }
       }
       final headers = <String, dynamic>{
         'Origin': AcademicSession.jw.origin,
@@ -218,18 +228,24 @@ class AcademicProgressReader {
       };
       String? student;
       if (graduate) {
-        // The JW user API is unavailable in the GS application context. Its own
-        // server-rendered metadata supplies USERID without querying another app.
-        final response = await session.hop(
-          'GET',
-          AcademicSession.jw.resolve(
-            '/gsapp/sys/xsczsjcjglappswpu/*default/index.do',
-          ),
-        );
-        if (response.statusCode != 200 || response.data is! String) {
-          throw const FormatException('研究生教务身份读取失败');
+        final knownUsername = identity.username?.trim();
+        if (knownUsername != null && knownUsername.isNotEmpty) {
+          student = knownUsername;
+        } else {
+          // The JW user API is unavailable in the GS application context. Its
+          // own server-rendered metadata supplies USERID without querying
+          // another app.
+          final response = await session.hop(
+            'GET',
+            AcademicSession.jw.resolve(
+              '/gsapp/sys/xsczsjcjglappswpu/*default/index.do',
+            ),
+          );
+          if (response.statusCode != 200 || response.data is! String) {
+            throw const FormatException('研究生教务身份读取失败');
+          }
+          student = graduateProgressStudent(response.data as String);
         }
-        student = graduateProgressStudent(response.data as String);
       } else {
         final current = await session.json(
           '/jwapp/sys/jwai/api/user/getCurrentUser.do',

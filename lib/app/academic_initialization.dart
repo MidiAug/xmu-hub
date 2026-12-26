@@ -35,6 +35,7 @@ class AcademicInitializationCoordinator {
     Future<void>
   >
   _flights = {};
+  ({int ownerId, int? selectedUid, int generation})? _lastCompletedKey;
   int _generation = 0;
   bool _disposed = false;
 
@@ -46,7 +47,74 @@ class AcademicInitializationCoordinator {
   }) {
     final ref = appRef;
     if (ref == null) throw StateError('Coordinator has no application Ref');
+    // Start and register the academic flight before scheduling startup prewarm
+    // so Lane 2 coalesces onto this exact flight (including fresh-login SSO
+    // credentials) instead of double-triggering schedule/profile/progress.
+    final flight = _initializeOwnerCore(
+      ref,
+      ownerId: ownerId,
+      sso: sso,
+      username: username,
+      password: password,
+    );
     unawaited(ref.read(startupPrewarmProvider).scheduleForCurrentSession());
+    return flight;
+  }
+
+  /// Returns an active in-flight initialization for [ownerId] and [selectedUid]
+  /// in the current generation, preferring a fresh-login flight if present.
+  Future<void>? activeFlightFor({
+    required int ownerId,
+    required int? selectedUid,
+  }) {
+    final generation = _generation;
+    return _flights[(
+          ownerId: ownerId,
+          selectedUid: selectedUid,
+          generation: generation,
+          freshLogin: true,
+        )] ??
+        _flights[(
+          ownerId: ownerId,
+          selectedUid: selectedUid,
+          generation: generation,
+          freshLogin: false,
+        )];
+  }
+
+  /// Awaits any in-flight or already-completed initialization for [ownerId]
+  /// under the current selected identity, or starts a standard initialization
+  /// if none has run in the current generation.
+  Future<void> ensureOwnerInitialized({required int ownerId}) {
+    final selectedUid = currentSelectedUid();
+    if (!_isCurrent(ownerId, selectedUid, _generation)) {
+      return Future<void>.value();
+    }
+    final active = activeFlightFor(
+      ownerId: ownerId,
+      selectedUid: selectedUid,
+    );
+    if (active != null) return active;
+    if (_lastCompletedKey ==
+        (
+          ownerId: ownerId,
+          selectedUid: selectedUid,
+          generation: _generation,
+        )) {
+      return Future<void>.value();
+    }
+    final ref = appRef;
+    if (ref == null) throw StateError('Coordinator has no application Ref');
+    return _initializeOwnerCore(ref, ownerId: ownerId);
+  }
+
+  Future<void> _initializeOwnerCore(
+    Ref ref, {
+    required int ownerId,
+    CookieJar? sso,
+    String? username,
+    String? password,
+  }) {
     return initialize(
       ownerId: ownerId,
       syncSchedule: (uid, {sso, username, password}) async {
@@ -70,7 +138,10 @@ class AcademicInitializationCoordinator {
     );
   }
 
-  void invalidate() => _generation++;
+  void invalidate() {
+    _generation++;
+    _lastCompletedKey = null;
+  }
 
   void dispose() {
     _disposed = true;
@@ -91,11 +162,21 @@ class AcademicInitializationCoordinator {
       return Future<void>.value();
     }
     final generation = _generation;
+    final freshLogin = username != null || password != null || sso != null;
+    if (!freshLogin) {
+      final activeFresh = _flights[(
+        ownerId: ownerId,
+        selectedUid: selectedUid,
+        generation: generation,
+        freshLogin: true,
+      )];
+      if (activeFresh != null) return activeFresh;
+    }
     final key = (
       ownerId: ownerId,
       selectedUid: selectedUid,
       generation: generation,
-      freshLogin: username != null || password != null || sso != null,
+      freshLogin: freshLogin,
     );
     final existing = _flights[key];
     if (existing != null) return existing;
@@ -153,6 +234,13 @@ class AcademicInitializationCoordinator {
       await loadProgress(ownerId, selectedUid);
     } catch (_) {
       // The progress page/provider remains the owner of its recovery state.
+    }
+    if (_isCurrent(ownerId, selectedUid, generation)) {
+      _lastCompletedKey = (
+        ownerId: ownerId,
+        selectedUid: selectedUid,
+        generation: generation,
+      );
     }
   }
 

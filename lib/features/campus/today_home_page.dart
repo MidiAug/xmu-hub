@@ -7,6 +7,7 @@ import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/app/shell_tab_scope.dart';
+import 'package:xmu_hub/app/startup_prewarm.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/core/widgets/app_animated_metric.dart';
 import 'package:xmu_hub/core/widgets/app_tactile_surface.dart';
@@ -302,6 +303,8 @@ class _TodayHomePageState extends ConsumerState<TodayHomePage>
         auth.isSignedIn &&
         uid != null &&
         ref.watch(academicSyncingUidsProvider.select((s) => s.contains(uid)));
+    final initialSyncing =
+        auth.isSignedIn && ref.watch(startupInitialSyncingProvider);
     final cached = ref.watch(campusCachedDataProvider);
     final now = ref.watch(campusTimeProvider);
     final hasUpdate = ref.watch(
@@ -394,6 +397,7 @@ class _TodayHomePageState extends ConsumerState<TodayHomePage>
       signedIn: auth.isSignedIn,
       loading: auth.isSignedIn && cached.isLoading && !cached.hasValue,
       scheduleSyncing: scheduleSyncing,
+      initialSyncing: initialSyncing,
       accountName: auth.name,
       hasUpdate: hasUpdate,
       shortcuts: shortcuts,
@@ -437,6 +441,7 @@ class TodayHomeView extends StatelessWidget {
     this.signedIn = true,
     this.loading = false,
     this.scheduleSyncing = false,
+    this.initialSyncing = false,
     this.accountName,
     this.onSignIn,
     required this.onTimetable,
@@ -466,6 +471,7 @@ class TodayHomeView extends StatelessWidget {
   final bool signedIn;
   final bool loading;
   final bool scheduleSyncing;
+  final bool initialSyncing;
   final String? accountName;
   final VoidCallback? onSignIn;
   final VoidCallback onTimetable;
@@ -658,6 +664,9 @@ class TodayHomeView extends StatelessWidget {
               onOpenRollcallItem: onOpenRollcallItem,
               onScanQr: onScanQr,
             );
+            final initialSyncBanner = initialSyncing
+                ? const _InitialSyncStatusPill()
+                : null;
             final feedbackBanner = rollcallFeedback == null
                 ? null
                 : _RollcallFeedbackPill(feedback: rollcallFeedback!);
@@ -772,6 +781,10 @@ class TodayHomeView extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                if (initialSyncBanner != null) ...[
+                                  initialSyncBanner,
+                                  const SizedBox(height: AppSpace.sm),
+                                ],
                                 courseHero,
                                 if (otherRollcallsStrip != null) ...[
                                   SizedBox(height: siblingGap),
@@ -812,6 +825,10 @@ class TodayHomeView extends StatelessWidget {
                     ],
                     if (feedbackBanner != null) ...[
                       feedbackBanner,
+                      const SizedBox(height: AppSpace.sm),
+                    ],
+                    if (initialSyncBanner != null) ...[
+                      initialSyncBanner,
                       const SizedBox(height: AppSpace.sm),
                     ],
                     courseHero,
@@ -1620,6 +1637,48 @@ class _OtherPendingRollcallsStrip extends StatelessWidget {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _InitialSyncStatusPill extends StatelessWidget {
+  const _InitialSyncStatusPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Container(
+      key: const ValueKey('today-initial-sync-pill'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: p.accentSoft,
+        borderRadius: BorderRadius.circular(AppRadii.subWell),
+        border: Border.all(color: p.primary.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 12,
+            height: 12,
+            child: CircularProgressIndicator(
+              strokeWidth: 1.8,
+              color: p.primary,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '正在同步课表、作业与校园信息',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.control.copyWith(
+                fontWeight: FontWeight.w500,
+                color: p.primary,
+              ),
+            ),
+          ),
         ],
       ),
     );

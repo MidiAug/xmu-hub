@@ -11,6 +11,7 @@ import 'package:xmu_hub/features/academic/academic_access.dart';
 import 'package:xmu_hub/features/academic/academic_identity.dart';
 import 'package:xmu_hub/features/academic/academic_session.dart';
 import 'package:xmu_hub/features/academic/academic_progress_provider.dart';
+import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/auth_models.dart';
 import 'package:xmu_hub/features/auth/auth_repository.dart';
@@ -33,12 +34,12 @@ Map<String, dynamic> undergraduateFixture({String student = 'fixture'}) => {
     },
   },
 };
-Map<String, dynamic> graduateFixture() => {
+Map<String, dynamic> graduateFixture({String student = 'fixture'}) => {
   'code': 1,
   'resMap': {
     'bxkwcqk': [
       {
-        'XH': 'fixture',
+        'XH': student,
         'KCDM': 'fixture-course',
         'KCMC': '测试培养环节',
         'KCLBDM_DISPLAY': '培养环节',
@@ -71,6 +72,9 @@ class _Session extends AcademicSession {
     calls.add(applicationId);
     if (unavailable) throw const FormatException('temporary failure');
     if (graduate && applicationId == undergraduateProgressApp) {
+      throw const AcademicApplicationDenied();
+    }
+    if (!graduate && applicationId == graduateProgressApp) {
       throw const AcademicApplicationDenied();
     }
   }
@@ -135,9 +139,9 @@ class _Session extends AcademicSession {
         },
       };
     }
-    if (graduate) return graduateFixture();
+    if (graduate) return graduateFixture(student: student);
     expect(data['SCLBDM'], '04');
-    return undergraduateFixture();
+    return undergraduateFixture(student: student);
   }
 
   @override
@@ -463,7 +467,7 @@ void main() {
     },
   );
   test(
-    'graduate fallback accepts its observed success code and keeps overlapping totals separate',
+    'graduate fallback accepts its observed success code and skips redundant index.do when username is known',
     () async {
       final session = _Session(graduate: true);
       final snapshot = await AcademicProgressReader(
@@ -471,8 +475,102 @@ void main() {
       ).fetch(1, access, at);
       expect(snapshot.graduate, true);
       expect(snapshot.credits.map((e) => e.completedCredits), [15, 21]);
-      expect(session.calls, hasLength(4));
+      expect(session.calls, [
+        undergraduateProgressApp,
+        graduateProgressApp,
+        '/gsapp/sys/xsczsjcjglappswpu/modules/tj/queryTableData.do',
+      ]);
       expect(session.closed, true);
+    },
+  );
+  test(
+    'graduate hint skips undergraduate probe and duplicate index.do while preserving identity checks',
+    () async {
+      final session = _Session(graduate: true);
+      final snapshot = await AcademicProgressReader(
+        session,
+        isGraduateHint: true,
+      ).fetch(1, access, at);
+      expect(snapshot.graduate, true);
+      expect(snapshot.credits.map((e) => e.completedCredits), [15, 21]);
+      expect(session.calls, [
+        graduateProgressApp,
+        '/gsapp/sys/xsczsjcjglappswpu/modules/tj/queryTableData.do',
+      ]);
+      expect(session.closed, true);
+
+      // Stale graduate hint on an undergraduate account falls back cleanly.
+      final undergrad = _Session(graduate: false);
+      final undergradSnapshot = await AcademicProgressReader(
+        undergrad,
+        isGraduateHint: true,
+      ).fetch(1, access, at);
+      expect(undergradSnapshot.graduate, false);
+      expect(undergrad.calls.take(2), [
+        graduateProgressApp,
+        undergraduateProgressApp,
+      ]);
+
+      // Missing identity username still falls back to index.do metadata.
+      final noUsername = _Session(graduate: true);
+      final anonymousAccess = AcademicIdentity(isCurrent: () async => true);
+      await AcademicProgressReader(
+        noUsername,
+        isGraduateHint: true,
+      ).fetch(1, anonymousAccess, at);
+      expect(noUsername.calls, [
+        graduateProgressApp,
+        '/gsapp/sys/xsczsjcjglappswpu/*default/index.do',
+        '/gsapp/sys/xsczsjcjglappswpu/modules/tj/queryTableData.do',
+      ]);
+
+      // Graduate response with mismatched student XH is still rejected.
+      final mismatch = _Session(graduate: true)..student = 'other';
+      await expectLater(
+        AcademicProgressReader(
+          mismatch,
+          isGraduateHint: true,
+        ).fetch(1, access, at),
+        throwsFormatException,
+      );
+      expect(mismatch.closed, true);
+    },
+  );
+  test(
+    'provider derives graduate hint from cached student profile without probing undergraduate app',
+    () async {
+      final store = SecureStore.memory();
+      await store.write(
+        academicStudentProfileKey(1),
+        jsonEncode(
+          const AcademicStudentProfile(
+            college: '信息学院',
+            major: '计算机技术',
+            educationLevel: '硕士',
+          ).toJson(),
+        ),
+      );
+      final session = _Session(graduate: true);
+      final container = ProviderContainer(
+        overrides: [
+          secureStoreProvider.overrideWithValue(store),
+          authControllerProvider.overrideWith((ref) => _Auth()),
+          academicProgressClockProvider.overrideWithValue(() => at),
+          academicIdentityResolverProvider.overrideWithValue(
+            (uid) async => access,
+          ),
+          academicProgressReaderProvider.overrideWithValue(
+            () => AcademicProgressReader(session),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final snapshot = await container.read(academicProgressProvider.future);
+      expect(snapshot.graduate, true);
+      expect(session.calls, [
+        graduateProgressApp,
+        '/gsapp/sys/xsczsjcjglappswpu/modules/tj/queryTableData.do',
+      ]);
     },
   );
   test(

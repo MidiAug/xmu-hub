@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_hub/app/providers.dart';
 import 'package:xmu_hub/core/cache/cache_revisions.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:xmu_hub/core/cache/cache_invalidation.dart';
@@ -14,6 +15,7 @@ import 'package:xmu_hub/features/grades/grade_release_policy.dart';
 import 'academic_access.dart';
 import 'academic_progress.dart';
 import 'academic_session.dart';
+import 'academic_student_profile_provider.dart';
 export 'academic_progress.dart';
 
 String academicProgressCacheKey(int owner, int uid) =>
@@ -250,13 +252,34 @@ class AcademicProgressNotifier
       ? const Duration(hours: 24)
       : const Duration(days: 7);
 
+  Future<bool?> _readGraduateHint(BrowserIdentity scope) async {
+    final existing = state.valueOrNull;
+    if (existing != null) return existing.graduate;
+    final uid = scope.userId;
+    if (uid == null) return null;
+    try {
+      final raw = await ref
+          .read(secureStoreProvider)
+          .read(academicStudentProfileKey(uid));
+      if (raw == null || raw.isEmpty) return null;
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      final profile = AcademicStudentProfile.fromJson(json);
+      return _inferGraduateFromProfile(profile);
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<AcademicProgressSnapshot> fetchRemote(
     int revision,
     BrowserIdentity scope,
   ) async {
     final access = await resolveAccess(revision, scope);
+    final isGraduateHint = await _readGraduateHint(scope);
+    if (!isCurrent(revision)) throw StateError('账号已切换');
     final reader = ref.read(academicProgressReaderProvider)();
+    reader.isGraduateHint ??= isGraduateHint;
     reader.session.identityGuard = () async =>
         isCurrent(revision) && await access.isCurrent();
     final next = await reader.fetch(scope.userId!, access, now());
@@ -293,4 +316,24 @@ class AcademicProgressNotifier
   }
 
   Future<void> checkForUpdates() => ensureFresh();
+}
+
+bool? _inferGraduateFromProfile(AcademicStudentProfile profile) {
+  final text =
+      '${profile.educationLevel} ${profile.studentCategory}'.trim().toLowerCase();
+  if (text.isEmpty) return null;
+  if (text.contains('研') ||
+      text.contains('硕') ||
+      text.contains('博') ||
+      text.contains('grad') ||
+      text.contains('master') ||
+      text.contains('phd')) {
+    return true;
+  }
+  if (text.contains('本') ||
+      text.contains('学士') ||
+      text.contains('undergrad')) {
+    return false;
+  }
+  return null;
 }

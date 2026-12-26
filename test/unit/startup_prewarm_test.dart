@@ -51,8 +51,8 @@ class _FakeSwrHarness {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('StartupPrewarmCoordinator', () {
-    test('does not trigger any stage when unauthenticated', () async {
+  group('StartupPrewarmCoordinator (Hydration V2)', () {
+    test('does not trigger any stage or lane when unauthenticated', () async {
       final calls = <String>[];
       var signedIn = false;
       int? ownerId;
@@ -61,24 +61,21 @@ void main() {
         isSignedIn: () => signedIn,
         currentOwnerId: () => ownerId,
         currentSelectedUid: () => null,
-        stage1Delay: const Duration(milliseconds: 5),
-        stage2Delay: const Duration(milliseconds: 5),
         buildStage0Steps: (_, _) => [
           StartupPrewarmStep(
             name: 'stage0',
             run: () async => calls.add('stage0'),
           ),
         ],
-        buildStage1Steps: (_, _) => [
-          StartupPrewarmStep(
-            name: 'stage1',
-            run: () async => calls.add('stage1'),
-          ),
-        ],
-        buildStage2Steps: (_, _) => [
-          StartupPrewarmStep(
-            name: 'stage2',
-            run: () async => calls.add('stage2'),
+        buildLanes: (_, _) => [
+          StartupPrewarmLane(
+            name: 'tronclass',
+            steps: [
+              StartupPrewarmStep(
+                name: 'homework',
+                run: () async => calls.add('tronclass:homework'),
+              ),
+            ],
           ),
         ],
       );
@@ -95,63 +92,138 @@ void main() {
       expect(coordinator.hasPendingWork, isFalse);
     });
 
-    test('runs stages in order and coalesces duplicate schedules', () async {
-      final calls = <String>[];
-      final stage1Gate = Completer<void>();
+    test(
+      'runs lanes in parallel while keeping each lane strictly serial and coalescing duplicates',
+      () async {
+        final events = <String>[];
+        final laneBStarted = Completer<void>();
+        final laneBGate = Completer<void>();
+        var laneBActive = 0;
+        var laneBMaxConcurrency = 0;
 
-      final coordinator = StartupPrewarmCoordinator(
-        isSignedIn: () => true,
-        currentOwnerId: () => 42,
-        currentSelectedUid: () => null,
-        stage1Delay: const Duration(milliseconds: 10),
-        stage2Delay: const Duration(milliseconds: 10),
-        buildStage0Steps: (_, _) => [
-          StartupPrewarmStep(
-            name: 'disk',
-            run: () async => calls.add('stage0:disk'),
-          ),
-        ],
-        buildStage1Steps: (_, _) => [
-          StartupPrewarmStep(
-            name: 'homework',
-            run: () async {
-              calls.add('stage1:homework');
-              await stage1Gate.future;
-            },
-          ),
-          StartupPrewarmStep(
-            name: 'schedule',
-            run: () async => calls.add('stage1:schedule'),
-          ),
-        ],
-        buildStage2Steps: (_, _) => [
-          StartupPrewarmStep(
-            name: 'campus_card',
-            run: () async => calls.add('stage2:campus_card'),
-          ),
-          StartupPrewarmStep(
-            name: 'electricity',
-            run: () async => calls.add('stage2:electricity'),
-          ),
-        ],
-      );
-      addTearDown(coordinator.dispose);
+        final coordinator = StartupPrewarmCoordinator(
+          isSignedIn: () => true,
+          currentOwnerId: () => 42,
+          currentSelectedUid: () => null,
+          buildStage0Steps: (_, _) => [
+            StartupPrewarmStep(
+              name: 'disk',
+              run: () async => events.add('stage0:disk'),
+            ),
+          ],
+          buildLanes: (_, _) => [
+            StartupPrewarmLane(
+              name: 'tronclass',
+              steps: [
+                StartupPrewarmStep(
+                  name: 'homework',
+                  run: () async => events.add('tronclass:homework'),
+                ),
+              ],
+            ),
+            StartupPrewarmLane(
+              name: 'academic',
+              steps: [
+                StartupPrewarmStep(
+                  name: 'academic_init',
+                  run: () async {
+                    laneBActive++;
+                    if (laneBActive > laneBMaxConcurrency) {
+                      laneBMaxConcurrency = laneBActive;
+                    }
+                    events.add('academic:init:start');
+                    laneBStarted.complete();
+                    await laneBGate.future;
+                    events.add('academic:init:end');
+                    laneBActive--;
+                  },
+                ),
+                StartupPrewarmStep(
+                  name: 'exams',
+                  run: () async {
+                    laneBActive++;
+                    if (laneBActive > laneBMaxConcurrency) {
+                      laneBMaxConcurrency = laneBActive;
+                    }
+                    events.add('academic:exams');
+                    laneBActive--;
+                  },
+                ),
+                StartupPrewarmStep(
+                  name: 'grades',
+                  run: () async {
+                    laneBActive++;
+                    if (laneBActive > laneBMaxConcurrency) {
+                      laneBMaxConcurrency = laneBActive;
+                    }
+                    events.add('academic:grades');
+                    laneBActive--;
+                  },
+                ),
+              ],
+            ),
+            StartupPrewarmLane(
+              name: 'campus_card',
+              delay: const Duration(milliseconds: 10),
+              steps: [
+                StartupPrewarmStep(
+                  name: 'campus_card',
+                  run: () async => events.add('campus_card:card'),
+                ),
+                StartupPrewarmStep(
+                  name: 'electricity',
+                  run: () async => events.add('campus_card:electricity'),
+                ),
+              ],
+            ),
+            StartupPrewarmLane(
+              name: 'public_notices',
+              steps: [
+                StartupPrewarmStep(
+                  name: 'notices',
+                  run: () async => events.add('public_notices:notices'),
+                ),
+              ],
+            ),
+          ],
+        );
+        addTearDown(coordinator.dispose);
 
-      final first = coordinator.scheduleForCurrentSession();
-      final duplicate = coordinator.scheduleForCurrentSession();
-      expect(identical(first, duplicate), isTrue);
+        final first = coordinator.scheduleForCurrentSession();
+        final duplicate = coordinator.scheduleForCurrentSession();
+        expect(identical(first, duplicate), isTrue);
 
-      stage1Gate.complete();
-      await first;
+        await laneBStarted.future;
+        // Let Lane A, Lane C (10ms delay), and Lane D finish while Lane B is still blocked!
+        await Future<void>.delayed(const Duration(milliseconds: 40));
 
-      expect(calls, [
-        'stage0:disk',
-        'stage1:homework',
-        'stage1:schedule',
-        'stage2:campus_card',
-        'stage2:electricity',
-      ]);
-    });
+        expect(events.first, 'stage0:disk');
+        expect(events, contains('tronclass:homework'));
+        expect(events, contains('public_notices:notices'));
+        expect(events, contains('campus_card:card'));
+        expect(events, contains('campus_card:electricity'));
+        expect(
+          events.indexOf('campus_card:card'),
+          lessThan(events.indexOf('campus_card:electricity')),
+        );
+        // Lane B must NOT have advanced past academic_init while blocked.
+        expect(events, isNot(contains('academic:exams')));
+        expect(events, isNot(contains('academic:grades')));
+
+        laneBGate.complete();
+        await first;
+
+        expect(laneBMaxConcurrency, 1);
+        expect(
+          events.indexOf('academic:init:end'),
+          lessThan(events.indexOf('academic:exams')),
+        );
+        expect(
+          events.indexOf('academic:exams'),
+          lessThan(events.indexOf('academic:grades')),
+        );
+      },
+    );
 
     test(
       'skips network when ScopedSwrNotifier cache is fresh and refreshes only when stale',
@@ -194,11 +266,13 @@ void main() {
           isSignedIn: () => true,
           currentOwnerId: () => 10,
           currentSelectedUid: () => null,
-          stage1Delay: Duration.zero,
-          stage2Delay: Duration.zero,
-          buildStage1Steps: (_, _) => const [],
-          buildStage2Steps: (_, _) => [
-            StartupPrewarmStep(name: 'campus_card', run: prewarmFakeSwr),
+          buildLanes: (_, _) => [
+            StartupPrewarmLane(
+              name: 'campus_card',
+              steps: [
+                StartupPrewarmStep(name: 'campus_card', run: prewarmFakeSwr),
+              ],
+            ),
           ],
         );
         addTearDown(coordinator.dispose);
@@ -208,101 +282,247 @@ void main() {
         expect(harness.fetchCalls, 0);
         expect(container.read(fakeProvider).valueOrNull, 'cached-fresh');
 
-        // Advance clock past 15m TTL -> stale cache triggers exactly 1 refresh.
+        // Advance clock past 15m TTL and simulate a fresh launch -> 1 refresh.
         now = now.add(const Duration(minutes: 20));
+        coordinator.resetSession();
         await coordinator.scheduleForCurrentSession();
         expect(harness.fetchCalls, 1);
         expect(container.read(fakeProvider).valueOrNull, 'remote-1');
 
-        // Immediately scheduling again sees fresh cache -> still 1 request.
+        // Immediately simulating another launch sees fresh cache -> still 1 request.
+        coordinator.resetSession();
         await coordinator.scheduleForCurrentSession();
         expect(harness.fetchCalls, 1);
       },
     );
 
     test(
-      'cancels pending stages immediately on account switch, cancel, or app background',
+      'background pause cancels pending work and resume runs only unfinished steps',
       () async {
         final calls = <String>[];
-        int? selectedUid;
-        final stage1Started = Completer<void>();
-        final stage1Gate = Completer<void>();
+        final resumedDone = Completer<void>();
 
         final coordinator = StartupPrewarmCoordinator(
           isSignedIn: () => true,
           currentOwnerId: () => 10,
-          currentSelectedUid: () => selectedUid,
-          stage1Delay: Duration.zero,
-          stage2Delay: const Duration(milliseconds: 500),
-          buildStage1Steps: (_, _) => [
+          currentSelectedUid: () => null,
+          buildStage0Steps: (_, _) => [
             StartupPrewarmStep(
-              name: 'homework',
-              run: () async {
-                calls.add('stage1:homework');
-                stage1Started.complete();
-                await stage1Gate.future;
-              },
-            ),
-            StartupPrewarmStep(
-              name: 'schedule',
-              run: () async => calls.add('stage1:schedule'),
+              name: 'disk',
+              run: () async => calls.add('stage0:disk'),
             ),
           ],
-          buildStage2Steps: (_, _) => [
-            StartupPrewarmStep(
+          buildLanes: (_, _) => [
+            StartupPrewarmLane(
+              name: 'tronclass',
+              steps: [
+                StartupPrewarmStep(
+                  name: 'homework',
+                  run: () async => calls.add('tronclass:homework'),
+                ),
+              ],
+            ),
+            StartupPrewarmLane(
               name: 'campus_card',
-              run: () async => calls.add('stage2:campus_card'),
+              delay: const Duration(milliseconds: 500),
+              steps: [
+                StartupPrewarmStep(
+                  name: 'campus_card',
+                  run: () async {
+                    calls.add('campus_card:card');
+                    if (!resumedDone.isCompleted) resumedDone.complete();
+                  },
+                ),
+              ],
             ),
           ],
         );
         addTearDown(coordinator.dispose);
 
-        final run = coordinator.scheduleForCurrentSession();
-        await stage1Started.future;
+        final firstRun = coordinator.scheduleForCurrentSession();
+        // Wait for Stage 0 and immediate Lane 1 to finish while Lane 3 waits on its 500ms timer.
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(calls, ['stage0:disk', 'tronclass:homework']);
+        expect(coordinator.hasPendingWork, isTrue);
 
-        // Simulate account switch mid-stage-1.
-        selectedUid = 99;
-        coordinator.cancel(reason: 'account_switched');
-        stage1Gate.complete();
-        await run;
-
-        expect(calls, ['stage1:homework']);
+        // App moves to background -> cancels timer and marks needsResume.
+        coordinator.handleAppLifecycleState(AppLifecycleState.paused);
+        await firstRun;
         expect(coordinator.hasPendingWork, isFalse);
+        expect(coordinator.needsResume, isTrue);
+        expect(calls, ['stage0:disk', 'tronclass:homework']);
 
-        // Verify backgrounding cancels a pending Stage 2 timer immediately.
-        calls.clear();
-        final stage2Coordinator = StartupPrewarmCoordinator(
+        // App returns to foreground -> reschedules and runs ONLY unfinished campus_card step.
+        coordinator.handleAppLifecycleState(AppLifecycleState.resumed);
+        await resumedDone.future.timeout(const Duration(seconds: 2));
+        // Allow microtasks to settle.
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        expect(calls, [
+          'stage0:disk',
+          'tronclass:homework',
+          'campus_card:card',
+        ]);
+        expect(coordinator.needsResume, isFalse);
+      },
+    );
+
+    test(
+      'startupInitialSyncingProvider is true only on cold empty cache and clears once core lanes finish',
+      () async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        final coreGate = Completer<void>();
+        final secondaryGate = Completer<void>();
+        final coreStarted = Completer<void>();
+        final secondaryStarted = Completer<void>();
+        final states = <bool>[];
+        var cold = true;
+
+        final coordinator = StartupPrewarmCoordinator(
           isSignedIn: () => true,
           currentOwnerId: () => 10,
           currentSelectedUid: () => null,
-          stage1Delay: Duration.zero,
-          stage2Delay: const Duration(seconds: 10),
-          buildStage1Steps: (_, _) => [
-            StartupPrewarmStep(
-              name: 'homework',
-              run: () async => calls.add('stage1:homework'),
+          isColdSession: (_, _) => cold,
+          onInitialSyncingChanged: (syncing) {
+            states.add(syncing);
+            container.read(startupInitialSyncingProvider.notifier).state =
+                syncing;
+          },
+          buildLanes: (_, _) => [
+            StartupPrewarmLane(
+              name: 'tronclass',
+              steps: [
+                StartupPrewarmStep(
+                  name: 'homework',
+                  isCore: true,
+                  run: () async {},
+                ),
+              ],
             ),
-          ],
-          buildStage2Steps: (_, _) => [
-            StartupPrewarmStep(
-              name: 'campus_card',
-              run: () async => calls.add('stage2:campus_card'),
+            StartupPrewarmLane(
+              name: 'academic',
+              steps: [
+                StartupPrewarmStep(
+                  name: 'academic_init',
+                  isCore: true,
+                  run: () async {
+                    if (!coreStarted.isCompleted) coreStarted.complete();
+                    await coreGate.future;
+                  },
+                ),
+                StartupPrewarmStep(
+                  name: 'exams',
+                  run: () async {
+                    if (!secondaryStarted.isCompleted) {
+                      secondaryStarted.complete();
+                    }
+                    await secondaryGate.future;
+                  },
+                ),
+              ],
             ),
           ],
         );
-        addTearDown(stage2Coordinator.dispose);
+        addTearDown(coordinator.dispose);
 
-        final bgRun = stage2Coordinator.scheduleForCurrentSession();
-        // Let Stage 1 finish and enter the 10s Stage 2 timer.
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        expect(calls, ['stage1:homework']);
-        expect(stage2Coordinator.hasPendingWork, isTrue);
+        expect(container.read(startupInitialSyncingProvider), isFalse);
 
-        stage2Coordinator.handleAppLifecycleState(AppLifecycleState.paused);
-        await bgRun;
+        final coldRun = coordinator.scheduleForCurrentSession();
+        await coreStarted.future;
+        expect(container.read(startupInitialSyncingProvider), isTrue);
 
-        expect(calls, ['stage1:homework']);
-        expect(stage2Coordinator.hasPendingWork, isFalse);
+        // Once core steps finish, initialSyncing must flip back to false even
+        // while secondary steps (exams) are still in flight.
+        coreGate.complete();
+        await secondaryStarted.future;
+        expect(container.read(startupInitialSyncingProvider), isFalse);
+
+        secondaryGate.complete();
+        await coldRun;
+        expect(states, [true, false]);
+
+        // Warm start (cached schedule exists) -> never turns true (zero flicker).
+        states.clear();
+        cold = false;
+        coordinator.resetSession();
+        await coordinator.scheduleForCurrentSession();
+        expect(states, isEmpty);
+        expect(container.read(startupInitialSyncingProvider), isFalse);
+      },
+    );
+
+    test(
+      'account switch or sign-out cancels immediately and clears completed step tracking',
+      () async {
+        final calls = <String>[];
+        var signedIn = true;
+        int? selectedUid;
+        final gate = Completer<void>();
+        final started = Completer<void>();
+
+        final coordinator = StartupPrewarmCoordinator(
+          isSignedIn: () => signedIn,
+          currentOwnerId: () => 10,
+          currentSelectedUid: () => selectedUid,
+          isColdSession: (_, _) => true,
+          buildLanes: (_, uid) => [
+            StartupPrewarmLane(
+              name: 'academic',
+              steps: [
+                StartupPrewarmStep(
+                  name: 'academic_init',
+                  isCore: true,
+                  run: () async {
+                    calls.add('init:${uid ?? "owner"}');
+                    if (uid == null && !started.isCompleted) {
+                      started.complete();
+                      await gate.future;
+                    }
+                  },
+                ),
+                StartupPrewarmStep(
+                  name: 'exams',
+                  run: () async => calls.add('exams:${uid ?? "owner"}'),
+                ),
+              ],
+            ),
+          ],
+        );
+        addTearDown(coordinator.dispose);
+
+        final firstRun = coordinator.scheduleForCurrentSession();
+        await started.future;
+        expect(coordinator.initialSyncing, isTrue);
+
+        // Switch account mid-flight -> cancels immediately and clears syncing.
+        selectedUid = 99;
+        coordinator.resetSession(reason: 'account_switched');
+        gate.complete();
+        await firstRun;
+
+        expect(calls, ['init:owner']);
+        expect(coordinator.initialSyncing, isFalse);
+        expect(coordinator.hasPendingWork, isFalse);
+        expect(coordinator.needsResume, isFalse);
+
+        // New account runs its full set of steps cleanly.
+        await coordinator.scheduleForCurrentSession();
+        expect(calls, ['init:owner', 'init:99', 'exams:99']);
+
+        // Sign out clears tracking so returning to the same account later runs fresh.
+        signedIn = false;
+        coordinator.cancel(reason: 'auth_transition');
+        signedIn = true;
+        await coordinator.scheduleForCurrentSession();
+        expect(calls, [
+          'init:owner',
+          'init:99',
+          'exams:99',
+          'init:99',
+          'exams:99',
+        ]);
       },
     );
 
@@ -315,49 +535,53 @@ void main() {
           isSignedIn: () => true,
           currentOwnerId: () => 10,
           currentSelectedUid: () => null,
-          stage1Delay: Duration.zero,
-          stage2Delay: Duration.zero,
-          buildStage1Steps: (_, _) => [
-            StartupPrewarmStep(
-              name: 'homework',
-              run: () async {
-                calls.add('stage1:homework');
-                throw StateError('network timeout');
-              },
+          buildLanes: (_, _) => [
+            StartupPrewarmLane(
+              name: 'academic',
+              steps: [
+                StartupPrewarmStep(
+                  name: 'academic_init',
+                  run: () async {
+                    calls.add('academic:init');
+                    throw StateError('network timeout');
+                  },
+                ),
+                StartupPrewarmStep(
+                  name: 'exams',
+                  run: () async => calls.add('academic:exams'),
+                ),
+              ],
             ),
-            StartupPrewarmStep(
-              name: 'schedule',
-              run: () async => calls.add('stage1:schedule'),
-            ),
-          ],
-          buildStage2Steps: (_, _) => [
-            StartupPrewarmStep(
+            StartupPrewarmLane(
               name: 'campus_card',
-              run: () async {
-                calls.add('stage2:campus_card');
-                throw const FormatException('card unavailable');
-              },
-            ),
-            StartupPrewarmStep(
-              name: 'electricity',
-              run: () async => calls.add('stage2:electricity'),
-            ),
-            StartupPrewarmStep(
-              name: 'exams',
-              run: () async => calls.add('stage2:exams'),
+              steps: [
+                StartupPrewarmStep(
+                  name: 'campus_card',
+                  run: () async {
+                    calls.add('campus_card:card');
+                    throw const FormatException('card unavailable');
+                  },
+                ),
+                StartupPrewarmStep(
+                  name: 'electricity',
+                  run: () async => calls.add('campus_card:electricity'),
+                ),
+              ],
             ),
           ],
         );
         addTearDown(coordinator.dispose);
 
         await expectLater(coordinator.scheduleForCurrentSession(), completes);
-        expect(calls, [
-          'stage1:homework',
-          'stage1:schedule',
-          'stage2:campus_card',
-          'stage2:electricity',
-          'stage2:exams',
-        ]);
+        expect(
+          calls,
+          unorderedEquals([
+            'academic:init',
+            'academic:exams',
+            'campus_card:card',
+            'campus_card:electricity',
+          ]),
+        );
       },
     );
 
@@ -390,33 +614,40 @@ void main() {
         isSignedIn: () => true,
         currentOwnerId: () => 10,
         currentSelectedUid: () => null,
-        stage1Delay: Duration.zero,
-        stage2Delay: Duration.zero,
-        buildStage1Steps: (_, _) => const [],
-        buildStage2Steps: (ownerId, selectedUid) => [
-          StartupPrewarmStep(
+        buildLanes: (ownerId, selectedUid) => [
+          StartupPrewarmLane(
             name: 'campus_card',
-            run: () async => calls.add('campus_card'),
+            steps: [
+              StartupPrewarmStep(
+                name: 'campus_card',
+                run: () async => calls.add('campus_card'),
+              ),
+              StartupPrewarmStep(
+                name: 'electricity',
+                shouldRun: () => hasSavedElectricRooms(
+                  ownerId: ownerId,
+                  userId: selectedUid ?? ownerId,
+                ),
+                skipReason: 'no_saved_dorm',
+                run: () async => calls.add('electricity'),
+              ),
+            ],
           ),
-          StartupPrewarmStep(
-            name: 'electricity',
-            shouldRun: () => hasSavedElectricRooms(
-              ownerId: ownerId,
-              userId: selectedUid ?? ownerId,
-            ),
-            skipReason: 'no_saved_dorm',
-            run: () async => calls.add('electricity'),
-          ),
-          StartupPrewarmStep(
-            name: 'exams',
-            run: () async => calls.add('exams'),
+          StartupPrewarmLane(
+            name: 'academic',
+            steps: [
+              StartupPrewarmStep(
+                name: 'exams',
+                run: () async => calls.add('exams'),
+              ),
+            ],
           ),
         ],
       );
       addTearDown(coordinator.dispose);
 
       await coordinator.scheduleForCurrentSession();
-      expect(calls, ['campus_card', 'exams']);
+      expect(calls, unorderedEquals(['campus_card', 'exams']));
     });
   });
 }

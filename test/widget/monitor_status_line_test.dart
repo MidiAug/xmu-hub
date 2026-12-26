@@ -265,7 +265,12 @@ void main() {
             findsOneWidget,
           );
           final action = tester.widget<AppButton>(find.byType(AppButton));
-          expect(action.kind, AppButtonKind.quiet);
+          expect(
+            action.kind,
+            scenario.state.running
+                ? AppButtonKind.quiet
+                : AppButtonKind.secondary,
+          );
           final pointer = await tester.createGesture(
             kind: PointerDeviceKind.mouse,
           );

@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/chrome.dart';
+import 'package:xmu_hub/app/destinations.dart';
+import 'package:xmu_hub/app/shell_tab_scope.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/core/widgets/app_animated_metric.dart';
 import 'package:xmu_hub/core/widgets/app_tactile_surface.dart';
@@ -29,8 +33,13 @@ import 'package:xmu_hub/features/homework/homework_models.dart';
 import 'package:xmu_hub/features/lifestyle/life_services_page.dart';
 import 'package:xmu_hub/features/location/account_campus_atlas_page.dart';
 import 'package:xmu_hub/features/logistics/logistics_page.dart';
+import 'package:xmu_hub/features/monitor/monitor_controller.dart';
+import 'package:xmu_hub/features/rollcall/qr_answer_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_answer_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 import 'package:xmu_hub/features/settings/courses_page.dart';
@@ -38,14 +47,69 @@ import 'package:xmu_hub/features/settings/settings_page.dart';
 import 'package:xmu_hub/features/shuttle/shuttle_page.dart';
 import 'package:xmu_hub/features/update/app_update_controller.dart';
 
+enum TodayRollcallFeedbackTone { info, success, warning, error }
+
+class TodayRollcallFeedback {
+  const TodayRollcallFeedback({
+    required this.message,
+    this.tone = TodayRollcallFeedbackTone.info,
+  });
+
+  final String message;
+  final TodayRollcallFeedbackTone tone;
+}
+
+const Duration _todayClassPreWindow = Duration(minutes: 15);
+const Duration _todayFeedbackDuration = Duration(seconds: 4);
+
+String _normalizeCourseKey(String value) =>
+    value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '');
+
+String _rollcallTypeLabel(RollcallType type) => switch (type) {
+  RollcallType.number => '数字签到',
+  RollcallType.radar => '雷达签到',
+  RollcallType.qrcode => '二维码签到',
+  RollcallType.unknown => '课堂签到',
+};
+
+CampusMeeting? _resolveHeroRollcallTarget(
+  CampusCourseSummary summary,
+  DateTime now,
+) {
+  if (summary.current != null) return summary.current;
+  final next = summary.next;
+  if (next != null) {
+    final untilStart = next.start.difference(now);
+    if (!untilStart.isNegative && untilStart <= _todayClassPreWindow) {
+      return next;
+    }
+  }
+  return null;
+}
+
+bool _isWithinTodayClassWindow(AcademicSchedule schedule, DateTime now) {
+  final summary = selectCampusCourses(schedule, now);
+  return _resolveHeroRollcallTarget(summary, now) != null;
+}
+
+bool _rollcallMatchesMeeting(RollcallItem item, CampusMeeting meeting) {
+  final itemCourseId = item.courseId?.trim();
+  if (itemCourseId != null && itemCourseId.isNotEmpty) {
+    final slash = meeting.id.indexOf('/');
+    final meetingCourseId = slash > 0 ? meeting.id.substring(0, slash) : '';
+    if (meetingCourseId == itemCourseId) return true;
+  }
+  final itemTitle = _normalizeCourseKey(item.courseTitle);
+  final meetingTitle = _normalizeCourseKey(meeting.title);
+  return itemTitle.isNotEmpty && itemTitle == meetingTitle;
+}
+
 /// Primary daily dashboard answering:
-/// 1. Current / next class & room
+/// 1. Current / next class & room + live rollcall entry
 /// 2. Pending homework / DDL with truthful cache coverage
 /// 3. Upcoming exams & agenda items
 /// 4. Quick jumps to daily campus services
-///
-/// Reads local/cached providers only (zero new network requests).
-class TodayHomePage extends ConsumerWidget {
+class TodayHomePage extends ConsumerStatefulWidget {
   const TodayHomePage({
     super.key,
     this.onTimetable,
@@ -70,7 +134,159 @@ class TodayHomePage extends ConsumerWidget {
   final VoidCallback? onSignIn;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TodayHomePage> createState() => _TodayHomePageState();
+}
+
+class _TodayHomePageState extends ConsumerState<TodayHomePage>
+    with WidgetsBindingObserver, ShellTabAware<TodayHomePage> {
+  Timer? _feedbackTimer;
+  TodayRollcallFeedback? _rollcallFeedback;
+  bool _manualRefreshing = false;
+
+  @override
+  AppDestination get shellTab => AppDestination.today;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeCheckOnAppear();
+    });
+  }
+
+  @override
+  void dispose() {
+    _feedbackTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _maybeCheckOnAppear();
+    }
+  }
+
+  @override
+  void onShellTabVisible() {
+    super.onShellTabVisible();
+    _maybeCheckOnAppear();
+  }
+
+  void _maybeCheckOnAppear() {
+    if (!mounted) return;
+    final auth = ref.read(authControllerProvider);
+    if (!auth.isSignedIn || auth.profile == null) return;
+    final monitorRunning = ref.read(
+      monitorControllerProvider.select((s) => s.running),
+    );
+    if (monitorRunning) return;
+    final schedule = ref.read(campusCachedDataProvider).valueOrNull?.schedule;
+    if (schedule == null) return;
+    final now = ref.read(campusTimeProvider);
+    if (!_isWithinTodayClassWindow(schedule, now)) return;
+    final scope = ref.read(selectedRollcallAccountProvider);
+    unawaited(
+      ref.read(activeRollcallsProvider(scope).notifier).ensureFreshOnAppear(),
+    );
+  }
+
+  void _showFeedback(TodayRollcallFeedback feedback) {
+    _feedbackTimer?.cancel();
+    if (!mounted) return;
+    setState(() => _rollcallFeedback = feedback);
+    _feedbackTimer = Timer(_todayFeedbackDuration, () {
+      if (!mounted) return;
+      setState(() => _rollcallFeedback = null);
+    });
+  }
+
+  Future<void> _refreshRollcalls(int? scope) async {
+    if (!mounted) return;
+    setState(() => _manualRefreshing = true);
+    try {
+      final result = await ref
+          .read(activeRollcallsProvider(scope).notifier)
+          .refreshManual();
+      if (!mounted) return;
+      switch (result) {
+        case RollcallRefreshResult.throttled:
+          _showFeedback(
+            const TodayRollcallFeedback(
+              message: '刷新过快，请稍后再试',
+              tone: TodayRollcallFeedbackTone.warning,
+            ),
+          );
+        case RollcallRefreshResult.failed:
+          _showFeedback(
+            const TodayRollcallFeedback(
+              message: '刷新失败，请重试',
+              tone: TodayRollcallFeedbackTone.error,
+            ),
+          );
+        case RollcallRefreshResult.fetched:
+          final items =
+              (ref.read(activeRollcallsProvider(scope)).valueOrNull ?? const [])
+                  .where((item) => !item.isExpired)
+                  .toList(growable: false);
+          final pendingCount = items.where((item) => !item.isAnswered).length;
+          final answeredCount = items.where((item) => item.isAnswered).length;
+          if (pendingCount > 0) {
+            _showFeedback(
+              TodayRollcallFeedback(
+                message: '已刷新，有 $pendingCount 项待签到',
+                tone: TodayRollcallFeedbackTone.info,
+              ),
+            );
+          } else if (answeredCount > 0) {
+            _showFeedback(
+              const TodayRollcallFeedback(
+                message: '已刷新，当前签到已完成',
+                tone: TodayRollcallFeedbackTone.success,
+              ),
+            );
+          } else {
+            _showFeedback(
+              const TodayRollcallFeedback(
+                message: '已刷新，暂无进行中的签到',
+                tone: TodayRollcallFeedbackTone.info,
+              ),
+            );
+          }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _manualRefreshing = false);
+      }
+    }
+  }
+
+  void _openRollcallItem(RollcallItem item, int? scope) {
+    if (item.isQrcode) {
+      AppPageRoutes.push(
+        context,
+        QrAnswerPage(
+          item: item,
+          assistUserId: scope,
+          enableAssistMulti: scope == null,
+        ),
+      );
+      return;
+    }
+    AppPageRoutes.push(
+      context,
+      RollcallAnswerPage(
+        item: item,
+        assistUserId: scope,
+        initialNumberCode: item.isNumber ? item.numberCode : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final auth = ref.watch(
       authControllerProvider.select(
         (s) => (
@@ -100,26 +316,46 @@ class TodayHomePage extends ConsumerWidget {
         )
         .toList(growable: false);
 
+    final rollcallsAsync = auth.isSignedIn
+        ? ref.watch(activeRollcallsProvider(scope))
+        : null;
+    final activeRollcalls =
+        rollcallsAsync?.valueOrNull ?? const <RollcallItem>[];
+    final rollcallRefreshing =
+        _manualRefreshing || (rollcallsAsync?.isLoading ?? false);
+
     final shortcuts = ref.watch(todayShortcutsProvider);
     final cachedValue = cached.valueOrNull;
 
     final openTimetable =
-        onTimetable ??
+        widget.onTimetable ??
         () => AppPageRoutes.push(context, CoursesPage(assistUserId: scope));
     final openHomework =
-        onHomework ??
+        widget.onHomework ??
         () => AppPageRoutes.push(context, const HomeworkHubPage());
     final openAgenda =
-        onAgenda ?? () => AppPageRoutes.push(context, const AgendaPage());
+        widget.onAgenda ??
+        () => AppPageRoutes.push(context, const AgendaPage());
     final openRollcall =
-        onRollcall ??
+        widget.onRollcall ??
         () => AppPageRoutes.push(context, const RollcallHubPage());
     final openClassrooms =
-        onClassrooms ??
+        widget.onClassrooms ??
         () => AppPageRoutes.push(context, const ClassroomsPage());
     final openCampusMap =
-        onCampusMap ??
+        widget.onCampusMap ??
         () => AppPageRoutes.push(context, const AccountCampusAtlasPage());
+
+    void openScanQr() {
+      final qrItem = activeRollcalls
+          .where((item) => !item.isExpired && !item.isAnswered && item.isQrcode)
+          .firstOrNull;
+      if (qrItem != null) {
+        _openRollcallItem(qrItem, scope);
+      } else {
+        openRollcall();
+      }
+    }
 
     void openShortcut(TodayShortcutId id) {
       switch (id) {
@@ -161,21 +397,31 @@ class TodayHomePage extends ConsumerWidget {
       accountName: auth.name,
       hasUpdate: hasUpdate,
       shortcuts: shortcuts,
+      activeRollcalls: activeRollcalls,
+      rollcallRefreshing: rollcallRefreshing,
+      rollcallFeedback: auth.isSignedIn ? _rollcallFeedback : null,
+      onRefreshRollcalls: auth.isSignedIn
+          ? () => _refreshRollcalls(scope)
+          : null,
+      onOpenRollcallItem: auth.isSignedIn
+          ? (item) => _openRollcallItem(item, scope)
+          : null,
+      onScanQr: auth.isSignedIn ? openScanQr : null,
       onOpenShortcut: openShortcut,
       onEditShortcuts: () => showTodayShortcutsEditor(context),
       onSettings: () => AppPageRoutes.push(context, const SettingsPage()),
-      onSignIn: onSignIn ?? () => showLoginDialog(context),
+      onSignIn: widget.onSignIn ?? () => showLoginDialog(context),
       onTimetable: openTimetable,
       onHomework: openHomework,
       onOpenHomework:
-          onOpenHomework ??
+          widget.onOpenHomework ??
           (item) => AppPageRoutes.push(context, HomeworkDetailPage(seed: item)),
       onAgenda: openAgenda,
       onRollcall: openRollcall,
       onClassrooms: openClassrooms,
       onCampusMap: openCampusMap,
       onSearch:
-          onSearch ??
+          widget.onSearch ??
           () => AppPageRoutes.push(context, const CampusSearchPage()),
     );
   }
@@ -206,6 +452,12 @@ class TodayHomeView extends StatelessWidget {
     this.shortcuts = defaultTodayShortcuts,
     this.onOpenShortcut,
     this.onEditShortcuts,
+    this.activeRollcalls = const [],
+    this.rollcallRefreshing = false,
+    this.rollcallFeedback,
+    this.onRefreshRollcalls,
+    this.onOpenRollcallItem,
+    this.onScanQr,
   });
 
   final CampusCachedData data;
@@ -229,6 +481,12 @@ class TodayHomeView extends StatelessWidget {
   final List<TodayShortcutId> shortcuts;
   final ValueChanged<TodayShortcutId>? onOpenShortcut;
   final VoidCallback? onEditShortcuts;
+  final List<RollcallItem> activeRollcalls;
+  final bool rollcallRefreshing;
+  final TodayRollcallFeedback? rollcallFeedback;
+  final Future<void> Function()? onRefreshRollcalls;
+  final ValueChanged<RollcallItem>? onOpenRollcallItem;
+  final VoidCallback? onScanQr;
 
   VoidCallback? _resolveShortcutTap(TodayShortcutId id) {
     if (onOpenShortcut != null) {
@@ -255,24 +513,65 @@ class TodayHomeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final padX = AppSpace.pageXOf(context);
     final touch = AppMobileUi.useTouchChrome(context);
+    final p = AppPalette.of(context);
     final subtitle = formatTodayDateHeader(now, schedule: data.schedule);
     final siblingGap = touch ? AppSpace.sm : AppSpace.md;
     final sectionGap = touch ? AppSpace.md : AppSpace.lg;
+    final enablePullToRefresh = signedIn && touch && onRefreshRollcalls != null;
+    final signedInScrollPhysics = enablePullToRefresh
+        ? const AlwaysScrollableScrollPhysics()
+        : _scrollPhysics;
+
+    Widget? desktopTrailing;
+    if (!touch) {
+      final actions = <Widget>[
+        if (signedIn && onRefreshRollcalls != null)
+          AppIconButton(
+            key: const ValueKey('today-header-refresh-rollcall'),
+            tooltip: rollcallRefreshing ? '正在检测签到' : '检测课堂签到',
+            icon: rollcallRefreshing
+                ? SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: p.primary,
+                    ),
+                  )
+                : const Icon(AppIcons.refresh, size: 18),
+            onPressed: rollcallRefreshing
+                ? null
+                : () {
+                    unawaited(onRefreshRollcalls!());
+                  },
+          ),
+        if (onSearch != null)
+          AppIconButton(
+            key: const ValueKey('today-header-search'),
+            tooltip: '全局搜索',
+            icon: const Icon(AppIcons.search, size: 18),
+            onPressed: onSearch,
+          ),
+      ];
+      if (actions.length == 1) {
+        desktopTrailing = actions.single;
+      } else if (actions.length > 1) {
+        desktopTrailing = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            actions[0],
+            const SizedBox(width: 4),
+            actions[1],
+          ],
+        );
+      }
+    }
 
     return PageScaffold(
       title: '今日',
       subtitle: subtitle,
       showHeader: !touch,
-      trailing: touch
-          ? null
-          : (onSearch == null
-                ? null
-                : AppIconButton(
-                    key: const ValueKey('today-header-search'),
-                    tooltip: '全局搜索',
-                    icon: const Icon(AppIcons.search, size: 18),
-                    onPressed: onSearch,
-                  )),
+      trailing: desktopTrailing,
       child: AppPageViewport(
         maxWidth: AppLayout.workspaceMaxWidth,
         builder: (context, contentInsets) => LayoutBuilder(
@@ -317,13 +616,57 @@ class TodayHomeView extends StatelessWidget {
             final hasExams = upcomingExams.isNotEmpty;
             final allClear = !loading && !hasHomework && !hasExams;
 
+            final courseSummary = data.schedule == null
+                ? const CampusCourseSummary()
+                : selectCampusCourses(data.schedule!, now);
+            final heroTarget = loading
+                ? null
+                : _resolveHeroRollcallTarget(courseSummary, now);
+            final liveRollcalls = activeRollcalls
+                .where((item) => !item.isExpired)
+                .toList(growable: false);
+            final heroMatchingRollcalls = heroTarget == null
+                ? const <RollcallItem>[]
+                : liveRollcalls
+                      .where((item) => _rollcallMatchesMeeting(item, heroTarget))
+                      .toList(growable: false);
+            final heroPendingRollcall = heroMatchingRollcalls
+                .where((item) => !item.isAnswered)
+                .firstOrNull;
+            final heroAnsweredRollcall =
+                heroPendingRollcall == null &&
+                heroMatchingRollcalls.any((item) => item.isAnswered);
+            final otherPendingRollcalls = liveRollcalls
+                .where(
+                  (item) =>
+                      !item.isAnswered &&
+                      item.rollcallId != heroPendingRollcall?.rollcallId,
+                )
+                .toList(growable: false);
+
             final courseHero = _TodayClassHeroCard(
               schedule: data.schedule,
               now: now,
               loading: loading,
               scheduleSyncing: scheduleSyncing,
               onTimetable: onTimetable,
+              inRollcallWindow: heroTarget != null,
+              heroPendingRollcall: heroPendingRollcall,
+              heroAnsweredRollcall: heroAnsweredRollcall,
+              rollcallRefreshing: rollcallRefreshing,
+              onRefreshRollcalls: onRefreshRollcalls,
+              onOpenRollcallItem: onOpenRollcallItem,
+              onScanQr: onScanQr,
             );
+            final feedbackBanner = rollcallFeedback == null
+                ? null
+                : _RollcallFeedbackPill(feedback: rollcallFeedback!);
+            final otherRollcallsStrip = otherPendingRollcalls.isEmpty
+                ? null
+                : _OtherPendingRollcallsStrip(
+                    items: otherPendingRollcalls,
+                    onOpenRollcallItem: onOpenRollcallItem,
+                  );
             final quickActions = _QuickActionsStrip(
               shortcuts: shortcuts,
               resolveTap: _resolveShortcutTap,
@@ -394,64 +737,94 @@ class TodayHomeView extends StatelessWidget {
               ],
             ];
 
+            Widget wrapRefresh(Widget scrollView) {
+              if (!enablePullToRefresh) return scrollView;
+              return RefreshIndicator(
+                key: const ValueKey('today-pull-to-refresh'),
+                onRefresh: onRefreshRollcalls!,
+                color: p.primary,
+                child: scrollView,
+              );
+            }
+
             if (wide) {
-              return SingleChildScrollView(
-                physics: _scrollPhysics,
+              return wrapRefresh(
+                SingleChildScrollView(
+                  physics: signedInScrollPhysics,
+                  padding: pagePadding,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (touch) ...[
+                        _MobileEditorialDateHeader(subtitle: subtitle),
+                        const SizedBox(height: AppSpace.sm),
+                      ],
+                      if (feedbackBanner != null) ...[
+                        feedbackBanner,
+                        const SizedBox(height: AppSpace.sm),
+                      ],
+                      Row(
+                        key: const ValueKey('today-wide-layout'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 11,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                courseHero,
+                                if (otherRollcallsStrip != null) ...[
+                                  SizedBox(height: siblingGap),
+                                  otherRollcallsStrip,
+                                ],
+                                SizedBox(height: sectionGap),
+                                quickActions,
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.xl),
+                          Expanded(
+                            flex: 10,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: taskWidgets,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            return wrapRefresh(
+              SingleChildScrollView(
+                physics: signedInScrollPhysics,
                 padding: pagePadding,
                 child: Column(
+                  key: const ValueKey('today-compact-layout'),
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (touch) ...[
                       _MobileEditorialDateHeader(subtitle: subtitle),
                       const SizedBox(height: AppSpace.sm),
                     ],
-                    Row(
-                      key: const ValueKey('today-wide-layout'),
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 11,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              courseHero,
-                              SizedBox(height: sectionGap),
-                              quickActions,
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: AppSpace.xl),
-                        Expanded(
-                          flex: 10,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: taskWidgets,
-                          ),
-                        ),
-                      ],
-                    ),
+                    if (feedbackBanner != null) ...[
+                      feedbackBanner,
+                      const SizedBox(height: AppSpace.sm),
+                    ],
+                    courseHero,
+                    if (otherRollcallsStrip != null) ...[
+                      SizedBox(height: siblingGap),
+                      otherRollcallsStrip,
+                    ],
+                    SizedBox(height: sectionGap),
+                    ...taskWidgets,
+                    SizedBox(height: sectionGap),
+                    quickActions,
                   ],
                 ),
-              );
-            }
-
-            return SingleChildScrollView(
-              physics: _scrollPhysics,
-              padding: pagePadding,
-              child: Column(
-                key: const ValueKey('today-compact-layout'),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (touch) ...[
-                    _MobileEditorialDateHeader(subtitle: subtitle),
-                    const SizedBox(height: AppSpace.sm),
-                  ],
-                  courseHero,
-                  SizedBox(height: sectionGap),
-                  ...taskWidgets,
-                  SizedBox(height: sectionGap),
-                  quickActions,
-                ],
               ),
             );
           },
@@ -690,6 +1063,13 @@ class _TodayClassHeroCard extends StatelessWidget {
     required this.loading,
     required this.scheduleSyncing,
     required this.onTimetable,
+    this.inRollcallWindow = false,
+    this.heroPendingRollcall,
+    this.heroAnsweredRollcall = false,
+    this.rollcallRefreshing = false,
+    this.onRefreshRollcalls,
+    this.onOpenRollcallItem,
+    this.onScanQr,
   });
 
   final AcademicSchedule? schedule;
@@ -697,6 +1077,13 @@ class _TodayClassHeroCard extends StatelessWidget {
   final bool loading;
   final bool scheduleSyncing;
   final VoidCallback onTimetable;
+  final bool inRollcallWindow;
+  final RollcallItem? heroPendingRollcall;
+  final bool heroAnsweredRollcall;
+  final bool rollcallRefreshing;
+  final Future<void> Function()? onRefreshRollcalls;
+  final ValueChanged<RollcallItem>? onOpenRollcallItem;
+  final VoidCallback? onScanQr;
 
   @override
   Widget build(BuildContext context) {
@@ -859,6 +1246,28 @@ class _TodayClassHeroCard extends StatelessWidget {
                 livePulse: true,
               ),
             ],
+            if (heroPendingRollcall != null) ...[
+              const SizedBox(height: 12),
+              _HeroPendingRollcallStrip(
+                item: heroPendingRollcall!,
+                spotlight: spotlight,
+                onOpen: onOpenRollcallItem == null
+                    ? null
+                    : () => onOpenRollcallItem!(heroPendingRollcall!),
+              ),
+            ] else if (heroAnsweredRollcall) ...[
+              const SizedBox(height: 12),
+              _HeroAnsweredRollcallBadge(spotlight: spotlight),
+            ] else if (inRollcallWindow &&
+                (onRefreshRollcalls != null || onScanQr != null)) ...[
+              const SizedBox(height: 12),
+              _HeroIdleRollcallActions(
+                spotlight: spotlight,
+                refreshing: rollcallRefreshing,
+                onRefresh: onRefreshRollcalls,
+                onScanQr: onScanQr,
+              ),
+            ],
             if (secondary != null) ...[
               SizedBox(height: touch ? 12 : 16),
               Divider(height: 1, thickness: 1, color: heroDivider),
@@ -907,6 +1316,369 @@ class _TodayClassHeroCard extends StatelessWidget {
               ),
             ],
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroPendingRollcallStrip extends StatelessWidget {
+  const _HeroPendingRollcallStrip({
+    required this.item,
+    required this.spotlight,
+    required this.onOpen,
+  });
+
+  final RollcallItem item;
+  final bool spotlight;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final label = _rollcallTypeLabel(item.type);
+    final ctaLabel = item.isQrcode ? '扫码签到' : '立即签到';
+    final bg = spotlight
+        ? Colors.white.withValues(alpha: 0.12)
+        : p.accentSoft;
+    final border = spotlight
+        ? const Color(0xFF60A5FA).withValues(alpha: 0.55)
+        : p.primary.withValues(alpha: 0.25);
+    final accent = spotlight ? const Color(0xFF93C5FD) : p.primary;
+    final textColor = spotlight ? Colors.white : p.ink;
+
+    return Container(
+      key: const ValueKey('today-hero-rollcall-pending'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadii.subWell),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            item.isQrcode
+                ? AppIcons.qr
+                : item.isRadar
+                ? AppIcons.radar
+                : AppIcons.rollcall,
+            size: 16,
+            color: accent,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.control.copyWith(
+                fontWeight: FontWeight.w600,
+                color: textColor,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            key: const ValueKey('today-hero-rollcall-cta'),
+            onPressed: onOpen,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, AppDensity.controlHeightCompact),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              backgroundColor: spotlight ? const Color(0xFF3B82F6) : p.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(ctaLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroAnsweredRollcallBadge extends StatelessWidget {
+  const _HeroAnsweredRollcallBadge({required this.spotlight});
+
+  final bool spotlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final bg = spotlight
+        ? const Color(0xFF10B981).withValues(alpha: 0.18)
+        : p.successSurface;
+    final border = spotlight
+        ? const Color(0xFF34D399).withValues(alpha: 0.35)
+        : p.success.withValues(alpha: 0.24);
+    final fg = spotlight ? const Color(0xFF6EE7B7) : p.success;
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        key: const ValueKey('today-hero-rollcall-answered'),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+          border: Border.all(color: border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(AppIcons.checkCircle, size: 15, color: fg),
+            const SizedBox(width: 6),
+            Text(
+              '已签到',
+              style: AppTypography.control.copyWith(
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroIdleRollcallActions extends StatelessWidget {
+  const _HeroIdleRollcallActions({
+    required this.spotlight,
+    required this.refreshing,
+    required this.onRefresh,
+    required this.onScanQr,
+  });
+
+  final bool spotlight;
+  final bool refreshing;
+  final Future<void> Function()? onRefresh;
+  final VoidCallback? onScanQr;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final bg = spotlight
+        ? Colors.white.withValues(alpha: 0.08)
+        : p.surfaceHigh;
+    final border = spotlight
+        ? Colors.white.withValues(alpha: 0.16)
+        : p.divider;
+    final fg = spotlight ? Colors.white.withValues(alpha: 0.88) : p.ink;
+    final iconColor = spotlight
+        ? const Color(0xFF93C5FD)
+        : p.primary;
+
+    Widget pill({
+      required Key key,
+      required Widget icon,
+      required String label,
+      required VoidCallback? onTap,
+    }) {
+      return AppTactileSurface(
+        enabled: onTap != null,
+        child: Semantics(
+          button: true,
+          label: label,
+          child: MouseRegion(
+            cursor: onTap != null
+                ? SystemMouseCursors.click
+                : SystemMouseCursors.basic,
+            child: GestureDetector(
+              key: key,
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                  border: Border.all(color: border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    icon,
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      style: AppTypography.control.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: fg,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Wrap(
+      key: const ValueKey('today-hero-rollcall-actions'),
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (onRefresh != null)
+          pill(
+            key: const ValueKey('today-hero-check-rollcall'),
+            icon: refreshing
+                ? SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: iconColor,
+                    ),
+                  )
+                : Icon(AppIcons.refresh, size: 15, color: iconColor),
+            label: refreshing ? '检测中' : '检测签到',
+            onTap: refreshing
+                ? null
+                : () {
+                    unawaited(onRefresh!());
+                  },
+          ),
+        if (onScanQr != null)
+          pill(
+            key: const ValueKey('today-hero-scan-qr'),
+            icon: Icon(AppIcons.qr, size: 15, color: iconColor),
+            label: '扫码',
+            onTap: onScanQr,
+          ),
+      ],
+    );
+  }
+}
+
+class _OtherPendingRollcallsStrip extends StatelessWidget {
+  const _OtherPendingRollcallsStrip({
+    required this.items,
+    required this.onOpenRollcallItem,
+  });
+
+  final List<RollcallItem> items;
+  final ValueChanged<RollcallItem>? onOpenRollcallItem;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return _TodayCardSurface(
+      key: const ValueKey('today-other-rollcalls-strip'),
+      accentTint: true,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) ...[
+              const SizedBox(height: 8),
+              Divider(height: 1, thickness: 1, color: p.divider),
+              const SizedBox(height: 8),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppTruncatedText(
+                        items[i].courseTitle.isEmpty
+                            ? '进行中的签到'
+                            : items[i].courseTitle,
+                        style: AppTypography.listTitle.copyWith(color: p.ink),
+                      ),
+                      const SizedBox(height: 4),
+                      AppStatusBadge(
+                        _rollcallTypeLabel(items[i].type),
+                        tone: AppStatusTone.accent,
+                        pill: true,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton(
+                  key: ValueKey('today-other-rollcall-cta-${items[i].rollcallId}'),
+                  onPressed: onOpenRollcallItem == null
+                      ? null
+                      : () => onOpenRollcallItem!(items[i]),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, AppDensity.controlHeightCompact),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: Text(items[i].isQrcode ? '扫码签到' : '立即签到'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RollcallFeedbackPill extends StatelessWidget {
+  const _RollcallFeedbackPill({required this.feedback});
+
+  final TodayRollcallFeedback feedback;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final (Color bg, Color fg, IconData icon) = switch (feedback.tone) {
+      TodayRollcallFeedbackTone.info => (
+        p.accentSoft,
+        p.primary,
+        AppIcons.rollcall,
+      ),
+      TodayRollcallFeedbackTone.success => (
+        p.successSurface,
+        p.success,
+        AppIcons.checkCircle,
+      ),
+      TodayRollcallFeedbackTone.warning => (
+        p.warningSurface,
+        p.warning,
+        AppIcons.clock,
+      ),
+      TodayRollcallFeedbackTone.error => (
+        p.dangerSoft,
+        p.danger,
+        AppIcons.refresh,
+      ),
+    };
+    return Container(
+      key: const ValueKey('today-rollcall-feedback'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadii.subWell),
+        border: Border.all(color: fg.withValues(alpha: 0.24)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: fg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              feedback.message,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.control.copyWith(
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
+            ),
+          ),
         ],
       ),
     );

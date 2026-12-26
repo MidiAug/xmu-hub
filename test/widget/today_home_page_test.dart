@@ -18,6 +18,7 @@ import 'package:xmu_hub/features/campus/today_shortcuts.dart';
 import 'package:xmu_hub/features/campus/today_shortcuts_editor_sheet.dart';
 import 'package:xmu_hub/features/homework/homework_cache.dart';
 import 'package:xmu_hub/features/homework/homework_models.dart';
+import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 
 AcademicSchedule _sampleSchedule() => AcademicSchedule(
@@ -1054,6 +1055,282 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(scrollable.position.pixels, greaterThan(0.0));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('TodayHomeView rollcall states and refresh controls', () {
+    RollcallItem makeRollcall({
+      required int id,
+      required String courseTitle,
+      String? courseId,
+      RollcallType type = RollcallType.number,
+      String status = 'absent',
+      bool isExpired = false,
+    }) {
+      return RollcallItem(
+        rollcallId: id,
+        courseTitle: courseTitle,
+        createdByName: '教师',
+        type: type,
+        status: status,
+        rollcallStatus: 'on',
+        isExpired: isExpired,
+        scored: false,
+        raw: {'course_id': ?courseId},
+      );
+    }
+
+    testWidgets(
+      'State 1: pending rollcall matching Hero class shows inline CTA and opens item',
+      (tester) async {
+        RollcallItem? opened;
+        final pending = makeRollcall(
+          id: 501,
+          courseId: 'c1',
+          courseTitle: '软件工程与系统架构',
+          type: RollcallType.radar,
+        );
+        await _pumpToday(
+          tester,
+          size: const Size(390, 844),
+          child: TodayHomeView(
+            data: CampusCachedData(schedule: _sampleSchedule()),
+            now: DateTime(2026, 11, 20, 10, 30),
+            activeRollcalls: [pending],
+            onTimetable: () {},
+            onHomework: () {},
+            onOpenHomework: (_) {},
+            onOpenRollcallItem: (item) => opened = item,
+          ),
+        );
+
+        expect(
+          find.byKey(const ValueKey('today-hero-rollcall-pending')),
+          findsOneWidget,
+        );
+        expect(find.text('雷达签到'), findsOneWidget);
+        expect(find.text('立即签到'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('today-other-rollcalls-strip')),
+          findsNothing,
+        );
+
+        await tester.tap(find.byKey(const ValueKey('today-hero-rollcall-cta')));
+        await tester.pump();
+        expect(opened?.rollcallId, 501);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'State 2: pending rollcall for another course shows compact strip below Hero',
+      (tester) async {
+        RollcallItem? opened;
+        final other = makeRollcall(
+          id: 602,
+          courseId: 'c99',
+          courseTitle: '操作系统原理',
+          type: RollcallType.qrcode,
+        );
+        await _pumpToday(
+          tester,
+          size: const Size(390, 844),
+          child: TodayHomeView(
+            data: CampusCachedData(schedule: _sampleSchedule()),
+            now: DateTime(2026, 11, 20, 10, 30),
+            activeRollcalls: [other],
+            onTimetable: () {},
+            onHomework: () {},
+            onOpenHomework: (_) {},
+            onOpenRollcallItem: (item) => opened = item,
+          ),
+        );
+
+        expect(
+          find.byKey(const ValueKey('today-hero-rollcall-pending')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('today-other-rollcalls-strip')),
+          findsOneWidget,
+        );
+        expect(find.text('操作系统原理'), findsOneWidget);
+        expect(find.text('二维码签到'), findsOneWidget);
+        expect(find.text('扫码签到'), findsOneWidget);
+
+        await tester.tap(
+          find.byKey(const ValueKey('today-other-rollcall-cta-602')),
+        );
+        await tester.pump();
+        expect(opened?.rollcallId, 602);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'State 3: answered rollcall for Hero class shows calm 已签到 badge',
+      (tester) async {
+        final answered = makeRollcall(
+          id: 703,
+          courseId: 'c1',
+          courseTitle: '软件工程与系统架构',
+          status: 'on_call_fine',
+        );
+        await _pumpToday(
+          tester,
+          size: const Size(390, 844),
+          child: TodayHomeView(
+            data: CampusCachedData(schedule: _sampleSchedule()),
+            now: DateTime(2026, 11, 20, 10, 30),
+            activeRollcalls: [answered],
+            onRefreshRollcalls: () async {},
+            onScanQr: () {},
+            onTimetable: () {},
+            onHomework: () {},
+            onOpenHomework: (_) {},
+          ),
+        );
+
+        expect(
+          find.byKey(const ValueKey('today-hero-rollcall-answered')),
+          findsOneWidget,
+        );
+        expect(find.text('已签到'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('today-hero-rollcall-actions')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'State 4: no active rollcall shows inline actions inside class window and stays clean outside',
+      (tester) async {
+        var checkTaps = 0;
+        var scanTaps = 0;
+
+        // 10 minutes before next class (10:10): inside 15-min window.
+        await _pumpToday(
+          tester,
+          size: const Size(390, 844),
+          child: TodayHomeView(
+            data: CampusCachedData(schedule: _sampleSchedule()),
+            now: DateTime(2026, 11, 20, 10, 0),
+            onRefreshRollcalls: () async => checkTaps++,
+            onScanQr: () => scanTaps++,
+            onTimetable: () {},
+            onHomework: () {},
+            onOpenHomework: (_) {},
+          ),
+        );
+
+        expect(
+          find.byKey(const ValueKey('today-hero-rollcall-actions')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('today-hero-check-rollcall')),
+        );
+        await tester.tap(find.byKey(const ValueKey('today-hero-scan-qr')));
+        await tester.pump();
+        expect(checkTaps, 1);
+        expect(scanTaps, 1);
+
+        // 2 hours before class (08:00): outside class window -> clean Hero card.
+        await _pumpToday(
+          tester,
+          size: const Size(390, 844),
+          child: TodayHomeView(
+            data: CampusCachedData(schedule: _sampleSchedule()),
+            now: DateTime(2026, 11, 20, 8, 0),
+            onRefreshRollcalls: () async => checkTaps++,
+            onScanQr: () => scanTaps++,
+            onTimetable: () {},
+            onHomework: () {},
+            onOpenHomework: (_) {},
+          ),
+        );
+
+        expect(
+          find.byKey(const ValueKey('today-hero-rollcall-actions')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'touch pull-to-refresh, desktop refresh button, and inline feedback pill work',
+      (tester) async {
+        var mobileRefreshes = 0;
+        await _pumpToday(
+          tester,
+          size: const Size(390, 844),
+          platform: TargetPlatform.iOS,
+          child: TodayHomeView(
+            data: CampusCachedData(schedule: _sampleSchedule()),
+            now: DateTime(2026, 11, 20, 10, 30),
+            rollcallFeedback: const TodayRollcallFeedback(
+              message: '已刷新，暂无进行中的签到',
+            ),
+            onRefreshRollcalls: () async => mobileRefreshes++,
+            onTimetable: () {},
+            onHomework: () {},
+            onOpenHomework: (_) {},
+          ),
+        );
+
+        expect(
+          find.byKey(const ValueKey('today-pull-to-refresh')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('today-rollcall-feedback')),
+          findsOneWidget,
+        );
+        expect(find.text('已刷新，暂无进行中的签到'), findsOneWidget);
+
+        await tester.fling(
+          find.byKey(const ValueKey('today-compact-layout')),
+          const Offset(0, 320),
+          1000,
+        );
+        await tester.pumpAndSettle();
+        expect(mobileRefreshes, 1);
+
+        // Desktop header refresh button next to search.
+        var desktopRefreshes = 0;
+        await _pumpToday(
+          tester,
+          size: const Size(1120, 780),
+          platform: TargetPlatform.windows,
+          child: TodayHomeView(
+            data: CampusCachedData(schedule: _sampleSchedule()),
+            now: DateTime(2026, 11, 20, 10, 30),
+            onRefreshRollcalls: () async => desktopRefreshes++,
+            onSearch: () {},
+            onTimetable: () {},
+            onHomework: () {},
+            onOpenHomework: (_) {},
+          ),
+        );
+
+        expect(
+          find.byKey(const ValueKey('today-header-refresh-rollcall')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('today-header-search')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('today-header-refresh-rollcall')),
+        );
+        await tester.pump();
+        expect(desktopRefreshes, 1);
         expect(tester.takeException(), isNull);
       },
     );

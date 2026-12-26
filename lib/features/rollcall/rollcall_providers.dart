@@ -31,6 +31,8 @@ final activeRollcallClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
 );
 
+enum RollcallRefreshResult { fetched, throttled, failed }
+
 /// Family: `null` = owner active list; otherwise that assist userId.
 final activeRollcallsProvider =
     AsyncNotifierProvider.family<
@@ -41,10 +43,12 @@ final activeRollcallsProvider =
 
 class ActiveRollcallsNotifier
     extends FamilyAsyncNotifier<List<RollcallItem>, int?> {
+  static const manualRefreshCooldown = Duration(seconds: 2);
+
   int? _boundOwnerUserId;
   int _revision = 0;
   CancelToken? _requestToken;
-  Future<void>? _refreshing;
+  Future<RollcallRefreshResult>? _refreshing;
   String? _codeCacheKey;
   final _numberCodes = <int, String>{};
   final _observedActivityStates = <int, String>{};
@@ -53,6 +57,7 @@ class ActiveRollcallsNotifier
   Future<void> _codeWrites = Future.value();
   Future<void> _activeWrites = Future.value();
   DateTime? _lastAppearCheckAt;
+  DateTime? _lastManualRefreshAt;
   DateTime? lastUpdatedAt;
   String? get _activeCacheKey => _boundOwnerUserId == null
       ? null
@@ -79,6 +84,7 @@ class ActiveRollcallsNotifier
       _queuedCodeRevision = ++_codeRevision;
       lastUpdatedAt = null;
       _lastAppearCheckAt = null;
+      _lastManualRefreshAt = null;
       return const [];
     }
     final previous = _boundOwnerUserId == auth.profile!.id
@@ -362,29 +368,55 @@ class ActiveRollcallsNotifier
     };
   }
 
-  Future<void> refresh({bool manual = true}) {
+  Future<void> refresh({bool manual = true}) async {
+    if (manual) {
+      await refreshManual();
+      return;
+    }
+    if (_refreshing != null) {
+      await _refreshing!;
+      return;
+    }
+    final future = _refresh(manual: false);
+    _refreshing = future;
+    await future.whenComplete(() {
+      if (identical(_refreshing, future)) _refreshing = null;
+    });
+  }
+
+  /// Manual user-triggered refresh: bypasses detection & schedule windows,
+  /// deduplicates in-flight requests, and enforces a short anti-spam cooldown.
+  Future<RollcallRefreshResult> refreshManual() {
     if (_refreshing != null) return _refreshing!;
-    final future = _refresh(manual: manual);
+    final now = ref.read(activeRollcallClockProvider)();
+    final lastManual = _lastManualRefreshAt;
+    if (lastManual != null) {
+      final elapsed = now.difference(lastManual);
+      if (!elapsed.isNegative && elapsed < manualRefreshCooldown) {
+        return Future.value(RollcallRefreshResult.throttled);
+      }
+    }
+    final future = _refresh(manual: true);
     _refreshing = future;
     return future.whenComplete(() {
       if (identical(_refreshing, future)) _refreshing = null;
     });
   }
 
-  Future<void> _refresh({required bool manual}) async {
+  Future<RollcallRefreshResult> _refresh({required bool manual}) async {
     final beforeLoad = _revision;
-    await ref.read(detectionWindowProvider.notifier).ready;
-    if (beforeLoad != _revision) return;
     if (!manual) {
+      await ref.read(detectionWindowProvider.notifier).ready;
+      if (beforeLoad != _revision) return RollcallRefreshResult.throttled;
       final window =
           ref.read(detectionWindowProvider) ??
           await DetectionWindowStore.read(
             uid: arg ?? _boundOwnerUserId,
             ownerId: _boundOwnerUserId,
           );
-      if (beforeLoad != _revision) return;
+      if (beforeLoad != _revision) return RollcallRefreshResult.throttled;
       if (!window.allows(ref.read(activeRollcallClockProvider)())) {
-        return;
+        return RollcallRefreshResult.throttled;
       }
     }
     final revision = ++_revision;
@@ -415,17 +447,17 @@ class ActiveRollcallsNotifier
             cachedNumberCodes: Map.unmodifiable(_numberCodes),
           ),
     );
-    if (revision != _revision) return;
+    if (revision != _revision) return RollcallRefreshResult.failed;
     // Write-back guard for owner live list.
     if (arg == null &&
         ownerUid != null &&
         ref.read(authControllerProvider).profile?.id != ownerUid) {
-      return;
+      return RollcallRefreshResult.failed;
     }
     final ms = DateTime.now().difference(started).inMilliseconds;
     if (next.error is DetectionWindowClosed) {
       state = AsyncData(previous ?? const []);
-      return;
+      return RollcallRefreshResult.throttled;
     }
     if (!next.hasValue) {
       AppLog.event(
@@ -444,10 +476,14 @@ class ActiveRollcallsNotifier
       if (arg == null && isSessionExpired(next.error)) {
         ref.read(authControllerProvider.notifier).expireSession();
       }
-      return;
+      return RollcallRefreshResult.failed;
     }
     final incoming = _retainNumberCodes(next.requireValue);
-    lastUpdatedAt = ref.read(activeRollcallClockProvider)();
+    final completedAt = ref.read(activeRollcallClockProvider)();
+    lastUpdatedAt = completedAt;
+    if (manual) {
+      _lastManualRefreshAt = completedAt;
+    }
     _noteSeenCourses(incoming);
     final typeCounts = <String, int>{};
     final statusCounts = <String, int>{};
@@ -477,10 +513,11 @@ class ActiveRollcallsNotifier
     if (previous == null) {
       state = AsyncData(incoming);
       _persistActive(incoming);
-      return;
+      return RollcallRefreshResult.fetched;
     }
     state = AsyncData(mergeActiveRollcalls(previous, incoming));
     _persistActive(state.requireValue);
+    return RollcallRefreshResult.fetched;
   }
 
   /// Publish discovery or local answer results; only a fetched snapshot advances

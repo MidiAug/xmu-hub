@@ -16,7 +16,7 @@ import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import 'package:xmu_hub/features/auth/login_page.dart';
-import 'package:xmu_hub/features/settings/timetable_grid_view.dart';
+import 'package:xmu_hub/features/schedule/timetable_grid_view.dart';
 import 'package:xmu_hub/features/assist/assist_dialogs.dart';
 import 'package:xmu_hub/features/assist/assist_controller.dart';
 import 'package:xmu_hub/app/providers.dart';

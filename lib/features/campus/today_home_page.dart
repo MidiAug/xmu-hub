@@ -43,7 +43,7 @@ import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';
-import 'package:xmu_hub/features/settings/courses_page.dart';
+import 'package:xmu_hub/features/schedule/courses_page.dart';
 import 'package:xmu_hub/features/settings/settings_page.dart';
 import 'package:xmu_hub/features/shuttle/shuttle_page.dart';
 import 'package:xmu_hub/features/update/app_update_controller.dart';

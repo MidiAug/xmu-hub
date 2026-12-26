@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,6 +50,49 @@ class CacheDomainDescriptor {
   final String label;
   final List<String> diskKeyPrefixes;
   final bool clearDiskOnExplicitReset;
+}
+
+/// A clear revokes pending fetches synchronously, then drains writes that
+/// already entered the storage backend before enumerating keys.
+abstract final class RemoteCacheBarrier {
+  static int _epoch = 0;
+  static int get clearEpoch => _epoch;
+  static final _writes = <Future<void>>{};
+  static Future<void>? _clearing;
+
+  static bool get clearing => _clearing != null;
+  static bool current(int epoch) => epoch == _epoch && _clearing == null;
+
+  static Future<void> ready() async {
+    while (_clearing != null) {
+      await _clearing;
+    }
+  }
+
+  static Future<void> commit(int epoch, Future<void> Function() write) {
+    if (!current(epoch)) throw StateError('缓存已清理');
+    final result = Future<void>.sync(write);
+    final tail = result.catchError((Object _) {});
+    _writes.add(tail);
+    return result.whenComplete(() => _writes.remove(tail));
+  }
+
+  static Future<void> clear(Future<void> Function() remove) {
+    _epoch++;
+    final previous = _clearing;
+    final done = Completer<void>();
+    _clearing = done.future;
+    return () async {
+      try {
+        if (previous != null) await previous;
+        if (_writes.isNotEmpty) await Future.wait(_writes.toList());
+        await remove();
+      } finally {
+        if (identical(_clearing, done.future)) _clearing = null;
+        done.complete();
+      }
+    }();
+  }
 }
 
 /// Central registry of all remote cache domains and their disk key prefixes.
@@ -286,13 +330,12 @@ class CacheRuntimeState {
 
   String? get lastContentHash => _lastContentHash;
 
-  set lastContentHash(String? value) {
-    if (value == null || value.length <= 64) {
-      _lastContentHash = value;
-    } else {
-      _lastContentHash = sha256.convert(utf8.encode(value)).toString();
-    }
-  }
+  static String? normalizeHash(String? value) =>
+      value == null || value.length <= 64
+      ? value
+      : sha256.convert(utf8.encode(value)).toString();
+
+  set lastContentHash(String? value) => _lastContentHash = normalizeHash(value);
 
   void resetBackoffAndStreak() {
     backoffUntil = null;
@@ -311,10 +354,11 @@ class CacheTelemetry {
     CacheDomain domain, {
     required int? ownerId,
     required int? userId,
-  }) => _runtimeStates.putIfAbsent(
-    (domain, ownerId, userId),
-    CacheRuntimeState.new,
-  );
+  }) => _runtimeStates.putIfAbsent((
+    domain,
+    ownerId,
+    userId,
+  ), CacheRuntimeState.new);
 
   void clearRuntimeStateFor(CacheDomain domain) {
     _runtimeStates.removeWhere((key, _) => key.$1 == domain);

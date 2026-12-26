@@ -21,7 +21,7 @@ import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/rollcall/session_block.dart';
 import 'package:xmu_hub/features/location/location_picker.dart';
 import 'package:xmu_hub/features/location/location_models.dart';
-import 'package:xmu_hub/features/settings/timetable_grid.dart';
+import 'package:xmu_hub/features/schedule/timetable_grid.dart';
 
 /// Week × period timetable. Keep readable row sizes; scroll instead of shrinking
 /// the text to fit late periods into the viewport. Weekday headers stay visible.

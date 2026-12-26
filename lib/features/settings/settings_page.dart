@@ -9,7 +9,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/core/config/app_capabilities.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/app_settings_glyph.dart';
@@ -19,6 +18,7 @@ import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/app/shell_tab_scope.dart';
 import 'package:xmu_hub/app/theme_reveal.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
+import 'package:xmu_hub/core/theme/theme_preference_controller.dart';
 import 'package:xmu_hub/core/widgets/app_animated_metric.dart';
 import 'package:xmu_hub/core/widgets/app_tactile_surface.dart';
 import 'package:xmu_hub/features/assist/assist_controller.dart';
@@ -27,7 +27,7 @@ import 'package:xmu_hub/features/auth/login_page.dart';
 import 'package:xmu_hub/features/location/saved_locations_page.dart';
 import 'package:xmu_hub/features/settings/appearance_sheet.dart';
 import 'package:xmu_hub/features/settings/close_prefs_controller.dart';
-import 'package:xmu_hub/features/settings/courses_page.dart';
+import 'package:xmu_hub/features/schedule/courses_page.dart';
 import 'package:xmu_hub/features/settings/notification_settings_page.dart';
 import 'package:xmu_hub/features/settings/desktop_notification_settings_page.dart';
 import 'package:xmu_hub/features/settings/settings_assist_page.dart';
@@ -38,33 +38,7 @@ import 'package:xmu_hub/platform/close_prefs.dart';
 import 'package:xmu_hub/platform/platform_hooks.dart';
 import 'package:xmu_hub/features/browser/browser_preferences.dart';
 
-enum ThemePreference { system, dark, light }
-
-final themePreferenceProvider =
-    StateNotifierProvider<ThemePreferenceController, ThemePreference>((ref) {
-      return ThemePreferenceController();
-    });
-
-class ThemePreferenceController extends StateNotifier<ThemePreference> {
-  ThemePreferenceController() : super(ThemePreference.dark) {
-    _load();
-  }
-
-  static const _key = 'theme_preference';
-
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final i = prefs.getInt(_key) ?? ThemePreference.dark.index;
-    state =
-        ThemePreference.values[i.clamp(0, ThemePreference.values.length - 1)];
-  }
-
-  Future<void> set(ThemePreference value) async {
-    state = value;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_key, value.index);
-  }
-}
+export 'package:xmu_hub/core/theme/theme_preference_controller.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});

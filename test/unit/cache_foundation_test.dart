@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -259,6 +260,95 @@ void main() {
         browserIdentityProvider.overrideWith((ref) => ref.watch(identityProvider)),
       ],
     );
+
+    for (final cold in [true, false]) {
+      test('mutation supersedes an older fetch (cold=$cold)', () async {
+        final started = Completer<void>();
+        final old = Completer<String>();
+        harness.onFetch = (_) {
+          if (started.isCompleted) return Future.value('after');
+          started.complete();
+          return old.future;
+        };
+        final c = makeContainer();
+        addTearDown(c.dispose);
+        if (!cold) {
+          harness.disk[1] = ScopedCacheHit(
+            value: 'seed',
+            fetchedAt: currentTime,
+          );
+          await c.read(testProvider.future);
+        }
+        final notifier = c.read(testProvider.notifier);
+        final first = cold ? c.read(testProvider.future) : notifier.refresh();
+        await started.future;
+        final after = notifier.refresh(afterMutation: true);
+        if (!cold) await after;
+        old.complete('before');
+        await first;
+        await after;
+        expect(harness.fetchCalls, 2);
+        expect(harness.disk[1]?.value, 'after');
+        expect(await c.read(testProvider.future), 'after');
+      });
+    }
+
+    test(
+      'clear epoch fences late fetch and drains pending disk writes',
+      () async {
+        final c = makeContainer();
+        addTearDown(c.dispose);
+        harness.disk[1] = ScopedCacheHit(value: 'seed', fetchedAt: currentTime);
+        await c.read(testProvider.future);
+        final old = Completer<String>();
+        harness.onFetch = (_) => old.future;
+        final pending = c.read(testProvider.notifier).refresh();
+        final epoch = RemoteCacheBarrier.clearEpoch;
+        final release = Completer<void>();
+        final write = RemoteCacheBarrier.commit(epoch, () async {
+          await release.future;
+          await JsonDiskCache.writeList('late', [
+            {'id': 1},
+          ]);
+        });
+        final clearing = clearRemoteCourseCache();
+        expect(RemoteCacheBarrier.clearEpoch, greaterThan(epoch));
+        old.complete('obsolete');
+        await pending;
+        expect(harness.disk[1]?.value, 'seed');
+        release.complete();
+        await write;
+        await clearing;
+        expect(await JsonDiskCache.readList('late'), isNull);
+        expect(
+          () => RemoteCacheBarrier.commit(epoch, () async {}),
+          throwsStateError,
+        );
+      },
+    );
+
+    test('long JSON hashes remain comparable after repeated refresh', () async {
+      final snapshot = jsonEncode({
+        'courses': List.generate(8, (id) => {'id': id, 'name': '课程$id'}),
+      });
+      expect(snapshot.length, greaterThan(64));
+      harness.disk[1] = ScopedCacheHit(value: snapshot, fetchedAt: currentTime);
+      final c = makeContainer();
+      addTearDown(c.dispose);
+      await c.read(testProvider.future);
+      final runtime = c
+          .read(cacheTelemetryProvider)
+          .runtimeStateFor(CacheDomain.logistics, ownerId: 1, userId: 1);
+      for (var i = 1; i <= 3; i++) {
+        final response = Completer<String>();
+        harness.onFetch = (_) => response.future;
+        final pending = c.read(testProvider.notifier).refresh(automatic: true);
+        response.complete(snapshot);
+        await pending;
+        expect(runtime.lastContentHash, hasLength(64));
+        expect(runtime.unchangedStreak, i);
+      }
+    });
 
     test(
       'explicit clear discards loaded memory and a late in-flight write',
@@ -570,6 +660,37 @@ void main() {
   });
 
   group('FeatureSessionCache LRU & Singleflight', () {
+    for (final prefix in [false, true]) {
+      test(
+        'invalidate detaches only matching flights (prefix=$prefix)',
+        () async {
+          final cache = FeatureSessionCache();
+          final old = Completer<int>();
+          final next = Completer<int>();
+          Future<int> load(Completer<int> source) => cache.getOrFetch(
+            'a/1',
+            ttl: const Duration(minutes: 1),
+            fetch: () => source.future,
+          );
+          final first = load(old);
+          cache.put('b/1', 9);
+          if (prefix) {
+            cache.invalidatePrefix('a/');
+          } else {
+            cache.invalidate('a/1');
+          }
+          final second = load(next);
+          old.complete(1);
+          expect(await first, 1);
+          expect(cache.get<int>('a/1'), isNull);
+          next.complete(2);
+          expect(await second, 2);
+          expect(cache.get<int>('a/1')?.data, 2);
+          expect(cache.get<int>('b/1')?.data, 9);
+        },
+      );
+    }
+
     test('evicts least recently used entry and touches on get', () {
       var now = DateTime(2026, 11, 30, 10, 0);
       final cache = FeatureSessionCache(maxEntries: 2, now: () => now);

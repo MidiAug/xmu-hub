@@ -25,7 +25,7 @@ import 'package:xmu_hub/features/auth/auth_models.dart';
 import 'package:xmu_hub/features/auth/auth_repository.dart';
 import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
 import 'package:xmu_hub/features/rollcall/session_block.dart';
-import 'package:xmu_hub/features/settings/timetable_grid_view.dart';
+import 'package:xmu_hub/features/schedule/timetable_grid_view.dart';
 
 class _AuthRepository extends Fake implements AuthRepository {}
 

@@ -228,7 +228,7 @@ void main() {
 
     test('enforces AppSettingsGlyph for leading icons in lib/features/settings outside legacy allowlist', () {
       const allowlist = {
-        'lib/features/settings/course_schedule_editor.dart',
+        'lib/features/schedule/course_schedule_editor.dart',
         'lib/features/settings/desktop_notification_settings_page.dart',
         'lib/features/settings/notification_settings_page.dart',
       };

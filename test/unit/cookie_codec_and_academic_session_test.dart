@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -126,6 +127,64 @@ void main() {
       }
       sessions.clear();
     });
+
+    test(
+      'logout revokes pending commit even after same-account relogin',
+      () async {
+        final active = session();
+        final checked = Completer<void>();
+        final resume = Completer<bool>();
+        var checks = 0;
+        active.identityGuard = () async {
+          if (++checks == 1) return true;
+          checked.complete();
+          return resume.future;
+        };
+        final pending = expectLater(active.persist(7), throwsStateError);
+        await checked.future;
+        final deletion = AcademicSession.deleteCredentials(store, 7);
+        resume.complete(true);
+        await pending;
+        await deletion;
+        expect(await store.read(AcademicSession.credentialKey(7)), isNull);
+        active.identityGuard = () async => true;
+        await expectLater(active.persist(7), throwsStateError);
+      },
+    );
+
+    test(
+      'concurrent readers preserve independent rotations on shared path',
+      () async {
+        final first = session();
+        final second = session();
+        await first.jar.saveFromResponse(AcademicSession.jw, [
+          Cookie('a', 'old')..path = '/',
+        ]);
+        await first.persist(7);
+        await second.connect(7, applicationId: 'xywccx');
+        await first.jar.saveFromResponse(AcademicSession.jw, [
+          Cookie('a', 'new')..path = '/',
+        ]);
+        await second.jar.saveFromResponse(AcademicSession.jw, [
+          Cookie('b', 'other')..path = '/',
+        ]);
+        final entered = Completer<void>();
+        final release = Completer<bool>();
+        first.identityGuard = () async {
+          if (!entered.isCompleted) entered.complete();
+          return release.future;
+        };
+        final one = first.persist(7);
+        await entered.future;
+        final two = second.persist(7);
+        release.complete(true);
+        await Future.wait([one, two]);
+        expect(
+          {for (final cookie in await saved()) cookie.name: cookie.value},
+          {'a': 'new', 'b': 'other'},
+        );
+      },
+    );
 
     test(
       'saves all visited app paths, restores isolation and expiry',

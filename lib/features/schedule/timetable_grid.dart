@@ -1,4 +1,4 @@
-import 'package:xmu_hub/features/settings/course_period_clock.dart';
+import 'package:xmu_hub/features/schedule/course_period_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';

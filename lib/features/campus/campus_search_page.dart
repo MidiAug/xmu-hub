@@ -17,7 +17,7 @@ import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/campus/campus_summary_providers.dart';
 import 'package:xmu_hub/features/homework/homework_detail_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
-import 'package:xmu_hub/features/settings/courses_page.dart';
+import 'package:xmu_hub/features/schedule/courses_page.dart';
 
 /// A real local index and official guide directory. No external AI requests.
 class CampusSearchPage extends ConsumerStatefulWidget {

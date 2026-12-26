@@ -31,11 +31,22 @@ class FeatureSessionCache {
   final LinkedHashMap<String, FeatureCacheEntry<Object?>> _entries =
       LinkedHashMap<String, FeatureCacheEntry<Object?>>();
   final Map<String, Future<Object?>> _inFlight = {};
-  int _generation = 0;
+  int _epoch = RemoteCacheBarrier.clearEpoch;
 
-  int get length => _entries.length;
+  void _syncEpoch() {
+    if (!RemoteCacheBarrier.current(_epoch)) {
+      clear();
+      _epoch = RemoteCacheBarrier.clearEpoch;
+    }
+  }
+
+  int get length {
+    _syncEpoch();
+    return _entries.length;
+  }
 
   FeatureCacheEntry<T>? get<T>(String key) {
+    _syncEpoch();
     final entry = _entries[key];
     if (entry == null) return null;
     final data = entry.data;
@@ -49,6 +60,7 @@ class FeatureSessionCache {
   }
 
   bool isFresh(String key, Duration ttl) {
+    _syncEpoch();
     final entry = _entries[key];
     if (entry == null) return false;
     final age = _now().difference(entry.fetchedAt);
@@ -57,6 +69,8 @@ class FeatureSessionCache {
   }
 
   void put<T>(String key, T data) {
+    _syncEpoch();
+    if (RemoteCacheBarrier.clearing) return;
     _entries.remove(key);
     _entries[key] = FeatureCacheEntry<Object?>(data, _now());
     while (_entries.length > maxEntries && _entries.isNotEmpty) {
@@ -76,6 +90,8 @@ class FeatureSessionCache {
     bool bypassThrottle = false,
     Duration manualCooldown = CachePolicy.manualThrottle,
   }) {
+    if (RemoteCacheBarrier.clearing) return Future<T>.sync(fetch);
+    _syncEpoch();
     if (!forceRefresh && isFresh(key, ttl)) {
       final hit = get<T>(key);
       if (hit != null) {
@@ -101,13 +117,19 @@ class FeatureSessionCache {
       return existing.then((v) => v as T);
     }
 
-    final gen = _generation;
-    late final Future<T> future;
-    future = () async {
+    // The unique future is the key's version. Detaching it revokes only
+    // that writer, even if the same key is fetched again immediately.
+    final epoch = _epoch;
+    final resultFuture = Completer<T>();
+    final future = resultFuture.future;
+    _inFlight[key] = future;
+    bool current() =>
+        identical(_inFlight[key], future) && RemoteCacheBarrier.current(epoch);
+    resultFuture.complete(() async {
       final startedAt = _now();
       try {
         final result = await fetch();
-        if (gen == _generation) {
+        if (current()) {
           put<T>(key, result);
           final stamp = _now();
           final ms = stamp.difference(startedAt).inMilliseconds;
@@ -119,7 +141,7 @@ class FeatureSessionCache {
         }
         return result;
       } catch (e) {
-        if (gen == _generation) {
+        if (current()) {
           telemetry?.recordFetchFailure(CacheDomain.subpageSession, at: _now());
         }
         rethrow;
@@ -128,19 +150,21 @@ class FeatureSessionCache {
           final _ = _inFlight.remove(key);
         }
       }
-    }();
-    _inFlight[key] = future;
+    }());
     return future;
   }
 
-  void invalidate(String key) => _entries.remove(key);
+  void invalidate(String key) {
+    _entries.remove(key);
+    final _ = _inFlight.remove(key);
+  }
 
   void invalidatePrefix(String prefix) {
+    _inFlight.removeWhere((k, _) => k.startsWith(prefix));
     _entries.removeWhere((k, _) => k.startsWith(prefix));
   }
 
   void clear() {
-    _generation++;
     _entries.clear();
     _inFlight.clear();
   }

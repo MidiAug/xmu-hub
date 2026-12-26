@@ -42,6 +42,10 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
   late BrowserIdentity _identity;
   int _revision = 0;
   int _refreshSeq = 0;
+  int _epoch = RemoteCacheBarrier.clearEpoch;
+  Future<void>? _writing;
+  bool _cold = false;
+  int _mutationVersion = 0;
   Future<void>? _flight;
   StreamSubscription<CacheInvalidationEvent>? _busSub;
 
@@ -69,7 +73,9 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
 
   @protected
   bool isCurrent(int revision) =>
-      revision == _revision && ref.read(browserIdentityProvider) == _identity;
+      revision == _revision &&
+      RemoteCacheBarrier.current(_epoch) &&
+      ref.read(browserIdentityProvider) == _identity;
 
   @protected
   DateTime now() => ref.read(cacheClockProvider)();
@@ -174,6 +180,8 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
   @override
   Future<T> build() async {
     final revision = ++_revision;
+    _cold = false;
+    _epoch = RemoteCacheBarrier.clearEpoch;
     unawaited(_busSub?.cancel());
     _busSub = null;
 
@@ -227,6 +235,11 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
 
     final telemetry = ref.read(cacheTelemetryProvider);
     final runtime = _runtimeOrNull();
+    if (!RemoteCacheBarrier.current(_epoch)) {
+      await RemoteCacheBarrier.ready();
+      if (revision != _revision) throw StateError('账号已切换');
+      _epoch = RemoteCacheBarrier.clearEpoch;
+    }
     final hit = await readCache(_identity);
     if (!isCurrent(revision)) throw StateError('账号已切换');
 
@@ -274,9 +287,20 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
 
     _attempt = now();
     final completer = Completer<void>();
+    _cold = true;
     _flight = completer.future;
     try {
-      return await _fetchAndPersist(revision, automatic: false);
+      // Riverpod publishes build's return value. Retry inside that same
+      // build so a superseded cold result cannot replace a newer refresh.
+      while (true) {
+        final version = _mutationVersion;
+        try {
+          final value = await _fetchAndPersist(revision, version);
+          if (version == _mutationVersion) return value;
+        } catch (_) {
+          if (!isCurrent(revision) || version == _mutationVersion) rethrow;
+        }
+      }
     } catch (e) {
       if (isCurrent(revision)) {
         DateTime? nextBackoff;
@@ -297,6 +321,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
       }
       rethrow;
     } finally {
+      if (revision == _revision) _cold = false;
       if (!completer.isCompleted) {
         completer.complete();
       }
@@ -334,6 +359,25 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
     if (_identity.userId == null) return Future.value();
 
     final telemetry = ref.read(cacheTelemetryProvider);
+    if (!RemoteCacheBarrier.current(_epoch)) {
+      if (RemoteCacheBarrier.clearing) {
+        return Future.value();
+      }
+      _epoch = RemoteCacheBarrier.clearEpoch;
+      _revision++;
+      _flight = null;
+      _attempt = null;
+    }
+    if (afterMutation) {
+      _mutationVersion++;
+      final runtime = _runtimeOrNull();
+      runtime?.resetBackoffAndStreak();
+      runtime?.lastMutationAt = now();
+      _attempt = null;
+      if (_cold && _flight != null) return _flight!;
+      _revision++;
+      _flight = null;
+    }
     if (_flight != null) {
       telemetry.recordCoalesced(domain);
       return _flight!;
@@ -365,12 +409,6 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
       return Future.value();
     }
 
-    if (afterMutation) {
-      _attempt = null;
-      runtime?.resetBackoffAndStreak();
-      runtime?.lastMutationAt = currentNow;
-    }
-
     _refreshSeq++;
     onRefreshStarted();
     final revision = _revision;
@@ -390,7 +428,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
       state = AsyncLoading<T>().copyWithPrevious(state);
     }
     try {
-      final next = await _fetchAndPersist(revision, automatic: automatic);
+      final next = await _fetchAndPersist(revision, _mutationVersion);
       if (isCurrent(revision)) {
         updating = false;
         state = AsyncData(next);
@@ -403,10 +441,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
       updating = false;
       warning = formatError(e);
       if (!automatic) {
-        _recordManualOutcome(
-          isError: true,
-          message: warning ?? '刷新失败，请稍后重试',
-        );
+        _recordManualOutcome(isError: true, message: warning ?? '刷新失败，请稍后重试');
       }
       DateTime? nextBackoff;
       final runtime = _runtimeOrNull();
@@ -427,19 +462,46 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
     }
   }
 
-  Future<T> _fetchAndPersist(int revision, {required bool automatic}) async {
+  Future<void> _commit(
+    int revision,
+    int version,
+    BrowserIdentity owner,
+    T value,
+    DateTime stamp,
+  ) async {
+    final previous = _writing;
+    if (previous != null) await previous;
+    if (!isCurrent(revision) || version != _mutationVersion) {
+      throw StateError('缓存已失效');
+    }
+    final write = RemoteCacheBarrier.commit(
+      _epoch,
+      () => writeCache(revision, owner, value, stamp),
+    );
+    final tail = _writing = write.catchError((Object _) {});
+    try {
+      await write;
+    } finally {
+      if (identical(_writing, tail)) _writing = null;
+    }
+    if (!isCurrent(revision) || version != _mutationVersion) {
+      throw StateError('缓存已失效');
+    }
+  }
+
+  Future<T> _fetchAndPersist(int revision, int version) async {
     final startedAt = now();
     final currentIdentity = _identity;
     final next = await fetchRemote(revision, currentIdentity);
     if (!isCurrent(revision)) throw StateError('账号已切换');
 
     final stamp = now();
-    await writeCache(revision, currentIdentity, next, stamp);
+    await _commit(revision, version, currentIdentity, next, stamp);
     if (!isCurrent(revision)) throw StateError('账号已切换');
 
     fetchedAt = stamp;
     final runtime = _runtimeOrNull();
-    final newHash = computeContentHash(next);
+    final newHash = CacheRuntimeState.normalizeHash(computeContentHash(next));
     final prevHash = runtime?.lastContentHash;
     final unchanged =
         newHash != null && prevHash != null && newHash == prevHash;
@@ -476,7 +538,7 @@ abstract class ScopedSwrNotifier<T> extends AutoDisposeAsyncNotifier<T> {
     DateTime stamp,
   ) async {
     if (!isCurrent(revision)) throw StateError('账号已切换');
-    await writeCache(revision, _identity, value, stamp);
+    await _commit(revision, _mutationVersion, _identity, value, stamp);
     if (!isCurrent(revision)) throw StateError('账号已切换');
     fetchedAt = stamp;
     _runtimeOrNull()?.lastContentHash = computeContentHash(value);

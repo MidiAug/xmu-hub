@@ -15,7 +15,7 @@ import 'package:xmu_hub/features/auth/auth_repository.dart';
 import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 import 'package:xmu_hub/features/rollcall/session_block.dart';
-import 'package:xmu_hub/features/settings/timetable_grid.dart';
+import 'package:xmu_hub/features/schedule/timetable_grid.dart';
 
 class _Repo extends Fake implements AuthRepository {}
 

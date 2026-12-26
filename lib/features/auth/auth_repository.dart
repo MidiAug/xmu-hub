@@ -1,3 +1,4 @@
+import 'package:cookie_jar/cookie_jar.dart';
 import 'package:xmu_hub/core/identity/device_identity.dart';
 import 'package:xmu_hub/core/network/campus_cas_client.dart';
 import 'package:xmu_hub/core/session/assist_identity_store.dart';
@@ -14,6 +15,15 @@ import 'package:xmu_hub/core/storage/secure_store.dart';
 import 'package:xmu_hub/features/auth/auth_models.dart';
 import 'package:xmu_hub/features/auth/ids_auth.dart';
 
+final class AuthOperationContext {
+  const AuthOperationContext(this.isCurrent);
+  final bool Function() isCurrent;
+
+  void check() {
+    if (!isCurrent()) throw AuthException('认证操作已失效');
+  }
+}
+
 class AuthRepository {
   AuthRepository({
     required this.http,
@@ -26,6 +36,31 @@ class AuthRepository {
   final TronHttpClient http;
   final SecureStore store;
   final SessionClientRegistry? registry;
+
+  int _generation = 0;
+  Future<void> _tail = Future.value();
+
+  AuthOperationContext _capture(AuthOperationContext? parent) {
+    final generation = _generation;
+    return AuthOperationContext(
+      () => generation == _generation && (parent?.isCurrent() ?? true),
+    );
+  }
+
+  Future<void> _serialize(Future<void> Function() action) {
+    final result = _tail.then((_) => action());
+    _tail = result.catchError((Object _) {});
+    return result;
+  }
+
+  // TronHttpClient persists every response via its interceptor. Stage those
+  // writes in memory until a verified profile is eligible for publication.
+  TronHttpClient _stagingClient() => TronHttpClient(
+    store: SecureStore.memory(),
+    cookieJar: CookieJar(),
+    rateLimiter: http.rateLimiter,
+    dio: Dio()..httpClientAdapter = http.dio.httpClientAdapter,
+  );
 
   Future<String?> lastUsername() => store.read(SecureStore.keyLastUsername);
 
@@ -45,16 +80,21 @@ class AuthRepository {
     required String username,
     required String password,
     bool rememberPassword = false,
+    AuthOperationContext? operation,
   }) async {
     try {
-      await http.init();
-      await http.clearSession();
+      final op = _capture(operation);
+      op.check();
+      final client = _stagingClient();
+      await client.init();
+      op.check();
 
       AppLog.event('login.step', fields: {'step': 'fetch_form'});
-      final form = await _fetchLoginForm();
+      final form = await _fetchLoginForm(client, op);
+      op.check();
       final Uri next;
       try {
-        next = await IdsAuth(http.hop).submit(
+        next = await IdsAuth(client.hop).submit(
           url: form.url,
           html: form.html,
           username: username,
@@ -74,18 +114,29 @@ class AuthRepository {
       }
 
       AppLog.event('login.step', fields: {'step': 'follow_code'});
-      final code = await _followToAuthCode(next);
+      final code = await _followToAuthCode(next, client, op);
       AppLog.event('login.step', fields: {'step': 'oauth_token'});
-      final profile = await completeOAuthCode(code);
-      await store.write(SecureStore.keyLastUsername, username);
-      await identity.bindStudentNumber(profile.studentNo ?? username);
-      await store.write(SecureStore.keyRememberPassword, '$rememberPassword');
-      if (rememberPassword) {
-        await store.write(SecureStore.keyOwnerPassword, password);
-      } else {
-        await store.delete(SecureStore.keyOwnerPassword);
-      }
-      AppLog.event('login.step', fields: {'step': 'done', 'userId': profile.id});
+      final profile = await _exchangeCode(code, op, client);
+      await _serialize(() async {
+        op.check();
+        await store.write(SecureStore.keyLastUsername, username);
+        if (profile.studentNo == null) {
+          op.check();
+          await identity.bindStudentNumber(username);
+        }
+        op.check();
+        await store.write(SecureStore.keyRememberPassword, '$rememberPassword');
+        op.check();
+        if (rememberPassword) {
+          await store.write(SecureStore.keyOwnerPassword, password);
+        } else {
+          await store.delete(SecureStore.keyOwnerPassword);
+        }
+      });
+      AppLog.event(
+        'login.step',
+        fields: {'step': 'done', 'userId': profile.id},
+      );
       return profile;
     } catch (error) {
       throw _mapSignInError(error);
@@ -115,10 +166,14 @@ class AuthRepository {
     return AuthException('登录失败，请稍后重试');
   }
 
-  Future<({Uri url, String html})> _fetchLoginForm() async {
+  Future<({Uri url, String html})> _fetchLoginForm(
+    TronHttpClient client,
+    AuthOperationContext op,
+  ) async {
     var uri = TronEndpoints.oauthAuthorizeUri();
     for (var i = 0; i < 12; i++) {
-      final res = await http.hop('GET', uri);
+      op.check();
+      final res = await client.hop('GET', uri);
       final loc = res.headers.value('location');
       final html = res.data?.toString() ?? '';
       if (html.contains('pwdEncryptSalt')) {
@@ -133,13 +188,18 @@ class AuthRepository {
     throw AuthException('登录跳转次数过多，请稍后重试');
   }
 
-  Future<String> _followToAuthCode(Uri start) async {
+  Future<String> _followToAuthCode(
+    Uri start,
+    TronHttpClient client,
+    AuthOperationContext op,
+  ) async {
     var uri = start;
     for (var i = 0; i < 12; i++) {
       final code = uri.queryParameters['code'];
       if (code != null && code.isNotEmpty) return code;
 
-      final res = await http.hop('GET', uri);
+      op.check();
+      final res = await client.hop('GET', uri);
       final loc = res.headers.value('location');
       if (loc == null || loc.isEmpty) {
         throw AuthException('登录未完成，请重试');
@@ -151,9 +211,19 @@ class AuthRepository {
     throw AuthException('登录跳转次数过多，请稍后重试');
   }
 
-  Future<UserProfile> completeOAuthCode(String code) async {
-    await http.init();
-    final tokenRes = await http.postUri<Map<String, dynamic>>(
+  Future<UserProfile> completeOAuthCode(
+    String code, {
+    AuthOperationContext? operation,
+  }) => _exchangeCode(code, _capture(operation), _stagingClient());
+
+  Future<UserProfile> _exchangeCode(
+    String code,
+    AuthOperationContext op,
+    TronHttpClient client,
+  ) async {
+    await client.init();
+    op.check();
+    final tokenRes = await client.postUri<Map<String, dynamic>>(
       TronEndpoints.tokenUri(),
       data: {
         'client_id': TronEndpoints.clientId,
@@ -172,18 +242,19 @@ class AuthRepository {
       throw AuthException('登录未完成，请重试');
     }
 
-    await http.postUri<dynamic>(
+    op.check();
+    await client.postUri<dynamic>(
       TronEndpoints.loginAccessToken(),
       data: {'access_token': accessToken, 'org_id': 1},
     );
-    await http.persistCookies();
-    return fetchProfile();
+    return _fetchProfile(op, client);
   }
 
-  Future<UserProfile?> tryRestoreSession() async {
-    await http.init();
+  Future<UserProfile?> tryRestoreSession({
+    AuthOperationContext? operation,
+  }) async {
     try {
-      return await fetchProfile();
+      return await fetchProfile(operation: operation);
     } on DioException catch (error) {
       if (error.response?.statusCode == 401 ||
           error.response?.statusCode == 403) {
@@ -202,14 +273,25 @@ class AuthRepository {
     ).wait;
     final id = int.tryParse(rawId ?? '');
     if (id == null || id == 0) return null;
-    return UserProfile(
-      id: id,
-      name: displayName ?? '用户',
-    );
+    return UserProfile(id: id, name: displayName ?? '用户');
   }
 
-  Future<UserProfile> fetchProfile() async {
-    final res = await http.getUri<Map<String, dynamic>>(
+  Future<UserProfile> fetchProfile({AuthOperationContext? operation}) =>
+      _fetchProfile(_capture(operation), null);
+
+  Future<UserProfile> _fetchProfile(
+    AuthOperationContext op,
+    TronHttpClient? client,
+  ) async {
+    String? original;
+    final staged = client ?? _stagingClient();
+    if (client == null) {
+      original = await http.exportCookiesJson();
+      op.check();
+      await staged.importCookiesJson(original ?? '[]');
+    }
+    op.check();
+    final res = await staged.getUri<Map<String, dynamic>>(
       TronEndpoints.profile(),
     );
     final data = res.data;
@@ -218,50 +300,89 @@ class AuthRepository {
     }
     final profile = UserProfile.fromJson(data);
     if (profile.id == 0) throw AuthException('资料接口返回无效账号');
-    await store.write(SecureStore.keyUserDisplayName, profile.name);
-    await store.write(SecureStore.keyUserId, '${profile.id}');
-    if (profile.studentNo != null) {
-      await identity.bindStudentNumber(profile.studentNo);
-    }
-    await http.persistCookies();
+    final cookies = await staged.exportCookiesJson();
+    final idsUri = AcademicSession.ids.resolve('/authserver/login');
+    final sso = await staged.cookieJar!.loadForRequest(idsUri);
+    await _serialize(() async {
+      op.check();
+      if (client != null) {
+        await http.clearSession();
+        op.check();
+      }
+      if (client != null || cookies != original) {
+        await http.importCookiesJson(cookies ?? '[]');
+      }
+      if (sso.isNotEmpty) {
+        op.check();
+        await http.cookieJar!.saveFromResponse(idsUri, sso);
+      }
+      op.check();
+      await store.write(SecureStore.keyUserDisplayName, profile.name);
+      op.check();
+      await store.write(SecureStore.keyUserId, '${profile.id}');
+      if (profile.studentNo != null) {
+        op.check();
+        await identity.bindStudentNumber(profile.studentNo);
+      }
+    });
     return profile;
   }
 
-  Future<void> signOut() async {
-    final uid = int.tryParse(await store.read(SecureStore.keyUserId) ?? '');
-    await http.clearSession();
-    if (uid != null) {
-      await store.delete(AcademicSession.credentialKey(uid));
-      await store.delete('lecture_session_v1_${uid}_$uid');
-      await store.delete('academic_student_profile_v1_$uid');
-    }
-    final roster = AssistIdentityStore(store);
-    final assists = await roster.list();
-    for (final assist in assists) {
-      if (registry != null) {
-        await registry!.disposeAssist(assist.userId);
-      } else {
-        await store.delete(SessionKey.assist(assist.userId).secureCookieKey);
+  Future<void> signOut() {
+    _generation++;
+    return _serialize(_cleanup);
+  }
+
+  Future<void> _cleanup() async {
+    Object? failure;
+    Future<void> attempt(Future<void> Function() action) async {
+      try {
+        await action();
+      } catch (error) {
+        failure ??= error;
       }
-      await store.delete(AssistService.accountCredKey(assist.userId));
-      await store.delete(AcademicSession.credentialKey(assist.userId));
+    }
+
+    int? uid;
+    await attempt(() async {
+      uid = int.tryParse(await store.read(SecureStore.keyUserId) ?? '');
+    });
+    await attempt(http.clearSession);
+    Future<void> clearAccount(int id) async {
+      await attempt(() => AcademicSession.deleteCredentials(store, id));
       if (uid != null) {
-        await store.delete('lecture_session_v1_${uid}_${assist.userId}');
+        await attempt(() => store.delete('lecture_session_v1_${uid}_$id'));
       }
-      await store.delete('academic_student_profile_v1_${assist.userId}');
-      CampusSsoCookiePool.clear(assist.userId);
-      if (assist.studentNo != null && assist.studentNo!.isNotEmpty) {
-        CampusSsoCookiePool.clearAccount(assist.studentNo);
-      }
+      await attempt(() => store.delete('academic_student_profile_v1_$id'));
     }
-    await roster.clear();
+
+    if (uid != null) await clearAccount(uid!);
+    final roster = AssistIdentityStore(store);
+    await attempt(() async {
+      for (final assist in await roster.list()) {
+        final id = assist.userId;
+        if (registry != null) await attempt(() => registry!.disposeAssist(id));
+        await attempt(
+          () => store.delete(SessionKey.assist(id).secureCookieKey),
+        );
+        await attempt(() => store.delete(AssistService.accountCredKey(id)));
+        await clearAccount(id);
+      }
+      await roster.clear();
+    });
     CampusSsoCookiePool.clear();
-    await store.deleteAll([
+    for (final key in [
+      SessionKey.owner.secureCookieKey,
+      SecureStore.keyUserDisplayName,
+      SecureStore.keyUserId,
       SecureStore.keyOwnerPassword,
       SecureStore.keyGithubAccessToken,
       SecureStore.keyGithubLogin,
       SecureStore.keyGithubAvatarUrl,
-    ]);
+    ]) {
+      await attempt(() => store.delete(key));
+    }
+    if (failure != null) throw failure!;
   }
 }
 

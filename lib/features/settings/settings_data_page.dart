@@ -28,7 +28,7 @@ import 'package:xmu_hub/features/rollcall/radar_preview.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_preview_page.dart';
 import 'package:xmu_hub/features/rollcall/session_prior_preview.dart';
 import 'package:xmu_hub/features/settings/recent_logs_page.dart';
-import 'package:xmu_hub/features/settings/timetable_preview.dart';
+import 'package:xmu_hub/features/schedule/timetable_preview.dart';
 import 'package:xmu_hub/platform/platform_hooks.dart';
 import 'package:xmu_hub/platform/shell_debug_preview.dart';
 import 'package:share_plus/share_plus.dart';

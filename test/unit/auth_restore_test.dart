@@ -31,7 +31,9 @@ class Repo extends Fake implements AuthRepository {
   @override
   Future<String?> savedPassword() async => savedPass;
   @override
-  Future<UserProfile?> tryRestoreSession() async {
+  Future<UserProfile?> tryRestoreSession({
+    AuthOperationContext? operation,
+  }) async {
     restoreCalls++;
     if (failRestoreTimes > 0) {
       failRestoreTimes--;
@@ -48,6 +50,7 @@ class Repo extends Fake implements AuthRepository {
   Future<UserProfile?> cachedProfile() async => cached;
   @override
   Future<UserProfile> signIn({
+    AuthOperationContext? operation,
     required String username,
     required String password,
     bool rememberPassword = false,

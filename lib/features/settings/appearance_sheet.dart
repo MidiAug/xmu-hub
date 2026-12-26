@@ -6,7 +6,7 @@ import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/theme_reveal.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
-import 'package:xmu_hub/features/settings/settings_page.dart';
+import 'package:xmu_hub/core/theme/theme_preference_controller.dart';
 
 /// Opens a visual appearance selector sheet with Light / Dark / System
 /// miniature UI previews and tap-origin circular theme transitions.

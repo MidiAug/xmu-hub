@@ -21,7 +21,7 @@ import 'package:xmu_hub/features/location/course_location_setting.dart';
 import 'package:xmu_hub/features/location/location_models.dart';
 import 'package:xmu_hub/features/location/location_providers.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
-import 'package:xmu_hub/features/settings/courses_page.dart';
+import 'package:xmu_hub/features/schedule/courses_page.dart';
 
 const identity = AssistIdentity(
   userId: 2,

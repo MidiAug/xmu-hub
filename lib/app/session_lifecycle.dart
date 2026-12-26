@@ -96,42 +96,37 @@ void invalidateOwnerRemoteMemory(Ref ref) {
 
 /// The explicit clear action covers owner and imported accounts.
 Future<void> clearRemoteCourseData(WidgetRef ref) async {
-  // Fence academic and public GitHub requests before disk deletion starts, so an old
-  // response cannot recreate a key already removed by the cleanup loop.
+  final ids = <int>{
+    if (ref.exists(authControllerProvider))
+      ?ref.read(authControllerProvider).profile?.id,
+    if (ref.exists(assistControllerProvider))
+      for (final assist in ref.read(assistControllerProvider).identities)
+        assist.userId,
+  };
+  final store = ids.isEmpty ? null : ref.read(secureStoreProvider);
+  final clearing = clearRemoteCourseCache(
+    beforeDelete: () async {
+      for (final id in ids) {
+        try {
+          await store!.delete(academicStudentProfileKey(id));
+        } catch (_) {}
+      }
+    },
+  );
   ref
       .read(cacheInvalidationBusProvider)
-      .emit(
-        const CacheInvalidationEvent(
-          domains: {
-            CacheDomain.studyResources,
-            CacheDomain.grades,
-            CacheDomain.exams,
-            CacheDomain.academicProgress,
-          },
-          refreshActive: false,
-          reason: 'explicit_clear_all',
-        ),
-      );
+      .emit(CacheInvalidationEvent.explicitClearAll());
+  // Legacy list providers have their own revisions outside ScopedSwrNotifier.
+  ref.invalidate(homeworkTodosProvider);
+  ref.invalidate(courseHomeworkProvider);
+  ref.invalidate(homeworkOverviewProvider);
+  ref.invalidate(homeworkSubmissionProvider);
+  ref.invalidate(activeRollcallsProvider);
+  ref.invalidate(sessionPriorProvider);
+  ref.invalidate(scopedSessionPriorProvider);
+  ref.invalidate(taRepositoryProvider);
   ref.read(studyRepoMetaProvider.notifier).clearRemoteMemory();
-  if (ref.exists(authControllerProvider)) {
-    final ownerId = ref.read(authControllerProvider).profile?.id;
-    if (ownerId != null) {
-      try {
-        await ref
-            .read(secureStoreProvider)
-            .delete(academicStudentProfileKey(ownerId));
-      } catch (_) {}
-    }
-  }
-  if (ref.exists(assistControllerProvider)) {
-    final store = ref.read(secureStoreProvider);
-    for (final assist in ref.read(assistControllerProvider).identities) {
-      try {
-        await store.delete(academicStudentProfileKey(assist.userId));
-      } catch (_) {}
-    }
-  }
-  await clearRemoteCourseCache();
+  await clearing;
   if (!ref.context.mounted) return;
   ref
       .read(cacheInvalidationBusProvider)

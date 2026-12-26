@@ -21,7 +21,7 @@ import 'package:xmu_hub/features/homework/homework_providers.dart';
 import 'package:xmu_hub/features/lectures/lecture_page.dart';
 import 'package:xmu_hub/features/location/place_providers.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
-import 'package:xmu_hub/features/settings/courses_page.dart';
+import 'package:xmu_hub/features/schedule/courses_page.dart';
 import 'package:xmu_hub/features/study_resources/study_resources_page.dart';
 import 'package:xmu_hub/features/ta_management/ta_center_page.dart';
 

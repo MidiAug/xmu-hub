@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'life_service_balance.dart';
+import 'life_service_snapshot.dart';
 
 /// 生活服务数值的本地快照，按账号隔离，格式与其它 SWR 缓存一致：
 /// 只存最后读到的值和读取时间，重启后先显示它，再等页面里的新值。

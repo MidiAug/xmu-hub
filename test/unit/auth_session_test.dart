@@ -25,6 +25,21 @@ import 'package:xmu_hub/features/monitor/monitor_controller.dart';
 import 'package:xmu_hub/features/schedule/academic_sync.dart';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';
 
+class _PausedStore extends SecureStore {
+  _PausedStore() : super.memory();
+  final writing = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (key == SecureStore.keyUserId) {
+      writing.complete();
+      await release.future;
+    }
+    await super.write(key, value);
+  }
+}
+
 class _Repository extends Fake implements AuthRepository {
   void Function()? onSignOut;
   Future<void> Function()? signOutHandler;
@@ -42,9 +57,12 @@ class _Repository extends Fake implements AuthRepository {
   @override
   Future<UserProfile?> cachedProfile() async => profile;
   @override
-  Future<UserProfile?> tryRestoreSession() async => profile;
+  Future<UserProfile?> tryRestoreSession({
+    AuthOperationContext? operation,
+  }) async => profile;
   @override
   Future<UserProfile> signIn({
+    AuthOperationContext? operation,
     required String username,
     required String password,
     bool rememberPassword = false,
@@ -188,8 +206,122 @@ void main() {
     },
   );
 
+  test('logout drains an already submitted user id write', () async {
+    final store = _PausedStore();
+    final dio = Dio()
+      ..httpClientAdapter = _FailingAdapter(
+        (_) async => ResponseBody.fromString(
+          '{"id":7,"name":"fixture"}',
+          200,
+          headers: {
+            'content-type': ['application/json'],
+          },
+        ),
+      );
+    final http = TronHttpClient(store: store, dio: dio, cookieJar: CookieJar());
+    final repo = AuthRepository(http: http, store: store);
+    final pending = repo.fetchProfile();
+    await store.writing.future;
+    final logout = repo.signOut();
+    store.release.complete();
+    await pending;
+    await logout;
+    expect(await store.read(SecureStore.keyUserId), isNull);
+    expect(await store.read(SecureStore.keyUserDisplayName), isNull);
+  });
+
+  for (final revoked in [true, false]) {
+    test(
+      'OAuth profile publishes only for a current login (revoked=$revoked)',
+      () async {
+        final store = SecureStore.memory();
+        final started = Completer<void>();
+        final release = Completer<void>();
+        var step = 0;
+        final dio = Dio()
+          ..httpClientAdapter = _FailingAdapter((options) async {
+            ResponseBody redirect(String target) => ResponseBody.fromString(
+              '',
+              302,
+              headers: {
+                'location': [target],
+              },
+            );
+            ResponseBody json(String body) => ResponseBody.fromString(
+              body,
+              200,
+              headers: {
+                'content-type': ['application/json'],
+                'set-cookie': ['session=fixture; Path=/'],
+              },
+            );
+            switch (++step) {
+              case 1:
+                return redirect('https://ids.xmu.edu.cn/authserver/login');
+              case 2:
+                return ResponseBody.fromString(
+                  '<input id="pwdEncryptSalt" value="1234567890123456"><input name="execution" value="fixture">',
+                  200,
+                );
+              case 3:
+                return redirect(
+                  'https://c-mobile.xmu.edu.cn/callback?code=fixture',
+                );
+              case 4:
+                return json('{"access_token":"fixture"}');
+              case 5:
+                return json('{}');
+              default:
+                started.complete();
+                await release.future;
+                return json('{"id":7,"name":"fixture"}');
+            }
+          });
+        final http = TronHttpClient(
+          store: store,
+          dio: dio,
+          cookieJar: CookieJar(),
+          rateLimiter: RateLimiter(minInterval: Duration.zero),
+        );
+        final auth = AuthController(AuthRepository(http: http, store: store));
+        addTearDown(auth.dispose);
+        final pending = auth.signIn(
+          username: 'test',
+          password: 'fixture',
+          rememberPassword: true,
+        );
+        await started.future;
+        expect(await store.read(SessionKey.owner.secureCookieKey), isNull);
+        if (revoked) await auth.signOut();
+        release.complete();
+        await pending;
+        if (!revoked) {
+          expect(auth.state.status, AuthStatus.signedIn);
+          expect(await store.read(SecureStore.keyUserId), '7');
+          expect(await store.read(SecureStore.keyOwnerPassword), 'fixture');
+          expect(
+            await store.read(SessionKey.owner.secureCookieKey),
+            contains('session'),
+          );
+          return;
+        }
+        expect(auth.state.status, AuthStatus.signedOut);
+        for (final key in [
+          SessionKey.owner.secureCookieKey,
+          SecureStore.keyUserId,
+          SecureStore.keyUserDisplayName,
+          SecureStore.keyOwnerPassword,
+          SecureStore.keyLastUsername,
+        ]) {
+          expect(await store.read(key), isNull, reason: key);
+        }
+        expect(await http.exportCookiesJson(), isNull);
+      },
+    );
+  }
+
   test(
-    'signOut continues cleanup when beforeSignOut or repo.signOut throws and ends signedOut',
+    'signOut continues cleanup when beforeSignOut or repo.signOut throws and reports incomplete cleanup',
     () async {
       var repoSignOutCalls = 0;
       final testRepo = _Repository()
@@ -206,7 +338,8 @@ void main() {
 
       await auth.signOut();
       expect(repoSignOutCalls, 1);
-      expect(auth.state.status, AuthStatus.signedOut);
+      expect(auth.state.status, AuthStatus.restoreFailed);
+      expect(auth.state.errorMessage, contains('清理未完成'));
       auth.dispose();
     },
   );
@@ -305,10 +438,7 @@ void main() {
           ),
           expected: '暂时不可用',
         ),
-        (
-          error: StateError('secret internal $secretUrl'),
-          expected: '登录失败',
-        ),
+        (error: StateError('secret internal $secretUrl'), expected: '登录失败'),
       ];
 
       for (final c in cases) {
@@ -378,16 +508,14 @@ void main() {
       final registry = SessionClientRegistry(
         store: store,
         rateLimiter: RateLimiter(minInterval: Duration.zero),
-        createClient: ({
-          required store,
-          required sessionKey,
-          required rateLimiter,
-        }) => TronHttpClient(
-          store: store,
-          sessionKey: sessionKey,
-          cookieJar: CookieJar(),
-          rateLimiter: rateLimiter,
-        ),
+        createClient:
+            ({required store, required sessionKey, required rateLimiter}) =>
+                TronHttpClient(
+                  store: store,
+                  sessionKey: sessionKey,
+                  cookieJar: CookieJar(),
+                  rateLimiter: rateLimiter,
+                ),
       );
       final authRepo = AuthRepository(
         http: registry.owner(),
@@ -400,10 +528,7 @@ void main() {
       expect(await roster.list(), isEmpty);
       expect(await store.read(AssistIdentityStore.rosterKey), isNull);
       expect(await store.read(AssistService.accountCredKey(202)), isNull);
-      expect(
-        await store.read(SessionKey.assist(202).secureCookieKey),
-        isNull,
-      );
+      expect(await store.read(SessionKey.assist(202).secureCookieKey), isNull);
       expect(await store.read(AcademicSession.credentialKey(101)), isNull);
       expect(await store.read(AcademicSession.credentialKey(202)), isNull);
       expect(await store.read('lecture_session_v1_101_101'), isNull);

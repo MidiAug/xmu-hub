@@ -18,7 +18,7 @@ import 'package:xmu_hub/features/location/saved_locations_page.dart';
 import 'package:xmu_hub/features/location/account_campus_atlas_page.dart';
 import 'package:xmu_hub/features/monitor/monitor_page.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
-import 'package:xmu_hub/features/settings/courses_page.dart';
+import 'package:xmu_hub/features/schedule/courses_page.dart';
 import 'package:xmu_hub/features/settings/notification_settings_page.dart';
 import 'package:xmu_hub/features/settings/settings_assist_page.dart';
 import 'package:xmu_hub/features/agenda/agenda_page.dart';

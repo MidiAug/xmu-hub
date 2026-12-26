@@ -36,6 +36,9 @@ class AuthController extends StateNotifier<AuthState> {
   final Duration retryDelay;
   final int maxAutoAttempts;
   int _generation = 0;
+  AuthOperationContext _operation(int generation) =>
+      AuthOperationContext(() => mounted && generation == _generation);
+
   bool _canAutoRelogin = false;
   bool _silentReloginInFlight = false;
   Future<void>? _bootstrapFlight;
@@ -113,6 +116,7 @@ class AuthController extends StateNotifier<AuthState> {
       for (var attempt = 1; attempt <= attempts; attempt++) {
         try {
           final profile = await _repo.signIn(
+            operation: _operation(generation),
             username: creds.username,
             password: creds.password,
             rememberPassword: true,
@@ -137,6 +141,7 @@ class AuthController extends StateNotifier<AuthState> {
           );
           return true;
         } catch (error, stack) {
+          if (!mounted || generation != _generation) return true;
           final retryable = error is! AuthException && attempt < attempts;
           if (retryable) {
             AppLog.event(
@@ -253,7 +258,9 @@ class AuthController extends StateNotifier<AuthState> {
       UserProfile? profile;
       for (var attempt = 1; ; attempt++) {
         try {
-          profile = await _repo.tryRestoreSession();
+          profile = await _repo.tryRestoreSession(
+            operation: _operation(generation),
+          );
           break;
         } catch (error) {
           if (attempt >= attempts || !current()) rethrow;
@@ -355,6 +362,7 @@ class AuthController extends StateNotifier<AuthState> {
     state = state.copyWith(clearError: true);
     try {
       final profile = await _repo.signIn(
+        operation: _operation(generation),
         username: username,
         password: password,
         rememberPassword: rememberPassword,
@@ -369,7 +377,7 @@ class AuthController extends StateNotifier<AuthState> {
       }
     } catch (e, stack) {
       AppLog.logAppError(error: e, stackTrace: stack, source: 'auth_sign_in');
-      if (!mounted || generation != _generation) rethrow;
+      if (!mounted || generation != _generation) return;
       state = AuthState(
         status: AuthStatus.signedOut,
         errorMessage: e is AuthException ? e.message : '登录失败，请检查网络后重试',
@@ -382,30 +390,29 @@ class AuthController extends StateNotifier<AuthState> {
     final generation = ++_generation;
     _canAutoRelogin = false;
     _lastSilentReloginFailureAt = null;
-    try {
+    bool failed = false;
+    Future<void> cleanup(String source, Future<void> Function() action) async {
       try {
-        await beforeSignOut?.call();
+        await action();
       } catch (error, stack) {
-        AppLog.logAppError(
-          error: error,
-          stackTrace: stack,
-          source: 'auth_before_sign_out',
-        );
+        failed = true;
+        AppLog.logAppError(error: error, stackTrace: stack, source: source);
       }
-      try {
-        await _repo.signOut();
-      } catch (error, stack) {
-        AppLog.logAppError(
-          error: error,
-          stackTrace: stack,
-          source: 'auth_sign_out',
-        );
-      }
-    } finally {
-      // Disk mirrors kept (R-35 S2); memory cleared via [sessionLifecycleProvider].
-      if (mounted && generation == _generation) {
-        state = const AuthState(status: AuthStatus.signedOut);
-      }
+    }
+
+    // Reserve the repository cleanup before a new sign-in can publish.
+    final stop = beforeSignOut;
+    await Future.wait([
+      if (stop != null) cleanup('auth_before_sign_out', stop),
+      cleanup('auth_sign_out', _repo.signOut),
+    ]);
+    if (mounted && generation == _generation) {
+      state = failed
+          ? const AuthState(
+              status: AuthStatus.restoreFailed,
+              errorMessage: '退出清理未完成，请重试退出',
+            )
+          : const AuthState(status: AuthStatus.signedOut);
     }
   }
 }

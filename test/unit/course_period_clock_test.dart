@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmu_hub/features/settings/course_period_clock.dart';
+import 'package:xmu_hub/features/schedule/course_period_clock.dart';
 
 void main() {
   test(

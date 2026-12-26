@@ -14,7 +14,7 @@ import 'package:xmu_hub/app/shell_tab_scope.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_hub_page.dart';
 import 'package:xmu_hub/features/assist/assist_shared_course_chip.dart';
-import 'package:xmu_hub/features/settings/courses_page.dart';
+import 'package:xmu_hub/features/schedule/courses_page.dart';
 
 /// The identity and its overflow menu are separate keyboard/pointer targets.
 class AssistIdentityCard extends ConsumerStatefulWidget {

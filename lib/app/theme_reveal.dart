@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:xmu_hub/features/settings/settings_page.dart';
+import 'package:xmu_hub/core/theme/theme_preference_controller.dart';
 
 /// Captures a single GPU-resident snapshot of the current theme, lets the
 /// underlying [MaterialApp] finish its single-frame theme swap underneath,

@@ -1,16 +1,13 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
-import 'package:xmu_hub/features/browser/browser_environment.dart';
+import 'package:xmu_hub/features/browser/campus_embedded_web_view.dart';
 import 'package:xmu_hub/features/browser/browser_preferences.dart';
 import 'package:xmu_hub/features/browser/browser_session.dart';
 import 'package:xmu_hub/features/browser/campus_web_page.dart'
@@ -75,8 +72,8 @@ class CampusCardPage extends ConsumerStatefulWidget {
 class _CampusCardPageState extends ConsumerState<CampusCardPage> {
   late final BrowserIdentity _identity;
   late final Uri _entry;
-  WebViewEnvironment? _environment;
-  InAppWebViewController? _controller;
+  late CampusWebProfile _profile;
+  CampusWebController? _controller;
   bool _ready = false;
   bool _preparing = false;
   String? _error;
@@ -92,9 +89,6 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
   @override
   void initState() {
     super.initState();
-    // 桥参数里带支付报文，插件调试日志会整段打印，容器内一律关闭。
-    PlatformInAppWebViewController.debugLoggingSettings.enabled = false;
-    PlatformWebViewEnvironment.debugLoggingSettings.enabled = false;
     _identity = ref.read(browserIdentityProvider);
     _entry = widget.initialUrl ?? campusCardLoginUri();
     unawaited(_prepare());
@@ -137,16 +131,7 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
       if (!const {'http', 'https'}.contains(_entry.scheme)) {
         throw const FormatException('Invalid campus card URL');
       }
-      if (Platform.isWindows) {
-        final environment = await ref.read(
-          browserEnvironmentProvider(browserProfileName(_identity)).future,
-        );
-        if (!_current) return;
-        _environment = environment;
-      } else {
-        await ensureNonWindowsWebViewIsolation(_identity);
-        if (!_current) return;
-      }
+      _profile = await CampusWebProfile.prepare(ref, _identity);
       if (_current) {
         setState(() {
           _ready = true;
@@ -169,9 +154,8 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
 
   Future<dynamic> _onBridge(List<dynamic> args) async {
     if (!_current) return null;
-    final currentWebUri = await _controller?.getUrl();
-    final currentUri = Uri.tryParse(currentWebUri?.toString() ?? '');
-    if (!_isAllowedCardOrigin(currentUri)) return null;
+    final currentUri = await _controller?.getUrl();
+    if (!_current || !_isAllowedCardOrigin(currentUri)) return null;
     final name = args.isNotEmpty ? '${args.first}' : '';
     final payload = args.length > 1 && args[1] != null ? '${args[1]}' : '';
     switch (name) {
@@ -229,7 +213,7 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
       await _openExternal(target);
       return;
     }
-    await _controller?.loadUrl(urlRequest: URLRequest(url: WebUri('$target')));
+    await _controller?.loadUrl(target);
   }
 
   /// 账户页/电费页把余额写在页面文字里，接口字段还没抓到（见 07-alipay-jump.md），
@@ -329,9 +313,8 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
   }
 
   /// 登录成功时 H5 会跳到 `synjones2m?json=<用户 JSON>`，原生在这里接管并进入大厅。
-  Future<NavigationActionPolicy> _override(NavigationAction action) async {
-    final uri = Uri.tryParse(action.request.url?.toString() ?? '');
-    if (uri == null) return NavigationActionPolicy.ALLOW;
+  Future<bool> _allowNavigation(Uri uri) async {
+    if (!_current) return false;
     if (uri.scheme == 'synjones2m') {
       final json = uri.queryParameters['json'];
       if (json != null && json.isNotEmpty) {
@@ -342,34 +325,28 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
             _token = token;
             _sno = user is Map ? '${user['user_sno'] ?? ''}' : null;
             _account = user is Map ? '${user['user_account'] ?? ''}' : null;
-            await _controller?.loadUrl(
-              urlRequest: URLRequest(
-                url: WebUri('${campusCardServiceUri(token: token)}'),
-              ),
-            );
+            await _controller?.loadUrl(campusCardServiceUri(token: token));
             if (widget.captureAfterLogin) {
               unawaited(_captureCurrentPage());
             }
-            return NavigationActionPolicy.CANCEL;
+            return false;
           }
         } catch (_) {}
       }
-      await _controller?.loadUrl(
-        urlRequest: URLRequest(url: WebUri('${campusCardLoginUri()}')),
-      );
-      return NavigationActionPolicy.CANCEL;
+      await _controller?.loadUrl(campusCardLoginUri());
+      return false;
     }
     if (const {'http', 'https'}.contains(uri.scheme)) {
       if (_isAllowedNavigationOrigin(uri)) {
-        return NavigationActionPolicy.ALLOW;
+        return true;
       }
       await _openExternal(uri);
-      return NavigationActionPolicy.CANCEL;
+      return false;
     }
     if (const {'alipays', 'weixin', 'mailto', 'tel'}.contains(uri.scheme)) {
       await _openExternal(uri);
     }
-    return NavigationActionPolicy.CANCEL;
+    return false;
   }
 
   @override
@@ -404,130 +381,99 @@ class _CampusCardPageState extends ConsumerState<CampusCardPage> {
         child: Stack(
           children: [
             if (_ready)
-              InAppWebView(
-                webViewEnvironment: _environment,
-                initialUrlRequest: URLRequest(url: WebUri('$_entry')),
-                initialSettings: InAppWebViewSettings(
-                  javaScriptEnabled: true,
-                  domStorageEnabled: true,
-                  databaseEnabled: true,
-                  thirdPartyCookiesEnabled: true,
-                  sharedCookiesEnabled: true,
-                  useShouldOverrideUrlLoading: true,
-                  supportMultipleWindows: true,
-                  javaScriptCanOpenWindowsAutomatically: false,
-                  isInspectable: false,
-                ),
-                initialUserScripts: UnmodifiableListView<UserScript>([
-                  UserScript(
-                    source: _cardBridgeShim,
-                    injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-                    allowedOriginRules: {
-                      for (final host in _allowedCardHosts) 'https://$host',
-                      if (_entry.scheme == 'http') 'http://${_entry.host}',
-                    },
-                  ),
-                ]),
-              onWebViewCreated: (controller) {
-                _controller = controller;
-                controller.addJavaScriptHandler(
-                  handlerName: 'cardBridge',
-                  callback: _onBridge,
-                );
-              },
-              onProgressChanged: (_, value) {
-                if (_current) setState(() => _progress = value / 100);
-              },
-              onLoadStart: (_, _) {
-                if (_current) {
+              CampusEmbeddedWebView(
+                profile: _profile,
+                entry: _entry,
+                script: _cardBridgeShim,
+                origins: {
+                  for (final host in _allowedCardHosts) 'https://$host',
+                  if (_entry.scheme == 'http') 'http://${_entry.host}',
+                },
+                handlerName: 'cardBridge',
+                onBridge: _onBridge,
+                onCreated: (controller) => _controller = controller,
+                onProgress: (value) {
+                  if (_current) setState(() => _progress = value);
+                },
+                onStart: () {
+                  if (!_current) return;
                   setState(() {
                     _progress = 0;
                     _error = null;
                   });
-                }
-              },
-              onLoadStop: (_, uri) {
-                if (_current) setState(() => _progress = 1);
-                unawaited(_absorbVisibleText());
-              },
-              onReceivedError: (_, request, error) {
-                if (_current &&
-                    request.isForMainFrame == true &&
-                    !error.description.contains('ERR_ABORTED')) {
-                  setState(
-                    () => _error =
-                        '校园卡页面打不开：小灵龙只放行校园网，'
-                        '请连校园 Wi-Fi 或先登录学校 WebVPN',
-                  );
-                  ref
-                      .read(lifeServiceSnapshotProvider.notifier)
-                      .markAttempt(LifeUpdateIssue.unreachable);
-                }
-              },
-              shouldOverrideUrlLoading: (_, action) => _override(action),
-              onCreateWindow: (controller, action) async {
-                final uri = Uri.tryParse(action.request.url?.toString() ?? '');
-                if (_current && uri != null && uri.host == _entry.host) {
-                  await controller.loadUrl(
-                    urlRequest: URLRequest(url: WebUri('$uri')),
-                  );
-                }
-                return false;
-              },
-            ),
-          if (!_ready && _error == null)
-            const Center(child: CircularProgressIndicator()),
-          if (_ready && _progress < 1 && _error == null)
-            Align(
-              alignment: Alignment.topCenter,
-              child: LinearProgressIndicator(
-                value: _progress == 0 ? null : _progress,
-                minHeight: 2,
+                },
+                onStop: () {
+                  if (_current) setState(() => _progress = 1);
+                  unawaited(_absorbVisibleText());
+                },
+                onMainFrameError: () {
+                  if (_current) {
+                    setState(
+                      () => _error =
+                          '校园卡页面打不开：小灵龙只放行校园网，'
+                          '请连校园 Wi-Fi 或先登录学校 WebVPN',
+                    );
+                    ref
+                        .read(lifeServiceSnapshotProvider.notifier)
+                        .markAttempt(LifeUpdateIssue.unreachable);
+                  }
+                },
+                allowNavigation: _allowNavigation,
+                allowPopup: (uri) => _current && uri.host == _entry.host,
               ),
-            ),
-          if (_error != null)
-            Positioned.fill(
-              child: ColoredBox(
-                color: p.canvas,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_error!, textAlign: TextAlign.center),
-                        const SizedBox(height: 16),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 8,
-                          children: [
-                            AppButton(
-                              label: '重试',
-                              onPressed: () {
-                                setState(() => _error = null);
-                                if (_ready) {
-                                  unawaited(_controller?.reload());
-                                } else {
-                                  unawaited(_prepare());
-                                }
-                              },
-                            ),
-                            AppButton(
-                              kind: AppButtonKind.secondary,
-                              label: '系统浏览器打开',
-                              onPressed: () => _openExternal(_entry),
-                            ),
-                          ],
-                        ),
-                      ],
+            if (!_ready && _error == null)
+              const Center(child: CircularProgressIndicator()),
+            if (_ready && _progress < 1 && _error == null)
+              Align(
+                alignment: Alignment.topCenter,
+                child: LinearProgressIndicator(
+                  value: _progress == 0 ? null : _progress,
+                  minHeight: 2,
+                ),
+              ),
+            if (_error != null)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: p.canvas,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_error!, textAlign: TextAlign.center),
+                          const SizedBox(height: 16),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [
+                              AppButton(
+                                label: '重试',
+                                onPressed: () {
+                                  setState(() => _error = null);
+                                  if (_ready) {
+                                    unawaited(_controller?.reload());
+                                  } else {
+                                    unawaited(_prepare());
+                                  }
+                                },
+                              ),
+                              AppButton(
+                                kind: AppButtonKind.secondary,
+                                label: '系统浏览器打开',
+                                onPressed: () => _openExternal(_entry),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
-    ),
     );
   }
 }

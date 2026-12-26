@@ -4,9 +4,9 @@ import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 import 'package:xmu_hub/features/schedule/timetable_grid_view.dart';
-import 'package:xmu_hub/features/schedule/course_period_clock.dart';
+import 'package:xmu_hub/core/academic/course_period_clock.dart';
 
 /// Debug-only: switch fixtures to verify weekend columns and late periods.
 void openTimetablePreview(BuildContext context) {

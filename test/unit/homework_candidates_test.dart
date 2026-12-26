@@ -3,7 +3,7 @@ import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:xmu_hub/core/storage/json_disk_cache.dart';
 import 'package:xmu_hub/features/homework/homework_candidates.dart';
 import 'package:xmu_hub/features/homework/homework_models.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 
 void main() {
   final now = DateTime(2026, 10, 22, 12);

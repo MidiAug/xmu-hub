@@ -7,7 +7,7 @@ import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/platform/android_monitor_shell.dart';
-import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 
 const _verifiedKey = 'background_reminder_verified_v1';
 const _guidedKey = 'background_reminder_guided_v2';
@@ -15,7 +15,7 @@ const _pendingKey = 'background_reminder_pending_v1';
 
 /// Guidance is advisory; the detector has already started.
 Future<void> showBackgroundReminderSetup(BuildContext context) async {
-  if (!PlatformHooks.isAndroid) return;
+  if (!DeviceCapabilities.current().isAndroid) return;
   try {
     final prefs = await SharedPreferences.getInstance();
     final status = await AndroidMonitorShell.instance

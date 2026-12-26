@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_hub/core/storage/scoped_snapshot_store.dart';
+import 'package:xmu_hub/core/network/campus_failure.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:xmu_hub/features/academic/academic_access.dart';
@@ -31,8 +32,11 @@ class FinanceNotifier extends ScopedSwrNotifier<FinanceSnapshot> {
   CacheDomain get domain => CacheDomain.finance;
 
   @override
-  String formatError(Object error) =>
-      error is FormatException ? error.message : '财务缴费信息更新失败，请稍后重试';
+  String formatError(Object error) => error is CampusFailure
+      ? error.userMessage
+      : error is FormatException
+      ? error.message
+      : '财务缴费信息更新失败，请稍后重试';
 
   @override
   void onIdentityReset(BrowserIdentity next) {
@@ -52,13 +56,11 @@ class FinanceNotifier extends ScopedSwrNotifier<FinanceSnapshot> {
   Future<ScopedCacheHit<FinanceSnapshot>?> readCache(
     BrowserIdentity identity,
   ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(financeCacheKey(identity));
-    if (raw == null || raw.isEmpty) return null;
+    final map = await ScopedSnapshotStore.jsonObject(
+      financeCacheKey(identity),
+    ).read();
+    if (map == null) return null;
     try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map) return null;
-      final map = Map<String, dynamic>.from(decoded);
       final snapshotRaw = map['snapshot'];
       final stampRaw = map['fetchedAt'];
       if (snapshotRaw is! Map || stampRaw is! String) return null;
@@ -111,15 +113,16 @@ class FinanceNotifier extends ScopedSwrNotifier<FinanceSnapshot> {
     FinanceSnapshot value,
     DateTime fetchedAt,
   ) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!isCurrent(revision)) throw StateError('账号已切换');
-    await prefs.setString(
-      financeCacheKey(identity),
-      jsonEncode({
-        'snapshot': value.toJson(),
-        'fetchedAt': _successStamp(value, fetchedAt).toIso8601String(),
-      }),
-    );
+    final saved =
+        await ScopedSnapshotStore.jsonObject(financeCacheKey(identity)).write(
+          {
+            'snapshot': value.toJson(),
+            'fetchedAt': _successStamp(value, fetchedAt).toIso8601String(),
+          },
+          clearEpoch: ScopedSnapshotStore.captureWriteEpoch(),
+          isCurrent: () => isCurrent(revision),
+        );
+    if (!saved) throw StateError('缓存已失效');
   }
 
   DateTime _successStamp(FinanceSnapshot value, DateTime stamp) =>
@@ -143,7 +146,7 @@ class FinanceNotifier extends ScopedSwrNotifier<FinanceSnapshot> {
     );
     if (!isCurrent(revision)) throw StateError('账号已切换');
     if (access == null || access.username == null) {
-      throw const FormatException('请重新登录所选账号以连接财务缴费平台');
+      throw const CampusAuthExpiredFailure();
     }
     final client = _client ??= ref.read(financeClientFactoryProvider)();
     client.identityGuard = () async =>

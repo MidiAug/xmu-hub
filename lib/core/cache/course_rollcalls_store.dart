@@ -1,6 +1,4 @@
-import 'dart:convert';
-
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_hub/core/storage/scoped_snapshot_store.dart';
 import 'package:xmu_hub/core/academic/course_rollcall_record.dart';
 import 'package:xmu_hub/core/storage/json_disk_cache.dart';
 
@@ -142,32 +140,42 @@ abstract final class CourseRollcallsStore {
   static String suffix(int userId, String courseId) =>
       'rollcalls_${userId}_$courseId';
 
-  static Future<CourseRollcallsSnapshot?> read(
+  static ScopedSnapshotStore<CourseRollcallsSnapshot> _store(
     int userId,
     String courseId,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(JsonDiskCache.key(suffix(userId, courseId)));
-    if (raw == null || raw.isEmpty) return null;
-    try {
-      final map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+  ) => ScopedSnapshotStore(
+    JsonDiskCache.key(suffix(userId, courseId)),
+    decode: (json) {
+      final map = json as Map<String, dynamic>;
+      final records = map['records'];
+      if (map['courseId'] != courseId ||
+          records is! List ||
+          records.any((row) => row is! Map)) {
+        throw const FormatException('签到缓存不完整');
+      }
       return CourseRollcallsSnapshot.fromJson(map);
-    } catch (_) {
-      return null;
-    }
-  }
+    },
+    encode: (snap) => snap.toJson(),
+  );
 
-  static Future<void> write(int userId, CourseRollcallsSnapshot snap) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      JsonDiskCache.key(suffix(userId, snap.courseId)),
-      jsonEncode(snap.toJson()),
+  static Future<CourseRollcallsSnapshot?> read(int userId, String courseId) =>
+      _store(userId, courseId).read();
+
+  static Future<void> write(
+    int userId,
+    CourseRollcallsSnapshot snap, {
+    int? clearEpoch,
+  }) async {
+    await _store(userId, snap.courseId).write(
+      snap,
+      clearEpoch: clearEpoch ?? ScopedSnapshotStore.captureWriteEpoch(),
     );
   }
 
   /// Success path: update [lastSuccessfulFetch], clear error, replace records.
   static Future<CourseRollcallsSnapshot> writeSuccess({
     required int userId,
+    int? clearEpoch,
     required String courseId,
     required String courseTitle,
     required List<CourseRollcallRecord> records,
@@ -175,6 +183,7 @@ abstract final class CourseRollcallsStore {
     DateTime? at,
     DateTime? checkedThrough,
   }) async {
+    clearEpoch ??= ScopedSnapshotStore.captureWriteEpoch();
     final previous = await read(userId, courseId);
     final previousThrough =
         previous?.checkedThrough ?? previous?.lastSuccessfulFetch;
@@ -199,13 +208,14 @@ abstract final class CourseRollcallsStore {
       checkedThrough: checkedThrough ?? completedAt,
       observedTimes: evidence.take(128).toList(),
     );
-    await write(userId, snap);
+    await write(userId, snap, clearEpoch: clearEpoch);
     return snap;
   }
 
   /// Failure path: keep previous records; set error; do not touch lastSuccessfulFetch.
   static Future<CourseRollcallsSnapshot> writeFailure({
     required int userId,
+    int? clearEpoch,
     required String courseId,
     required String courseTitle,
     required Object error,
@@ -223,7 +233,7 @@ abstract final class CourseRollcallsStore {
                   : previous?.courseTitle,
               error: '$error',
             );
-    await write(userId, snap);
+    await write(userId, snap, clearEpoch: clearEpoch);
     return snap;
   }
 

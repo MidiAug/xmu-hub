@@ -1,17 +1,16 @@
-import 'dart:io';
+import 'dart:io' show File;
 
 import 'package:file_selector/file_selector.dart' as file_selector;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/app/app_settings_glyph.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
-import 'package:xmu_hub/platform/platform_hooks.dart';
 
 import 'agenda_ics_exporter.dart';
 import 'agenda_models.dart';
@@ -74,7 +73,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
         return;
       }
 
-      if (PlatformHooks.isDesktop) {
+      if (ref.read(deviceCapabilitiesProvider).isDesktop) {
         final location = await file_selector.getSaveLocation(
           suggestedName: filename,
           acceptedTypeGroups: const [
@@ -319,7 +318,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
 
   Widget _buildExportPanel(BuildContext context, List<AgendaItem> items) {
     final p = AppPalette.of(context);
-    final isDesktop = PlatformHooks.isDesktop;
+    final isDesktop = ref.read(deviceCapabilitiesProvider).isDesktop;
 
     return SettingsSection(
       header: '系统日历导出',
@@ -389,7 +388,7 @@ class _AgendaCountdownCard extends StatelessWidget {
       hero: true,
       blur: 0,
       opacity: 1,
-      cacheShadows: !kIsWeb && defaultTargetPlatform == TargetPlatform.windows,
+      cacheShadows: DeviceCapabilities.current().isWindows,
       padding: const EdgeInsets.all(AppSpace.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

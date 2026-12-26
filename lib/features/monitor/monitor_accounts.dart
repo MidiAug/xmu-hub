@@ -45,7 +45,7 @@ class _SelectedMonitorController extends MonitorController {
             .stopAsync(reason: reason),
     ];
     await Future.wait(stops);
-    if (PlatformHooks.isAndroid) {
+    if (_device.isAndroid) {
       await AndroidMonitorShell.instance.stopOngoing(reason: reason);
     }
   }

@@ -1,6 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
@@ -53,7 +53,7 @@ class AgendaNudgeBar extends ConsumerWidget {
       child: AppGlassSurface(
         blur: 0,
         opacity: 1,
-        cacheShadows: !kIsWeb && defaultTargetPlatform == TargetPlatform.windows,
+        cacheShadows: ref.watch(deviceCapabilitiesProvider).isWindows,
         borderRadius: radius,
         child: AppHoverSurface(
           outlined: false,

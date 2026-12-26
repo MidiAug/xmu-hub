@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 import 'package:xmu_hub/features/rollcall/session_prior.dart';
 
 CourseRollcallRecord _row({

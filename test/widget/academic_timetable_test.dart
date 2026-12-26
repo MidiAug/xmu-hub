@@ -28,7 +28,7 @@ import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/auth_models.dart';
 import 'package:xmu_hub/features/auth/auth_repository.dart';
 import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 import 'package:xmu_hub/features/schedule/courses_page.dart';
 import 'package:xmu_hub/features/schedule/timetable_grid_view.dart';
 

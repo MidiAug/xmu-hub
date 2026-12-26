@@ -12,7 +12,7 @@ import 'package:xmu_hub/features/campus/campus_summary.dart';
 import 'package:xmu_hub/features/campus/campus_context_panel.dart';
 import 'package:xmu_hub/features/schedule/courses_page.dart';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';
-import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -294,7 +294,8 @@ class _RollcallHubPageState extends ConsumerState<RollcallHubPage>
       }
     });
 
-    if (PlatformHooks.isDesktop && !AppDensity.isTouch(context)) {
+    if (ref.watch(deviceCapabilitiesProvider).isDesktop &&
+        !AppDensity.isTouch(context)) {
       final active =
           ShellTabScope.maybeOf(context)?.isActive(AppDestination.rollcall) ??
           true;

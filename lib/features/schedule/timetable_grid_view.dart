@@ -18,7 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 import 'package:xmu_hub/features/location/location_picker.dart';
 import 'package:xmu_hub/features/location/location_models.dart';
 import 'package:xmu_hub/features/schedule/timetable_grid.dart';

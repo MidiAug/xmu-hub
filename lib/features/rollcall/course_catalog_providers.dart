@@ -1,3 +1,4 @@
+import 'package:xmu_hub/core/storage/scoped_snapshot_store.dart';
 import 'package:xmu_hub/features/schedule/semester_preferences.dart';
 import 'dart:async';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';
@@ -140,6 +141,7 @@ class CourseCatalogNotifier extends AsyncNotifier<CourseCatalogSnapshot?> {
   }
 
   Future<CourseCatalogSnapshot> _fetchAndPersist(int userId, int revision) {
+    final clearEpoch = ScopedSnapshotStore.captureWriteEpoch();
     final existing = _inFlight;
     if (existing != null) return existing;
     final future = () async {
@@ -172,7 +174,7 @@ class CourseCatalogNotifier extends AsyncNotifier<CourseCatalogSnapshot?> {
       if (revision != _revision) return snap;
       final previous = await CourseCatalogStore.read(userId);
       if (revision != _revision) return snap;
-      await CourseCatalogStore.write(userId, snap);
+      await CourseCatalogStore.write(userId, snap, clearEpoch: clearEpoch);
       if (revision != _revision) return snap;
       final term = academic?.term;
       if (fetched.courses.any((c) => c.startDate != null) &&

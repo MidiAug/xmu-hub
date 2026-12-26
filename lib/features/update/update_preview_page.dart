@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/update/app_release.dart';
@@ -20,7 +21,7 @@ class UpdatePreviewPage extends StatefulWidget {
 
 class _UpdatePreviewPageState extends State<UpdatePreviewPage> {
   String _scenario = '有新版';
-  UpdateTarget _target = Platform.isAndroid
+  UpdateTarget _target = DeviceCapabilities.current().isAndroid
       ? UpdateTarget.android
       : UpdateTarget.windows;
   int _revision = 0;

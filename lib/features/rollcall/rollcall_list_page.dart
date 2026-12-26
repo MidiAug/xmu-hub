@@ -1,3 +1,4 @@
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/features/assist/assist_overview.dart';
 import 'package:xmu_hub/features/location/course_meeting.dart';
 import 'package:xmu_hub/features/location/course_radar_store.dart';
@@ -5,8 +6,6 @@ import 'package:xmu_hub/features/location/location_providers.dart';
 import 'package:xmu_hub/features/location/place_providers.dart';
 import 'package:xmu_hub/features/location/location_validation_store.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
-import 'package:xmu_hub/platform/platform_hooks.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
@@ -66,7 +65,9 @@ class RollcallListPage extends ConsumerWidget {
     final auth = ref.watch(authControllerProvider);
     final palette = AppPalette.of(context);
     final wide = MediaQuery.sizeOf(context).width >= AppLayout.shellBreakpoint;
-    final desktop = PlatformHooks.isDesktop && !AppDensity.isTouch(context);
+    final desktop =
+        ref.watch(deviceCapabilitiesProvider).isDesktop &&
+        !AppDensity.isTouch(context);
     final forAssist = assistUserId != null;
 
     if (!forAssist && !auth.isSignedIn) {
@@ -396,7 +397,10 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
     );
   }
 
-  bool get _desktop => PlatformHooks.isDesktop && !AppDensity.isTouch(context);
+  DeviceCapabilities get _device => ref.read(deviceCapabilitiesProvider);
+  bool get _desktop => _device.isDesktop && !AppDensity.isTouch(context);
+  bool get _isAndroidUi =>
+      _device.isAndroid || Theme.of(context).platform == TargetPlatform.android;
   bool _submitting = false;
   bool _openingRadar = false;
   (int?, int?, int)? _submittedFor;
@@ -483,8 +487,7 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
 
     switch (rollcallAction(
       widget.item,
-      directNumber:
-          _desktop || Theme.of(context).platform == TargetPlatform.android,
+      directNumber: _desktop || _isAndroidUi,
       numberFailed: _numberFailed,
       locationRejected: _radarLocationRejected,
     )) {
@@ -504,8 +507,7 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
       _openRadarPicker();
       return;
     }
-    if ((_desktop || Theme.of(context).platform == TargetPlatform.android) &&
-        item.isNumber) {
+    if ((_desktop || _isAndroidUi) && item.isNumber) {
       _manualNumberDialog();
       return;
     }
@@ -795,9 +797,7 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
     }
     if (code == null || code.isEmpty) {
       return Text(
-        (Theme.of(context).platform == TargetPlatform.android || _desktop) &&
-                !_answered &&
-                !item.isExpired
+        (_isAndroidUi || _desktop) && !_answered && !item.isExpired
             ? (err != null ? '获取签到码失败' : '无法获取签到码')
             : _answered || item.isExpired
             ? '暂无可用签到码'
@@ -819,9 +819,7 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
             : wide
             ? 32
             : 30,
-        fontFamily: _desktop && defaultTargetPlatform == TargetPlatform.windows
-            ? 'Segoe UI'
-            : null,
+        fontFamily: _desktop && _device.isWindows ? 'Segoe UI' : null,
         fontWeight: _desktop ? FontWeight.w700 : FontWeight.w600,
         letterSpacing: _desktop
             ? -.7
@@ -847,8 +845,7 @@ class _RollcallTileState extends ConsumerState<RollcallTaskCard> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(child: text),
-            if (!_desktop &&
-                Theme.of(context).platform != TargetPlatform.android) ...[
+            if (!_desktop && !_isAndroidUi) ...[
               const SizedBox(width: AppSpace.xs),
               Icon(Icons.copy_rounded, size: 15, color: palette.muted),
             ],

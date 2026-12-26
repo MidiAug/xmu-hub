@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
@@ -14,6 +14,9 @@ bool isWebPageUrl(Uri uri) =>
     const {'http', 'https'}.contains(uri.scheme) &&
     uri.host.isNotEmpty &&
     uri.userInfo.isEmpty;
+
+typedef CampusWebCookieReader =
+    Future<String?> Function(Uri origin, String name);
 
 class CampusWebPage extends ConsumerStatefulWidget {
   const CampusWebPage({
@@ -27,7 +30,8 @@ class CampusWebPage extends ConsumerStatefulWidget {
 
   /// A login-only consumer can finish before navigating to business content.
   /// Null means this URL is still part of authorization; true means connected.
-  final Future<bool?> Function(Uri, CookieManager)? completeAuthorization;
+  final Future<bool?> Function(Uri, CampusWebCookieReader)?
+  completeAuthorization;
   @override
   ConsumerState<CampusWebPage> createState() => _CampusWebPageState();
 }
@@ -48,10 +52,13 @@ class _CampusWebPageState extends ConsumerState<CampusWebPage> {
     if (complete == null || _checkingAuthorization || !_current) return false;
     _checkingAuthorization = true;
     try {
-      final done = await complete(
-        uri,
-        CookieManager.instance(webViewEnvironment: _environment),
-      );
+      final done = await complete(uri, (origin, name) async {
+        if (!_current) return null;
+        final cookie = await CookieManager.instance(
+          webViewEnvironment: _environment,
+        ).getCookie(url: WebUri(origin.toString()), name: name);
+        return _current ? cookie?.value : null;
+      });
       if (done == true && mounted && _current) {
         Navigator.of(context).pop(true);
         return true;
@@ -70,10 +77,6 @@ class _CampusWebPageState extends ConsumerState<CampusWebPage> {
   @override
   void initState() {
     super.initState();
-    // Plugin debug callbacks include full redirect URLs, which can contain CAS
-    // tickets. Browser diagnostics must not print those URLs or JS console data.
-    PlatformInAppWebViewController.debugLoggingSettings.enabled = false;
-    PlatformWebViewEnvironment.debugLoggingSettings.enabled = false;
     _identity = ref.read(browserIdentityProvider);
     _title = widget.title;
     unawaited(_prepare());
@@ -89,16 +92,8 @@ class _CampusWebPageState extends ConsumerState<CampusWebPage> {
       if (!isWebPageUrl(widget.url)) {
         throw const FormatException('Invalid website URL');
       }
-      if (Platform.isWindows) {
-        final environment = await ref.read(
-          browserEnvironmentProvider(browserProfileName(_identity)).future,
-        );
-        if (!_current) return;
-        _environment = environment;
-      } else {
-        await ensureNonWindowsWebViewIsolation(_identity);
-        if (!_current) return;
-      }
+      _environment = await prepareBrowserEnvironment(ref, _identity);
+      if (!_current) return;
       final cookies = await ref.read(idsBrowserCookiesProvider.future);
       if (!_current) return;
       final manager = CookieManager.instance(webViewEnvironment: _environment);
@@ -286,7 +281,9 @@ class _CampusWebPageState extends ConsumerState<CampusWebPage> {
                           if (_ready) {
                             unawaited(_controller?.reload());
                           } else {
-                            if (Platform.isWindows) {
+                            if (ref
+                                .read(deviceCapabilitiesProvider)
+                                .isWindows) {
                               ref.invalidate(
                                 browserEnvironmentProvider(
                                   browserProfileName(_identity),

@@ -6,7 +6,7 @@ import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/platform/desktop_shell.dart';
 import 'package:xmu_hub/platform/desktop_notifications.dart';
-import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 
 class DesktopNotificationSettingsPage extends StatefulWidget {
   const DesktopNotificationSettingsPage({super.key, this.notifications});
@@ -50,6 +50,7 @@ class _DesktopNotificationSettingsPageState
 
   @override
   Widget build(BuildContext context) {
+    final device = DeviceCapabilities.current();
     final shell = DesktopShell.instance;
     final p = AppPalette.of(context);
     final notifications = _notifications;
@@ -127,11 +128,11 @@ class _DesktopNotificationSettingsPageState
                     if (_showHelp)
                       SettingsRow(
                         leading: const Icon(AppIcons.settings),
-                        title: PlatformHooks.isWindows
+                        title: device.isWindows
                             ? '检查 Windows 通知设置'
                             : '检查系统通知设置',
                         subtitle: '允许鹭汐发送通知，并检查勿扰模式；修改后重新发送测试。',
-                        onTap: PlatformHooks.isWindows ? _openSettings : null,
+                        onTap: device.isWindows ? _openSettings : null,
                       ),
                   ],
                 ),
@@ -147,7 +148,7 @@ class _DesktopNotificationSettingsPageState
                         style: AppTypography.body.copyWith(color: p.muted),
                       ),
                     ),
-                    if (PlatformHooks.isWindows)
+                    if (device.isWindows)
                       SettingsRow(
                         title: 'Windows 通知设置',
                         trailing: Icon(

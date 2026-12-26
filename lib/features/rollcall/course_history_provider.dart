@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/core/storage/scoped_snapshot_store.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:xmu_hub/core/cache/course_rollcalls_store.dart';
@@ -227,6 +228,7 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
     Set<String> handled,
     Set<String> coveredCourses,
   ) async {
+    final clearEpoch = ScopedSnapshotStore.captureWriteEpoch();
     // Page appearance can race build's disk load. Decide cold/incremental only
     // after the persisted snapshots have been loaded.
     final revision = _revision;
@@ -333,7 +335,13 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
             currentCourseTitle: c.courseTitle,
           );
         }
-        final ok = await _fetchOne(uid, c.courseId, c.courseTitle, revision);
+        final ok = await _fetchOne(
+          uid,
+          c.courseId,
+          c.courseTitle,
+          revision,
+          clearEpoch,
+        );
         if (ok) {
           succeeded++;
         } else {
@@ -379,6 +387,7 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
     String courseId,
     String title,
     int revision,
+    int clearEpoch,
   ) async {
     final checkedThrough = ref.read(courseHistoryClockProvider)();
     _lastCourseAttempts[courseId] = checkedThrough;
@@ -410,6 +419,7 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
       if (revision != _revision) return false;
       final truncated = data.length >= 100;
       final snap = await CourseRollcallsStore.writeSuccess(
+        clearEpoch: clearEpoch,
         userId: userId,
         courseId: courseId,
         courseTitle: title.isNotEmpty ? title : (previous?.courseTitle ?? ''),
@@ -437,6 +447,7 @@ class CourseHistoryNotifier extends AsyncNotifier<List<CourseRollcallRecord>> {
         ref.read(_seenProvider.notifier).state = {...pending, courseId};
       }
       final snap = await CourseRollcallsStore.writeFailure(
+        clearEpoch: clearEpoch,
         userId: userId,
         courseId: courseId,
         courseTitle: title,

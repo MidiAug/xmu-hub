@@ -13,7 +13,7 @@ import 'package:xmu_hub/features/monitor/detection_window_provider.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_providers.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_repository.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 
 class _FakeAuthRepo extends Fake implements AuthRepository {}
 

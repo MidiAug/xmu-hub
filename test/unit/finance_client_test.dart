@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_hub/core/network/campus_failure.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/features/academic/academic_access.dart';
@@ -607,26 +608,14 @@ void main() {
 
       await expectLater(
         client.fetchSnapshot(),
-        throwsA(
-          isA<FormatException>().having(
-            (e) => e.message,
-            'message',
-            '财务缴费会话已过期，请刷新重试',
-          ),
-        ),
+        throwsA(isA<CampusAuthExpiredFailure>()),
       );
 
       // Connection state must have been reset; calling fetchSnapshot again fails before wire dispatch.
       final callsAfterBounce = adapter.requestedUris.length;
       await expectLater(
         client.fetchSnapshot(),
-        throwsA(
-          isA<FormatException>().having(
-            (e) => e.message,
-            'message',
-            '尚未连接财务缴费平台',
-          ),
-        ),
+        throwsA(isA<CampusAuthExpiredFailure>()),
       );
       expect(adapter.requestedUris.length, callsAfterBounce);
 
@@ -668,13 +657,7 @@ void main() {
       await client.connect(username: '20260000000001');
       await expectLater(
         client.fetchSnapshot(),
-        throwsA(
-          isA<FormatException>().having(
-            (e) => e.message,
-            'message',
-            '财务缴费会话已过期，请刷新重试',
-          ),
-        ),
+        throwsA(isA<CampusAuthExpiredFailure>()),
       );
     });
 

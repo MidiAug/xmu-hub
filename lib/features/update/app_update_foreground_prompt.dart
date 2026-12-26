@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/app/app_toast.dart';
@@ -10,7 +11,6 @@ import 'package:xmu_hub/features/monitor/monitor_controller.dart';
 import 'package:xmu_hub/features/update/app_release.dart';
 import 'package:xmu_hub/features/update/app_update_controller.dart';
 import 'package:xmu_hub/platform/app_update_installer.dart';
-import 'package:xmu_hub/platform/platform_hooks.dart';
 
 /// Download completion never opens a modal: only a later foreground transition.
 class AppUpdateForegroundPrompt extends ConsumerStatefulWidget {
@@ -37,17 +37,20 @@ class _AppUpdateForegroundPromptState
     with WidgetsBindingObserver, WindowListener {
   bool _foreground = true, _presenting = false;
   String? _shownVersion;
+  late final bool _windows;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (PlatformHooks.isWindows) windowManager.addListener(this);
+    _windows = ref.read(deviceCapabilitiesProvider).isWindows;
+    if (_windows) windowManager.addListener(this);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (PlatformHooks.isWindows) windowManager.removeListener(this);
+    if (_windows) windowManager.removeListener(this);
     super.dispose();
   }
 

@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/app/app_service_symbol.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
@@ -48,7 +48,7 @@ class StudyResourceCard extends StatelessWidget {
     return AppGlassSurface(
       blur: 0,
       opacity: 1,
-      cacheShadows: !kIsWeb && defaultTargetPlatform == TargetPlatform.windows,
+      cacheShadows: DeviceCapabilities.current().isWindows,
       borderRadius: radius,
       child: AppHoverSurface(
         outlined: false,

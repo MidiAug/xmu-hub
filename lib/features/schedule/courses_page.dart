@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/desktop/desktop_page.dart';
-import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/app/destinations.dart';
 import 'package:xmu_hub/app/shell_tab_scope.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
@@ -130,7 +130,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage>
       ),
     );
     final desktopTab =
-        PlatformHooks.isDesktop &&
+        ref.watch(deviceCapabilitiesProvider).isDesktop &&
         !AppMobileUi.useTouchChrome(context) &&
         widget.accountName == null &&
         !Navigator.of(context).canPop();

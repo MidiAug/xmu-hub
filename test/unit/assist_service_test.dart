@@ -15,6 +15,20 @@ import 'package:xmu_hub/core/session/session_key.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
 import 'package:xmu_hub/features/academic/academic_session.dart';
 
+class _RosterFailureStore extends SecureStore {
+  _RosterFailureStore() : super.memory();
+  bool fail = false;
+
+  @override
+  Future<void> write(String key, String value) async {
+    await super.write(key, value);
+    if (fail && key == AssistIdentityStore.rosterKey) {
+      fail = false;
+      throw StateError('roster write interrupted');
+    }
+  }
+}
+
 class _PausedAcademicStore extends SecureStore {
   _PausedAcademicStore() : super.memory();
 
@@ -94,10 +108,7 @@ void main() {
       await store.write(AssistIdentityStore.rosterKey, '{corrupt-json');
       final roster = AssistIdentityStore(store);
       expect(await roster.list(), isEmpty);
-      expect(
-        await store.read(AssistIdentityStore.rosterKey),
-        '{corrupt-json',
-      );
+      expect(await store.read(AssistIdentityStore.rosterKey), '{corrupt-json');
     });
 
     test(
@@ -140,21 +151,18 @@ void main() {
     late AssistService service;
 
     setUp(() async {
-      store = SecureStore.memory();
+      store = _RosterFailureStore();
       registry = SessionClientRegistry(
         store: store,
-        createClient: ({
-          required store,
-          required sessionKey,
-          required rateLimiter,
-        }) {
-          return TronHttpClient(
-            store: store,
-            sessionKey: sessionKey,
-            rateLimiter: rateLimiter,
-            cookieJar: CookieJar(),
-          );
-        },
+        createClient:
+            ({required store, required sessionKey, required rateLimiter}) {
+              return TronHttpClient(
+                store: store,
+                sessionKey: sessionKey,
+                rateLimiter: rateLimiter,
+                cookieJar: CookieJar(),
+              );
+            },
       );
       service = AssistService(
         store: store,
@@ -180,9 +188,7 @@ void main() {
             ];
           }
           if (sid == '2002') {
-            return const [
-              AssistSharedCourse(id: '501', title: '高等数学A'),
-            ];
+            return const [AssistSharedCourse(id: '501', title: '高等数学A')];
           }
           return const [];
         },
@@ -199,20 +205,18 @@ void main() {
             }
           }
           if (sid == null) throw AssistException('会话无效');
-          return AssistProfileSnapshot(
-            id: int.parse(sid),
-            name: '导入用户$sid',
-          );
+          return AssistProfileSnapshot(id: int.parse(sid), name: '导入用户$sid');
         },
-        accountLogin: ({
-          required username,
-          required password,
-          required targetClient,
-        }) async {
-          await targetClient.init();
-          await targetClient.importCookieHeader('session=2002');
-          return const AssistProfileSnapshot(id: 2002, name: '账密用户');
-        },
+        accountLogin:
+            ({
+              required username,
+              required password,
+              required targetClient,
+            }) async {
+              await targetClient.init();
+              await targetClient.importCookieHeader('session=2002');
+              return const AssistProfileSnapshot(id: 2002, name: '账密用户');
+            },
       );
     });
 
@@ -277,10 +281,146 @@ void main() {
       );
     });
 
+    test(
+      'failed roster publication restores previous cookies, credentials and row',
+      () async {
+        final key = SessionKey.assist(2002);
+        final client = registry.forKey(key);
+        await client.importCookieHeader('session=old');
+        final before = await client.exportCookiesJson();
+        await store.write(accountCredKey(2002), 'previous');
+        await AssistIdentityStore(store).upsert(
+          const AssistIdentity(
+            userId: 2002,
+            displayName: 'Previous',
+            kind: AssistCredentialKind.account,
+          ),
+        );
+        final row = await store.read(AssistIdentityStore.rosterKey);
+        (store as _RosterFailureStore).fail = true;
+        await expectLater(
+          service.importPlainAccount(username: 'demo', password: 'fixture'),
+          throwsStateError,
+        );
+        expect(await client.exportCookiesJson(), before);
+        expect(await store.read(key.secureCookieKey), before);
+        expect(await store.read(accountCredKey(2002)), 'previous');
+        expect(await store.read(AssistIdentityStore.rosterKey), row);
+      },
+    );
+
+    for (final kind in AssistExportKind.values) {
+      test(
+        'rejects mismatched ${kind.name} package without publication',
+        () async {
+          final client = registry.forKey(SessionKey.assist(42));
+          await client.importCookieHeader('session=42');
+          final before = await client.exportCookiesJson();
+          final revision = client.sessionRevision;
+          await store.write(accountCredKey(42), 'original');
+          await AssistIdentityStore(store).upsert(
+            const AssistIdentity(
+              userId: 42,
+              displayName: 'Original',
+              kind: AssistCredentialKind.account,
+            ),
+          );
+          final roster = await store.read(AssistIdentityStore.rosterKey);
+          await registry.owner().importCookieHeader('session=2002');
+          final token = await service.exportOwnerPackage(
+            kind: kind,
+            profileId: 42,
+            profileName: 'Other',
+            deviceId: 'd',
+            username: 'demo',
+            password: 'fixture',
+          );
+          await expectLater(
+            service.importToken(token),
+            throwsA(isA<AssistException>()),
+          );
+          expect(client.sessionRevision, revision);
+          expect(await client.exportCookiesJson(), before);
+          expect(await store.read(accountCredKey(42)), 'original');
+          expect(await store.read(AssistIdentityStore.rosterKey), roster);
+          expect(
+            await store.read(SessionKey.assist(2002).secureCookieKey),
+            isNull,
+          );
+          expect(await store.read(accountCredKey(2002)), isNull);
+        },
+      );
+    }
+
+    test(
+      'plain login rejects persisted owner even without an explicit owner id',
+      () async {
+        await store.write(SecureStore.keyUserId, '2002');
+        await expectLater(
+          service.importPlainAccount(username: 'demo', password: 'fixture'),
+          throwsA(isA<AssistException>()),
+        );
+        expect(
+          await store.read(SessionKey.assist(2002).secureCookieKey),
+          isNull,
+        );
+        expect(await store.read(accountCredKey(2002)), isNull);
+        expect(await service.listIdentities(), isEmpty);
+      },
+    );
+
+    for (final (pauseOwner, readd) in [
+      (false, false),
+      (false, true),
+      (true, false),
+    ]) {
+      test(
+        'remove during course sync discards stale courses (owner=$pauseOwner, readd=$readd)',
+        () async {
+          final roster = AssistIdentityStore(store);
+          const identity = AssistIdentity(
+            userId: 42,
+            displayName: 'Original',
+            kind: AssistCredentialKind.session,
+            deviceId: 'stable',
+          );
+          await roster.upsert(identity);
+          final entered = Completer<void>();
+          final release = Completer<void>();
+          final syncing = AssistService(
+            store: store,
+            registry: registry,
+            probeProfile: (_) async =>
+                const AssistProfileSnapshot(id: 42, name: 'Original'),
+            courseCatalog: (client) async {
+              if (identical(client, registry.owner()) == pauseOwner) {
+                entered.complete();
+                await release.future;
+              }
+              return const [AssistSharedCourse(id: 'old')];
+            },
+          );
+          final pending = syncing.syncSharedCourses(42);
+          await entered.future;
+          await syncing.removeIdentity(42);
+          if (readd) await roster.upsert(identity.copyWith(displayName: 'New'));
+          release.complete();
+          await pending;
+          final rows = await roster.list();
+          if (readd) {
+            expect(rows.single.displayName, 'New');
+            expect(rows.single.sharedCoursesSyncedAt, isNull);
+          } else {
+            expect(rows, isEmpty);
+          }
+        },
+      );
+    }
+
     test('export account package and import stores creds', () async {
       final sealed = await service.exportOwnerPackage(
         kind: AssistExportKind.account,
-        profileId: 1,
+        profileId: 2002,
         profileName: '本人',
         deviceId: 'acc-dev',
         username: '318xxx',
@@ -290,10 +430,7 @@ void main() {
       expect(identity.userId, 2002);
       expect(identity.kind, AssistCredentialKind.account);
       expect(identity.deviceId, 'acc-dev');
-      expect(
-        await store.read(accountCredKey(2002)),
-        isNotNull,
-      );
+      expect(await store.read(accountCredKey(2002)), isNotNull);
     });
 
     test('import plain account without deviceId mints a stable uuid', () async {

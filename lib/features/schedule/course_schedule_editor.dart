@@ -15,8 +15,8 @@ import 'package:xmu_hub/features/location/location_models.dart';
 import 'package:xmu_hub/features/location/location_picker.dart';
 import 'package:xmu_hub/features/location/location_providers.dart';
 import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
-import 'package:xmu_hub/features/schedule/course_period_clock.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
+import 'package:xmu_hub/core/academic/course_period_clock.dart';
 import 'package:xmu_hub/features/schedule/schedule_status_chip.dart';
 
 class CourseSchedulesPage extends ConsumerWidget {

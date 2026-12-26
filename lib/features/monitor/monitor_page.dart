@@ -13,7 +13,7 @@ import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import 'package:xmu_hub/features/monitor/detection_window_setting.dart';
 import 'package:xmu_hub/features/settings/notification_settings_page.dart';
 import 'package:xmu_hub/features/settings/desktop_notification_settings_page.dart';
-import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 
 class MonitorSettingsPage extends ConsumerStatefulWidget {
   const MonitorSettingsPage({super.key});
@@ -47,11 +47,8 @@ class _MonitorSettingsPageState extends ConsumerState<MonitorSettingsPage> {
           : AppDensity.desktopRowPadH,
       vertical: AppDensity.isTouch(context) ? 12 : AppSpace.sm,
     );
-    final desktop = {
-      TargetPlatform.windows,
-      TargetPlatform.macOS,
-      TargetPlatform.linux,
-    }.contains(Theme.of(context).platform);
+    final device = ref.watch(deviceCapabilitiesProvider);
+    final desktop = device.isDesktop;
     final ownerId = ref.watch(authControllerProvider).profile?.id ?? 0;
     final scope = ref.watch(selectedRollcallAccountProvider);
 
@@ -210,13 +207,13 @@ class _MonitorSettingsPageState extends ConsumerState<MonitorSettingsPage> {
                     onChanged: ready ? ctrl.setAttendanceIntervalSeconds : null,
                   ),
                 ),
-                if (PlatformHooks.isAndroid || PlatformHooks.isDesktop)
+                if (device.supportsForegroundMonitor)
                   SettingsRow(
                     title: '提醒与后台运行',
                     trailing: Icon(AppIcons.right, color: p.muted, size: 15),
                     onTap: () => AppPageRoutes.push(
                       context,
-                      PlatformHooks.isAndroid
+                      device.isAndroid
                           ? const NotificationSettingsPage()
                           : const DesktopNotificationSettingsPage(),
                     ),

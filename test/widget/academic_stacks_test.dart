@@ -9,9 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';
-import 'package:xmu_hub/features/schedule/course_period_clock.dart';
+import 'package:xmu_hub/core/academic/course_period_clock.dart';
 import 'package:xmu_hub/features/schedule/timetable_grid_view.dart';
 import '../fixtures/preview_fonts.dart';
 

@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
-import 'package:xmu_hub/features/auth/ids_auth.dart';
+import 'package:xmu_hub/core/network/ids_auth_protocol.dart';
 import 'package:xmu_hub/features/academic/academic_session.dart';
 import 'package:xmu_hub/features/schedule/academic_timetable_reader.dart';
 import 'package:xmu_hub/features/schedule/academic_sync.dart';

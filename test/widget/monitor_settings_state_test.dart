@@ -1,3 +1,4 @@
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/core/config/app_capabilities.dart';
 import '../fixtures/desktop_ui_capture.dart';
 import 'package:xmu_hub/features/monitor/detection_window_provider.dart';
@@ -225,6 +226,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          deviceCapabilitiesProvider.overrideWithValue(
+            const DeviceCapabilities(DevicePlatform.android),
+          ),
           appCapabilitiesProvider.overrideWithValue(
             const AppCapabilities.internalFull(),
           ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:xmu_hub/core/config/app_capabilities.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
@@ -69,7 +68,7 @@ class _LecturesPageState extends ConsumerState<LecturesPage>
       CampusWebPage(
         title: '连接讲座账号',
         url: LectureClient.authorizationEntry,
-        completeAuthorization: (uri, manager) async {
+        completeAuthorization: (uri, readCookie) async {
           if (uri.host != LectureClient.origin.host ||
               !uri.path.startsWith('/mob')) {
             return null;
@@ -77,14 +76,11 @@ class _LecturesPageState extends ConsumerState<LecturesPage>
           if (ref.read(browserIdentityProvider) != identity) {
             throw StateError('账号已切换');
           }
-          final cookie = await manager.getCookie(
-            url: WebUri(LectureClient.origin.toString()),
-            name: 'deviceKey',
-          );
+          final cookie = await readCookie(LectureClient.origin, 'deviceKey');
           if (cookie == null) throw const LectureLoginRequired();
           await ref
               .read(lectureProvider.notifier)
-              .acceptAuthorization(cookie.value);
+              .acceptAuthorization(cookie);
           return true;
         },
       ),

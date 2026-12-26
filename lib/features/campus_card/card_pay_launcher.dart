@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -36,15 +35,16 @@ Future<CardPayLaunchResult> launchAlipayCashier(
   // 实测（2026-11-25，HyperOS）：收银台 https 地址只会落到系统浏览器，
   // 真正把支付宝拉到前台的是 `alipays://platformapi/startapp?...&url=`，
   // 因此 Android 上先试 scheme，再退回收银台地址。
+  final device = DeviceCapabilities.current();
   final app = instruction.alipayAppUri;
-  if (Platform.isAndroid && app != null && await _open(app)) {
+  if (device.isAndroid && app != null && await _open(app)) {
     return CardPayLaunchResult.app;
   }
   final cashier = instruction.alipayCashier;
   if (cashier != null && await _open(cashier)) {
     return CardPayLaunchResult.cashier;
   }
-  if (!Platform.isAndroid && app != null && await _open(app)) {
+  if (!device.isAndroid && app != null && await _open(app)) {
     return CardPayLaunchResult.app;
   }
   return CardPayLaunchResult.failed;

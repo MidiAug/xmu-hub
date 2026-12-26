@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/core/storage/scoped_snapshot_store.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/course_rollcalls_store.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_repository_providers.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 import 'package:xmu_hub/features/rollcall/session_prior.dart';
 
 /// UI model for the session-prior panel under an active rollcall card.
@@ -104,6 +105,7 @@ Future<List<CourseRollcallRecord>> _fetchCourseRollcallsCached({
   int? assistUserId,
 }) async {
   final principalId = ref.read(authControllerProvider).profile?.id;
+  final clearEpoch = ScopedSnapshotStore.captureWriteEpoch();
   final existing = await CourseRollcallsStore.read(studentId, courseId);
   if (existing != null &&
       existing.isFresh(CachePolicy.enterSwrFreshFor) &&
@@ -127,6 +129,7 @@ Future<List<CourseRollcallRecord>> _fetchCourseRollcallsCached({
       return data;
     }
     await CourseRollcallsStore.writeSuccess(
+      clearEpoch: clearEpoch,
       userId: studentId,
       courseId: courseId,
       courseTitle: courseTitle,

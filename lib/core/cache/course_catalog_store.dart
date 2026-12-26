@@ -1,6 +1,4 @@
-import 'dart:convert';
-
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_hub/core/storage/scoped_snapshot_store.dart';
 import 'package:xmu_hub/core/academic/session_block.dart';
 import 'package:xmu_hub/core/cache/course_schedule_store.dart';
 import 'package:xmu_hub/core/storage/json_disk_cache.dart';
@@ -307,27 +305,26 @@ class CourseCatalogSnapshot {
 abstract final class CourseCatalogStore {
   static String suffix(int userId) => 'course_catalog_$userId';
 
-  static Future<CourseCatalogSnapshot?> read(int userId) async {
-    final prefs = await SharedPreferences.getInstance();
-    try {
-      final raw = prefs.getString(JsonDiskCache.key(suffix(userId)));
-      if (raw == null || raw.isEmpty) return null;
-      return CourseCatalogSnapshot.fromJson(
-        Map<String, dynamic>.from(jsonDecode(raw) as Map),
+  static ScopedSnapshotStore<CourseCatalogSnapshot> _store(int userId) =>
+      ScopedSnapshotStore(
+        JsonDiskCache.key(suffix(userId)),
+        decode: (json) =>
+            CourseCatalogSnapshot.fromJson(json as Map<String, dynamic>),
+        encode: (snap) => snap.toJson(),
       );
-    } catch (_) {
-      return null;
-    }
-  }
 
-  static Future<void> write(int userId, CourseCatalogSnapshot snap) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.setString(
-      JsonDiskCache.key(suffix(userId)),
-      jsonEncode(snap.toJson()),
-    )) {
-      throw StateError('Cannot persist course catalog');
-    }
+  static Future<CourseCatalogSnapshot?> read(int userId) =>
+      _store(userId).read();
+
+  static Future<void> write(
+    int userId,
+    CourseCatalogSnapshot snap, {
+    int? clearEpoch,
+  }) async {
+    await _store(userId).write(
+      snap,
+      clearEpoch: clearEpoch ?? ScopedSnapshotStore.captureWriteEpoch(),
+    );
   }
 }
 

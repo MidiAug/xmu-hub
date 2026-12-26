@@ -1,10 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 
@@ -60,15 +60,8 @@ class AnnouncementController extends StateNotifier<AnnouncementState> {
 
   final Ref _ref;
 
-  String get _currentPlatform {
-    if (kIsWeb) return 'web';
-    if (Platform.isWindows) return 'windows';
-    if (Platform.isAndroid) return 'android';
-    if (Platform.isIOS) return 'ios';
-    if (Platform.isMacOS) return 'macos';
-    if (Platform.isLinux) return 'linux';
-    return 'unknown';
-  }
+  String get _currentPlatform =>
+      _ref.read(deviceCapabilitiesProvider).platform.name;
 
   Future<AppAnnouncement?>? _inFlight;
 

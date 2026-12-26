@@ -2,6 +2,8 @@ import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:xmu_hub/core/network/campus_cas_client.dart';
+import 'package:xmu_hub/core/network/campus_cas_session.dart';
+import 'package:xmu_hub/core/network/campus_failure.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
 import 'student_affairs_models.dart';
@@ -211,15 +213,9 @@ class StudentAffairsClient {
   final jar = CookieJar();
   Future<bool> Function()? identityGuard;
 
-  String? _username;
-  bool _authenticated = false;
-  Future<void>? _connecting;
-
-  Future<void> _guard() async {
-    if (identityGuard != null && !await identityGuard!()) {
-      throw AccountSwitchedException();
-    }
-  }
+  late final _session = CampusCasSession(
+    identityGuard: () async => await identityGuard?.call() ?? true,
+  );
 
   Future<Response<dynamic>> _hop(
     String method,
@@ -232,7 +228,7 @@ class StudentAffairsClient {
       throw const FormatException('学工平台登录地址异常');
     }
     final result = await limiter.schedule(() async {
-      await _guard();
+      await _session.guard();
       return dio.requestUri<dynamic>(
         uri,
         data: data,
@@ -241,7 +237,7 @@ class StudentAffairsClient {
           contentType: contentType,
           responseType: ResponseType.plain,
           followRedirects: false,
-          validateStatus: (s) => s != null && s < 500,
+          validateStatus: (s) => s != null && s < 400,
           headers: {
             'User-Agent': TronEndpoints.userAgent,
             'Accept': 'application/json, text/plain, */*',
@@ -250,7 +246,7 @@ class StudentAffairsClient {
         ),
       );
     });
-    await _guard();
+    await _session.guard();
     return result;
   }
 
@@ -259,27 +255,22 @@ class StudentAffairsClient {
     String? password,
     CookieJar? sso,
   }) {
-    if (_username != null && _username != username) {
-      throw const FormatException('学工会话与所选账号不一致');
-    }
-    return _connecting ??= _connect(
-      username,
-      password,
-      sso,
-    ).whenComplete(() => _connecting = null);
+    return _session.connect(
+      username: username,
+      login: () => _connect(username, password, sso),
+      renew: () => _renew(username),
+    );
   }
+
+  // Silent renewal uses the account's SSO pool without retaining a password.
+  Future<void> _renew(String username) => _connect(username, null, null);
 
   Future<void> _connect(
     String username,
     String? password,
     CookieJar? sso,
   ) async {
-    if (_authenticated) return;
-    await CampusSsoCookiePool.seedFromSso(
-      jar,
-      username: username,
-      sso: sso,
-    );
+    await CampusSsoCookiePool.seedFromSso(jar, username: username, sso: sso);
     await runCampusCasRedirectLoop(
       initialUri: CampusSsoCookiePool.idsLoginUri.replace(
         queryParameters: {'service': casLoginUrl.toString()},
@@ -292,7 +283,9 @@ class StudentAffairsClient {
           ? next.replace(scheme: 'https')
           : next,
       tooManyRedirectsMessage: '学工平台登录跳转过多',
-      onLoginRequired: () => const FormatException('请重新登录所选账号以连接学工平台'),
+      onLoginRequired: () => const CampusAuthExpiredFailure(),
+      onAuthError: CampusCasSession.authError,
+      onResponse: CampusCasSession.checkChallenge,
       onNonRedirect: (uri, response, _) {
         if (uri.host == origin.host &&
             response.statusCode == 200 &&
@@ -302,8 +295,7 @@ class StudentAffairsClient {
         throw const FormatException('学工平台登录未完成，请更新后重试');
       },
     );
-    _authenticated = true;
-    _username = username;
+    await _session.guard();
     await CampusSsoCookiePool.captureFromJar(jar, username: username);
   }
 
@@ -312,8 +304,8 @@ class StudentAffairsClient {
     String rawText,
   ) {
     final lowerText = rawText.toLowerCase();
-    final contentType = (response.headers.value(Headers.contentTypeHeader) ?? '')
-        .toLowerCase();
+    final contentType =
+        (response.headers.value(Headers.contentTypeHeader) ?? '').toLowerCase();
     final trimmed = rawText.trimLeft();
     final isHtml =
         contentType.contains('text/html') ||
@@ -328,36 +320,33 @@ class StudentAffairsClient {
         rawText.contains('统一身份认证');
   }
 
-  Future<Object?> _getJson(String path, {Map<String, String>? query}) async {
+  Future<T> _getJson<T>(
+    String path,
+    T Function(Object?) parse, {
+    Map<String, String>? query,
+  }) => _session.read(() async {
     final uri = origin.resolve(path).replace(queryParameters: query);
     final response = await _hop('GET', uri);
-    if (response.statusCode == 401 || response.statusCode == 403) {
-      _authenticated = false;
-      throw const FormatException('学工会话已过期，请刷新重试');
-    }
     if ({301, 302, 303, 307, 308}.contains(response.statusCode)) {
-      _authenticated = false;
-      throw const FormatException('学工会话已过期，请刷新重试');
+      throw const CampusAuthExpiredFailure();
     }
     if (response.statusCode != 200) {
       throw const FormatException('学工平台暂时不可用');
     }
     final rawText = response.data is String ? response.data as String : '';
     if (_looksLikeLoginBounce(response, rawText)) {
-      _authenticated = false;
-      throw const FormatException('学工会话已过期，请刷新重试');
+      throw const CampusAuthExpiredFailure();
     }
-    return response.data;
-  }
+    return parse(response.data);
+  });
 
   Future<({List<XmuxgProcessInstance> items, int total})>
   fetchApplicationsPage({int page = 1, int size = 20}) async {
     if (page < 1 || size < 1) throw ArgumentError('Invalid page or size');
-    return parseXmuxgProcesses(
-      await _getJson(
-        '/table-data/processEngine/myProcessInstances',
-        query: {'page': '$page', 'size': '$size'},
-      ),
+    return _getJson(
+      '/table-data/processEngine/myProcessInstances',
+      parseXmuxgProcesses,
+      query: {'page': '$page', 'size': '$size'},
     );
   }
 
@@ -366,11 +355,10 @@ class StudentAffairsClient {
     int size = 20,
   }) async {
     if (page < 1 || size < 1) throw ArgumentError('Invalid page or size');
-    return parseXmuxgTodos(
-      await _getJson(
-        '/api/processEngine/tasks/todo/transfer/page',
-        query: {'page': '$page', 'size': '$size'},
-      ),
+    return _getJson(
+      '/api/processEngine/tasks/todo/transfer/page',
+      parseXmuxgTodos,
+      query: {'page': '$page', 'size': '$size'},
     );
   }
 
@@ -416,8 +404,7 @@ class StudentAffairsClient {
       }(),
       () async {
         try {
-          final raw = await _getJson('/api/currentUser/menus');
-          menus = parseXmuxgMenus(raw);
+          menus = await _getJson('/api/currentUser/menus', parseXmuxgMenus);
           sectionSuccess['menus'] = true;
           succeeded += 1;
         } on StateError {
@@ -455,16 +442,16 @@ class StudentAffairsClient {
   }) async {
     for (final appId in appIds) {
       try {
-        final bizRaw = await _getJson(
+        final bid = await _getJson(
           '/api/app/$appId/business/now',
+          parseXmuxgBusinessId,
           query: const {'getFirst': 'true'},
         );
-        final bid = parseXmuxgBusinessId(bizRaw);
         if (bid == null) continue;
-        final formRaw = await _getJson(
+        final dorm = await _getJson(
           '/api/formEngine/business/$bid/myFormInstance',
+          parseXmuxgDormInfo,
         );
-        final dorm = parseXmuxgDormInfo(formRaw);
         if (dorm != null) return dorm;
       } on StateError {
         rethrow;
@@ -476,6 +463,7 @@ class StudentAffairsClient {
   }
 
   void close() {
+    _session.close();
     dio.close();
   }
 }

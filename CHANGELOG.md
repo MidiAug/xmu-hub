@@ -62,6 +62,10 @@
 
 ### Fixed
 
+- 底层架构解耦与认证/缓存/协助链路深度加固：
+  - **认证与协助防串号**：`AuthRepository.signIn` 改为单阶段串行事务提交并支持失败补偿回滚，退出清理失败时进入 `AuthStatus.signOutFailed` 保留未清净名册以供重试；协助账号导入与密码重登改为经临时客户端预检身份一致性后再发布，并加入 per-assist 生命周期代际防止移除后并发复活；
+  - **存储屏障与网络韧性**：落地纯 Dart `ScopedSnapshotStore` 统一接入 `RemoteCacheBarrier`（`clearEpoch`）、损坏容错与字节配额保护，显式清缓存改在应用级容器执行 `postClear` 且保留用户手工课表（`course_schedule_v1_`）；`BackoffInterceptor` 补齐 Equal Jitter 与总截止时间，落地统一 `CampusFailure` 与 `CampusCasSession` 单飞会话基座；
+  - **分层收口与平台隔离**：建立全仓依赖棘轮门禁（文件级循环、核心反向依赖与平台反向依赖全部清零），引入 `DeviceCapabilities` 端口收口业务层平台判断、将嵌入式 WebView 收口至 `browser` 模块并移除桌面壳层对冗余 `local_notifier` 的调用。
 - 全量安全隔离、底层缓存与双端平台加固：
   - **跨账号与 WebView 安全隔离**：退出或切号时彻底清理协助名单/凭据/Cookie、`CampusSsoCookiePool`、学籍/讲座安全缓存、GitHub 令牌与移动端共享 WebView Cookie/WebStorage（Windows 同步清理 `web_profiles/`）；为校园卡 `cardBridge` JS 桥接增加域名白名单与外部浏览器分流，并支持 Android WebView 返回键导航；
   - **认证竞态、缓存与框架稳定性**：修复冷启静默重登竞态、`AppShellSelect`/`AppActionMenu` 构建期同步隐藏 `OverlayPortal` 导致的框架断言崩溃、成绩页后台刷新未更新 UI、`ScopedSwrNotifier` 15 秒手动节流在 `autoDispose` 重建后丢失及过期命中重复发包，补齐日志敏感凭据脱敏与 `course_schedule_v1_` 注册；

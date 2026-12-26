@@ -1,6 +1,6 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/app/app_page_routes.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
@@ -16,7 +16,7 @@ Future<void> openCampusWebsite(
   final prefs = container.read(websiteOpenModeProvider.notifier);
   await prefs.ready;
   if (!context.mounted) return;
-  if (Platform.isWindows &&
+  if (container.read(deviceCapabilitiesProvider).isWindows &&
       container.read(websiteOpenModeProvider) == WebsiteOpenMode.inApp) {
     AppShellSelect.closeAll();
     await Navigator.of(context, rootNavigator: true).push<void>(

@@ -1,3 +1,4 @@
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/core/config/app_capabilities.dart';
 import '../fixtures/desktop_ui_capture.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';
@@ -112,6 +113,11 @@ Widget _app({
 }) {
   return ProviderScope(
     overrides: [
+      deviceCapabilitiesProvider.overrideWithValue(
+        DeviceCapabilities(
+          DevicePlatform.values.byName(platform.name.toLowerCase()),
+        ),
+      ),
       appCapabilitiesProvider.overrideWithValue(
         const AppCapabilities.internalFull(),
       ),

@@ -1,10 +1,10 @@
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/app/app_checkbox.dart';
 import 'package:xmu_hub/features/monitor/detection_window_store.dart';
 import 'dart:convert';
 import 'dart:async';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:flutter/services.dart';
@@ -94,18 +94,12 @@ class _QrAnswerPageState extends ConsumerState<QrAnswerPage> {
 
   bool get _singleAssist => !widget.enableAssistMulti;
 
-  bool get _cameraSupported {
-    if (kIsWeb) return false;
-    switch (defaultTargetPlatform) {
-      case TargetPlatform.android:
-      case TargetPlatform.iOS:
-        return true;
-      default:
-        return false;
-    }
-  }
+  bool get _cameraSupported =>
+      ref.read(deviceCapabilitiesProvider).supportsCameraScan;
 
-  bool get _desktopSupported => DesktopQrScanner.supported;
+  bool get _desktopSupported =>
+      ref.read(deviceCapabilitiesProvider).supportsMultiWindow &&
+      DesktopQrScanner.supported;
 
   @override
   void initState() {

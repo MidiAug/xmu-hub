@@ -48,38 +48,62 @@ class AssistIdentityStore {
     }
   }
 
-  Future<List<AssistIdentity>> _readForMutation() async {
+  Future<(List<AssistIdentity>, String?)> _readForMutation() async {
     final result = await _readRoster();
     if (result.corrupt && result.raw != null) {
       await _store.write(corruptBackupKey, result.raw!);
       throw const FormatException('协助身份列表已损坏，已备份原数据并阻止覆盖');
     }
-    return result.items;
+    return (result.items, result.raw);
   }
 
   Future<List<AssistIdentity>> list() async => (await _readRoster()).items;
 
   Future<void> upsert(AssistIdentity identity) => _mutate(() async {
-    final items = await _readForMutation();
+    final (items, previous) = await _readForMutation();
     final next = [...items.where((e) => e.userId != identity.userId), identity]
       ..sort((a, b) => a.displayName.compareTo(b.displayName));
-    await _store.write(
-      rosterKey,
-      jsonEncode(next.map((e) => e.toJson()).toList()),
-    );
+    await _save(next, previous);
   });
 
+  // Check both membership and generation inside the serialized read-modify-write.
+  Future<void> updateIfPresent(
+    int userId, {
+    required bool Function() isCurrent,
+    required AssistIdentity Function(AssistIdentity current) update,
+  }) => _mutate(() async {
+    if (!isCurrent()) return;
+    final (items, previous) = await _readForMutation();
+    final index = items.indexWhere((item) => item.userId == userId);
+    if (index < 0 || !isCurrent()) return;
+    items[index] = update(items[index]);
+    await _save(items, previous);
+  });
+
+  Future<void> _save(List<AssistIdentity> items, String? previous) async {
+    try {
+      await _store.write(
+        rosterKey,
+        jsonEncode(items.map((e) => e.toJson()).toList()),
+      );
+    } catch (_) {
+      // Some storage backends can report failure after applying the write.
+      if (previous == null) {
+        await _store.delete(rosterKey);
+      } else {
+        await _store.write(rosterKey, previous);
+      }
+      rethrow;
+    }
+  }
+
   Future<void> remove(int userId) => _mutate(() async {
-    final next = (await _readForMutation())
-        .where((e) => e.userId != userId)
-        .toList();
+    final (items, previous) = await _readForMutation();
+    final next = items.where((e) => e.userId != userId).toList();
     if (next.isEmpty) {
       await _store.delete(rosterKey);
     } else {
-      await _store.write(
-        rosterKey,
-        jsonEncode(next.map((e) => e.toJson()).toList()),
-      );
+      await _save(next, previous);
     }
   });
 

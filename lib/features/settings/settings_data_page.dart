@@ -29,7 +29,7 @@ import 'package:xmu_hub/features/rollcall/rollcall_preview_page.dart';
 import 'package:xmu_hub/features/rollcall/session_prior_preview.dart';
 import 'package:xmu_hub/features/settings/recent_logs_page.dart';
 import 'package:xmu_hub/features/schedule/timetable_preview.dart';
-import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/platform/shell_debug_preview.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
@@ -59,6 +59,7 @@ class SettingsDataPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final device = ref.watch(deviceCapabilitiesProvider);
     final deviceFuture = ref.watch(deviceIdentityProvider).getId();
     final p = AppPalette.of(context);
     final auth = ref.watch(authControllerProvider);
@@ -222,12 +223,12 @@ class SettingsDataPage extends ConsumerWidget {
                       mobileIcon: CupertinoIcons.location_fill,
                       tone: AppServiceTone.primary,
                     ),
-                    title: PlatformHooks.isDesktop ? '电脑端签到与状态' : '签到首页',
+                    title: device.isDesktop ? '电脑端签到与状态' : '签到首页',
                     subtitle: '完整首页、多方式与状态组合，模拟提交',
                     trailing: Icon(AppIcons.right, size: 18, color: p.muted),
                     onTap: () => AppPageRoutes.push(
                       context,
-                      RollcallPreviewPage(desktop: PlatformHooks.isDesktop),
+                      RollcallPreviewPage(desktop: device.isDesktop),
                     ),
                   ),
                   SettingsRow(
@@ -243,7 +244,7 @@ class SettingsDataPage extends ConsumerWidget {
                     onTap: () =>
                         AppPageRoutes.push(context, UpdatePreviewPage()),
                   ),
-                  if (PlatformHooks.isWindows)
+                  if (device.isWindows)
                     SettingsRow(
                       leading: _dataLeading(
                         context,
@@ -331,7 +332,7 @@ class SettingsDataPage extends ConsumerWidget {
                     trailing: Icon(AppIcons.right, color: p.muted, size: 18),
                     onTap: () => openTimetablePreview(context),
                   ),
-                  if (PlatformHooks.isDesktop || PlatformHooks.isAndroid) ...[
+                  if (device.supportsForegroundMonitor) ...[
                     SettingsRow(
                       leading: _dataLeading(
                         context,
@@ -339,10 +340,10 @@ class SettingsDataPage extends ConsumerWidget {
                         mobileIcon: CupertinoIcons.bell_fill,
                         tone: AppServiceTone.amber,
                       ),
-                      title: PlatformHooks.isDesktop
+                      title: device.isDesktop
                           ? '托盘  立即测试通知'
                           : 'Android  立即测试发现通知',
-                      subtitle: PlatformHooks.isDesktop
+                      subtitle: device.isDesktop
                           ? '最小化后发一条发现通知（L1）'
                           : '直接测试声音与震动，不影响正在进行的检测',
                       trailing: Icon(AppIcons.right, color: p.muted, size: 18),
@@ -356,10 +357,10 @@ class SettingsDataPage extends ConsumerWidget {
                         mobileIcon: CupertinoIcons.clock_fill,
                         tone: AppServiceTone.amber,
                       ),
-                      title: PlatformHooks.isDesktop
+                      title: device.isDesktop
                           ? '托盘  10s 模拟发现'
                           : 'Android  30s 模拟发现',
-                      subtitle: PlatformHooks.isAndroid
+                      subtitle: device.isAndroid
                           ? '由后台服务发送，可回桌或锁屏验证'
                           : '延时测试通知，不修改真实签到列表',
                       trailing: Icon(AppIcons.right, color: p.muted, size: 18),
@@ -369,9 +370,7 @@ class SettingsDataPage extends ConsumerWidget {
                         ref
                             .read(monitorControllerProvider.notifier)
                             .debugScheduleDiscovery,
-                        delay: Duration(
-                          seconds: PlatformHooks.isAndroid ? 30 : 10,
-                        ),
+                        delay: Duration(seconds: device.isAndroid ? 30 : 10),
                       ),
                     ),
                   ],
@@ -555,7 +554,7 @@ class _ExportLogsRowState extends ConsumerState<_ExportLogsRow> {
       final selected = ref.read(selectedRollcallAccountProvider);
       final activeState = ref.read(activeRollcallsProvider(selected));
       final active = activeState.valueOrNull;
-      final desktop = PlatformHooks.isDesktop;
+      final desktop = ref.read(deviceCapabilitiesProvider).isDesktop;
       final counts = <String, int>{};
       for (final item in active ?? const []) {
         counts[item.type.name] = (counts[item.type.name] ?? 0) + 1;
@@ -634,7 +633,7 @@ class _ExportLogsRowState extends ConsumerState<_ExportLogsRow> {
       tone: AppServiceTone.teal,
     ),
     title: _busy ? '正在准备诊断日志…' : '导出诊断日志',
-    subtitle: PlatformHooks.isDesktop
+    subtitle: ref.watch(deviceCapabilitiesProvider).isDesktop
         ? '打包请求流水和错误详情，另存为 ZIP'
         : '包含请求流水、前后台日志和错误详情',
     trailing: _busy

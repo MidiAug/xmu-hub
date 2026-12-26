@@ -1,4 +1,4 @@
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 
 String formatTeachingWeeks(Iterable<int> values) {
   final weeks = values.toSet().toList()..sort();

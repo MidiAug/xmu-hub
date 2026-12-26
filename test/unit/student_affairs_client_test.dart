@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_hub/core/network/campus_failure.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
@@ -504,11 +505,23 @@ void main() {
       },
     );
 
+    test('403 denies access without invalidating the CAS session', () async {
+      await client.connect(username: 'student');
+      wire.todoStatusOverride = 403;
+      final before = wire.calls.length;
+      await expectLater(
+        client.fetchTodosPage(),
+        throwsA(isA<CampusPermissionDeniedFailure>()),
+      );
+      await client.connect(username: 'student');
+      expect(wire.calls.length, before + 1);
+    });
+
     test('rejects redirects outside allowlisted hosts', () async {
       wire.casRedirect = 'https://evil.example.com/phish';
       await expectLater(
         client.connect(username: '20260000000001'),
-        throwsA(isA<FormatException>()),
+        throwsA(isA<CampusProtocolChangedFailure>()),
       );
     });
   });
@@ -800,13 +813,7 @@ void main() {
           : null;
       await expectLater(
         client.fetchApplicationsPage(page: 1),
-        throwsA(
-          isA<FormatException>().having(
-            (e) => e.message,
-            'message',
-            '学工会话已过期，请刷新重试',
-          ),
-        ),
+        throwsA(isA<CampusAuthExpiredFailure>()),
       );
 
       wire.reply = null;

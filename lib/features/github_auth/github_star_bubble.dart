@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/app/app_toast.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
@@ -40,8 +40,7 @@ class GithubStarBubble extends ConsumerWidget {
               key: const ValueKey('github-star-bubble-visible'),
               blur: 0,
               opacity: 1,
-              cacheShadows:
-                  !kIsWeb && defaultTargetPlatform == TargetPlatform.windows,
+              cacheShadows: ref.watch(deviceCapabilitiesProvider).isWindows,
               borderRadius: BorderRadius.circular(AppRadii.card),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),

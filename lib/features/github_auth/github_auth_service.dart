@@ -7,7 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 
 /// Authenticated GitHub account snapshot returned after OAuth or PAT verification.
 class GithubAccountInfo {
@@ -159,7 +159,7 @@ class GithubAuthService {
         timeout,
         onTimeout: () => throw TimeoutException('等待浏览器授权超时，请重试'),
       );
-      if (PlatformHooks.isWindows) {
+      if (DeviceCapabilities.current().isWindows) {
         try {
           await windowManager.show();
           await windowManager.focus();

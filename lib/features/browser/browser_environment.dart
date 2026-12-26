@@ -3,14 +3,17 @@ import 'dart:io';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/core/identity/identity_scope.dart';
+
+import 'browser_session.dart';
 
 IdentityScope? _lastNonWindowsWebViewIdentity;
 
 /// Clears shared WebView cookies and web storage on non-Windows platforms
 /// (Android/iOS/macOS share a single WebView cookie/storage store).
 Future<void> clearSharedWebViewData() async {
-  if (Platform.isWindows) return;
+  if (DeviceCapabilities.current().isWindows) return;
   try {
     await CookieManager.instance().deleteAllCookies();
   } catch (_) {}
@@ -22,7 +25,6 @@ Future<void> clearSharedWebViewData() async {
 /// Ensures non-Windows WebView storage is cleared whenever the active
 /// [IdentityScope] changes between WebView opens.
 Future<void> ensureNonWindowsWebViewIsolation(IdentityScope identity) async {
-  if (Platform.isWindows) return;
   if (_lastNonWindowsWebViewIdentity != null &&
       _lastNonWindowsWebViewIdentity != identity) {
     await clearSharedWebViewData();
@@ -37,7 +39,7 @@ void resetTrackedWebViewIdentity() {
 /// Invalidates the cached Windows [WebViewEnvironment] and deletes its
 /// on-disk `web_profiles/<profileName>` directory.
 Future<void> purgeWindowsBrowserProfile(Ref ref, String profileName) async {
-  if (!Platform.isWindows) return;
+  if (!ref.read(deviceCapabilitiesProvider).isWindows) return;
   ref.invalidate(browserEnvironmentProvider(profileName));
   try {
     final directory = await getApplicationSupportDirectory();
@@ -51,7 +53,7 @@ Future<void> purgeWindowsBrowserProfile(Ref ref, String profileName) async {
 /// Invalidates and deletes all Windows WebView profiles owned by [ownerId]
 /// (including its owner and assist profiles).
 Future<void> purgeWindowsOwnerBrowserProfiles(Ref ref, int ownerId) async {
-  if (!Platform.isWindows) return;
+  if (!ref.read(deviceCapabilitiesProvider).isWindows) return;
   final prefix = 'owner_${ownerId}_';
   ref.invalidate(browserEnvironmentProvider('${prefix}user_$ownerId'));
   try {
@@ -96,3 +98,18 @@ final browserEnvironmentProvider =
       environment = value;
       return value;
     });
+
+/// Initialize browser storage before any page can send requests or run scripts.
+Future<WebViewEnvironment?> prepareBrowserEnvironment(
+  WidgetRef ref,
+  IdentityScope identity,
+) async {
+  // Redirect URLs and bridge arguments may contain CAS tickets or payment data.
+  PlatformInAppWebViewController.debugLoggingSettings.enabled = false;
+  PlatformWebViewEnvironment.debugLoggingSettings.enabled = false;
+  if (ref.read(deviceCapabilitiesProvider).isWindows) {
+    return ref.read(browserEnvironmentProvider(browserProfileName(identity)).future);
+  }
+  await ensureNonWindowsWebViewIsolation(identity);
+  return null;
+}

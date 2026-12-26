@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xmu_hub/core/storage/scoped_snapshot_store.dart';
+import 'package:xmu_hub/core/network/campus_failure.dart';
 import 'package:xmu_hub/core/cache/cache_policy.dart';
 import 'package:xmu_hub/core/cache/cache_registry.dart';
 import 'package:xmu_hub/features/academic/academic_access.dart';
@@ -57,6 +58,7 @@ class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
         : previous.todos.length;
     final total = applications ? previous.processTotal : previous.todoTotal;
     if (count >= total) return;
+    final clearEpoch = ScopedSnapshotStore.captureWriteEpoch();
     final revision = currentRevision;
     final generation = _listGeneration;
     bool active() => isCurrent(revision) && generation == _listGeneration;
@@ -115,20 +117,22 @@ class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
         menus: current.menus,
         partialWarnings: current.partialWarnings,
       );
-      final prefs = await SharedPreferences.getInstance();
-      if (!active()) return;
-      // Pagination does not certify the other sections or advance the success time.
-      await prefs.setString(
-        studentAffairsCacheKey(identity),
-        jsonEncode({
-          'snapshot': next.toJson(),
-          'applicationsPage': applications ? page : _applicationsPage,
-          'todosPage': applications ? _todosPage : page,
-          'fetchedAt': (fetchedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
-              .toIso8601String(),
-        }),
-      );
-      if (!active()) return;
+      // Pagination preserves the previous success timestamp.
+      final saved =
+          await ScopedSnapshotStore.jsonObject(
+            studentAffairsCacheKey(identity),
+          ).write(
+            {
+              'snapshot': next.toJson(),
+              'applicationsPage': applications ? page : _applicationsPage,
+              'todosPage': applications ? _todosPage : page,
+              'fetchedAt': (fetchedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+                  .toIso8601String(),
+            },
+            clearEpoch: clearEpoch,
+            isCurrent: active,
+          );
+      if (!saved || !active()) return;
       if (applications) {
         _applicationsPage = page;
       } else {
@@ -158,8 +162,11 @@ class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
   CacheDomain get domain => CacheDomain.studentAffairs;
 
   @override
-  String formatError(Object error) =>
-      error is FormatException ? error.message : '学工办事更新失败，请稍后重试';
+  String formatError(Object error) => error is CampusFailure
+      ? error.userMessage
+      : error is FormatException
+      ? error.message
+      : '学工办事更新失败，请稍后重试';
 
   @override
   void onIdentityReset(BrowserIdentity next) {
@@ -185,11 +192,11 @@ class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
   Future<ScopedCacheHit<StudentAffairsSnapshot>?> readCache(
     BrowserIdentity identity,
   ) async {
-    final p = await SharedPreferences.getInstance();
-    final raw = p.getString(studentAffairsCacheKey(identity));
-    if (raw == null) return null;
+    final v = await ScopedSnapshotStore.jsonObject(
+      studentAffairsCacheKey(identity),
+    ).read();
+    if (v == null) return null;
     try {
-      final v = studentAffairsMap(raw);
       final snapshot = StudentAffairsSnapshot.fromJson(
         studentAffairsMap(v['snapshot']),
       );
@@ -249,17 +256,20 @@ class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
     StudentAffairsSnapshot value,
     DateTime fetchedAt,
   ) async {
-    final p = await SharedPreferences.getInstance();
-    if (!isCurrent(revision)) throw StateError('账号已切换');
-    await p.setString(
-      studentAffairsCacheKey(identity),
-      jsonEncode({
-        'snapshot': value.toJson(),
-        'applicationsPage': _applicationsPage,
-        'todosPage': _todosPage,
-        'fetchedAt': _successStamp(value, fetchedAt).toIso8601String(),
-      }),
-    );
+    final saved =
+        await ScopedSnapshotStore.jsonObject(
+          studentAffairsCacheKey(identity),
+        ).write(
+          {
+            'snapshot': value.toJson(),
+            'applicationsPage': _applicationsPage,
+            'todosPage': _todosPage,
+            'fetchedAt': _successStamp(value, fetchedAt).toIso8601String(),
+          },
+          clearEpoch: ScopedSnapshotStore.captureWriteEpoch(),
+          isCurrent: () => isCurrent(revision),
+        );
+    if (!saved) throw StateError('缓存已失效');
   }
 
   DateTime _successStamp(StudentAffairsSnapshot value, DateTime stamp) =>
@@ -283,7 +293,7 @@ class StudentAffairsNotifier extends ScopedSwrNotifier<StudentAffairsSnapshot> {
     );
     if (!isCurrent(revision)) throw StateError('账号已切换');
     if (access == null || access.username == null) {
-      throw const FormatException('请重新登录所选账号以连接学工平台');
+      throw const CampusAuthExpiredFailure();
     }
     final c = _client ??= ref.read(studentAffairsClientFactoryProvider)();
     c.identityGuard = () async =>

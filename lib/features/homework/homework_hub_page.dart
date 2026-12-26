@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/app/destinations.dart';
-import 'package:xmu_hub/platform/platform_hooks.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/app/pull_to_refresh.dart';
 import 'package:xmu_hub/app/refresh_feedback.dart';
 import 'package:xmu_hub/core/network/request_failure.dart';
@@ -177,7 +177,9 @@ class _HomeworkHubPageState extends ConsumerState<HomeworkHubPage>
     final active = ShellTabScope.maybeOf(context)?.isActive(host) ?? true;
     final canPop = Navigator.maybeOf(context)?.canPop() ?? false;
 
-    final hostActions = PlatformHooks.isDesktop && !AppDensity.isTouch(context);
+    final hostActions =
+        ref.watch(deviceCapabilitiesProvider).isDesktop &&
+        !AppDensity.isTouch(context);
     final viewport = AppPageViewport(
       maxWidth: AppLayout.workspaceMaxWidth,
       builder: (context, contentInsets) => PrimaryScrollController(
@@ -254,7 +256,9 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final pageX = AppSpace.pageXOf(context);
-    final desktop = PlatformHooks.isDesktop && !AppDensity.isTouch(context);
+    final desktop =
+        ref.watch(deviceCapabilitiesProvider).isDesktop &&
+        !AppDensity.isTouch(context);
     final contentInsets = widget.contentInsets;
     final async = ref.watch(homeworkTodosProvider);
     final teaching = ref.watch(currentTeachingCoursesProvider);

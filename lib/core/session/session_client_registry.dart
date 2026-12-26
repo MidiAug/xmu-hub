@@ -1,3 +1,4 @@
+import 'package:cookie_jar/cookie_jar.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_http_client.dart';
 import 'package:xmu_hub/core/session/session_key.dart';
@@ -16,10 +17,12 @@ class SessionClientRegistry {
     RateLimiter? rateLimiter,
     TronHttpClientFactory? createClient,
   })  : _limiter = rateLimiter ?? RateLimiter(),
+        _hasCustomFactory = createClient != null,
         _createClient = createClient ?? _defaultCreate;
 
   final SecureStore store;
   final RateLimiter _limiter;
+  final bool _hasCustomFactory;
   final TronHttpClientFactory _createClient;
   final Map<String, TronHttpClient> _clients = {};
 
@@ -36,6 +39,24 @@ class SessionClientRegistry {
   }
 
   TronHttpClient owner() => forKey(SessionKey.owner);
+
+  /// Creates an uncached, memory-only client for preflight verification
+  /// without mutating persisted credentials or cached session clients.
+  TronHttpClient createEphemeral() {
+    if (_hasCustomFactory) {
+      return _createClient(
+        store: SecureStore.memory(),
+        sessionKey: SessionKey.owner,
+        rateLimiter: _limiter,
+      );
+    }
+    return TronHttpClient(
+      store: SecureStore.memory(),
+      sessionKey: SessionKey.owner,
+      rateLimiter: _limiter,
+      cookieJar: CookieJar(),
+    );
+  }
 
   TronHttpClient forKey(SessionKey key) {
     return _clients.putIfAbsent(

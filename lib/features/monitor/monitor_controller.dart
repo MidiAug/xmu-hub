@@ -1,3 +1,4 @@
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/core/capabilities/platform_ports.dart';
 import 'package:xmu_hub/features/monitor/detection_window_provider.dart';
 import 'package:xmu_hub/features/monitor/detection_window.dart';
@@ -127,14 +128,15 @@ class MonitorController extends StateNotifier<MonitorState> {
     bool bootstrap = true,
     this.fixedAccount = false,
     this.accountScope,
-  }) : super(
+  }) : _device = _ref.read(deviceCapabilitiesProvider),
+       super(
          const MonitorState(config: MonitorConfig(), loadingSettings: true),
        ) {
     if (!bootstrap) {
       _loaded = Future.value();
       return;
     }
-    if (_capabilities.backgroundMonitor && PlatformHooks.isAndroid) {
+    if (_capabilities.backgroundMonitor && _device.isAndroid) {
       AndroidMonitorShell.instance.addListener(_onSnapshot);
     }
     _loaded = _load();
@@ -145,7 +147,7 @@ class MonitorController extends StateNotifier<MonitorState> {
           state.config.courseWatch) {
         return;
       }
-      if (PlatformHooks.isAndroid) {
+      if (_device.isAndroid) {
         unawaited(
           AndroidMonitorShell.instance.pollNow(
             assistUserId: _scope,
@@ -199,6 +201,7 @@ class MonitorController extends StateNotifier<MonitorState> {
     });
   }
   final Ref _ref;
+  final DeviceCapabilities _device;
   AppCapabilities get _capabilities => _ref.read(appCapabilitiesProvider);
   final bool fixedAccount;
   final int? accountScope;
@@ -261,7 +264,7 @@ class MonitorController extends StateNotifier<MonitorState> {
             (prefs.getBool('${key}_auto_answer') ?? false),
         courseWatch:
             _capabilities.backgroundMonitor &&
-            PlatformHooks.isDesktop &&
+            _device.isDesktop &&
             (prefs.getBool('${key}_course_watch') ?? false),
         completeProbe: prefs.getBool('${key}_complete_probe') ?? false,
         resumeWatch:
@@ -278,8 +281,8 @@ class MonitorController extends StateNotifier<MonitorState> {
       ),
     );
     if (!_capabilities.backgroundMonitor) return;
-    if (PlatformHooks.isAndroid) await _restore();
-    if (PlatformHooks.isDesktop &&
+    if (_device.isAndroid) await _restore();
+    if (_device.isDesktop &&
         scope == null &&
         ownerId != 0 &&
         state.config.courseWatch &&
@@ -465,7 +468,7 @@ class MonitorController extends StateNotifier<MonitorState> {
     try {
       if (!mounted || generation != _generation || key != _configKey) return;
       _engine?.updateConfig(config);
-      if (PlatformHooks.isAndroid && state.running) {
+      if (_device.isAndroid && state.running) {
         await AndroidMonitorShell.instance.updateConfig(
           config,
           assistUserId: _scope,
@@ -538,7 +541,7 @@ class MonitorController extends StateNotifier<MonitorState> {
 
   void setCourseWatch(bool value) {
     if (!_capabilities.backgroundMonitor) return;
-    if (!PlatformHooks.isDesktop ||
+    if (!_device.isDesktop ||
         state.loadingSettings ||
         state.running ||
         state.starting) {
@@ -550,7 +553,7 @@ class MonitorController extends StateNotifier<MonitorState> {
 
   void setResumeWatch(bool value) {
     if (!_capabilities.backgroundMonitor) return;
-    if (!PlatformHooks.isDesktop ||
+    if (!_device.isDesktop ||
         state.loadingSettings ||
         _ref.read(selectedRollcallAccountProvider) != null) {
       return;
@@ -622,7 +625,7 @@ class MonitorController extends StateNotifier<MonitorState> {
         if (!current()) return StartMonitorResult.cancelled;
         _ref.read(assistControllerProvider.notifier).updateIdentity(healed);
       }
-      if (PlatformHooks.isAndroid) {
+      if (_device.isAndroid) {
         if (!await AndroidMonitorShell.instance.prepareStart()) {
           return StartMonitorResult.notificationDenied;
         }
@@ -832,7 +835,7 @@ class MonitorController extends StateNotifier<MonitorState> {
               count: items.length,
             );
           }
-          if (notify == null && PlatformHooks.isDesktop) return false;
+          if (notify == null && _device.isDesktop) return false;
           return true;
         },
         onUpdate: (update) {
@@ -984,7 +987,7 @@ class MonitorController extends StateNotifier<MonitorState> {
       clearNext: true,
     );
     AppLog.event('monitor.stop.request', fields: {'reason': reason});
-    if (PlatformHooks.isAndroid) {
+    if (_device.isAndroid) {
       _stopping = AndroidMonitorShell.instance
           .stopAccount(assistUserId: _scope, reason: reason)
           .catchError((Object error, StackTrace stack) {
@@ -999,7 +1002,7 @@ class MonitorController extends StateNotifier<MonitorState> {
 
   void pollNow({bool manual = true}) {
     if (!state.running) return;
-    if (PlatformHooks.isAndroid) {
+    if (_device.isAndroid) {
       unawaited(
         AndroidMonitorShell.instance.pollNow(
           assistUserId: _scope,
@@ -1021,7 +1024,7 @@ class MonitorController extends StateNotifier<MonitorState> {
 
   void debugArmRunning() {
     if (!_capabilities.backgroundMonitor) return;
-    if (!kDebugMode || PlatformHooks.isAndroid) return;
+    if (!kDebugMode || _device.isAndroid) return;
     state = state.copyWith(
       running: true,
       config: state.config.copyWith(enabled: true),
@@ -1034,7 +1037,7 @@ class MonitorController extends StateNotifier<MonitorState> {
   }) {
     if (!_capabilities.backgroundMonitor) return;
     if (!kDebugMode) return;
-    if (PlatformHooks.isAndroid) {
+    if (_device.isAndroid) {
       unawaited(AndroidMonitorShell.instance.scheduleDiagnostic(delay));
       return;
     }
@@ -1062,7 +1065,7 @@ class MonitorController extends StateNotifier<MonitorState> {
     _persistDebounce?.cancel();
     _debugDiscoveryTimer?.cancel();
     _engine?.stop();
-    if (PlatformHooks.isAndroid) {
+    if (_device.isAndroid) {
       AndroidMonitorShell.instance.removeListener(_onSnapshot);
     }
     super.dispose();

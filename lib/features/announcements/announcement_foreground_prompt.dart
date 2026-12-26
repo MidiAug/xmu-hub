@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/app/app_dialogs.dart';
 import 'package:xmu_hub/app/chrome.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/browser/campus_website.dart';
-import 'package:xmu_hub/platform/platform_hooks.dart';
 
 import 'announcement_controller.dart';
 import 'announcement_models.dart';
@@ -38,11 +38,14 @@ class _AnnouncementForegroundPromptState
   bool _presenting = false;
   Timer? _startupTimer;
 
+  late final bool _windows;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (PlatformHooks.isWindows) windowManager.addListener(this);
+    _windows = ref.read(deviceCapabilitiesProvider).isWindows;
+    if (_windows) windowManager.addListener(this);
     _startupTimer = Timer(widget.startupDelay, () {
       if (mounted && _foreground) unawaited(_checkAndPresent());
     });
@@ -52,7 +55,7 @@ class _AnnouncementForegroundPromptState
   void dispose() {
     _startupTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    if (PlatformHooks.isWindows) windowManager.removeListener(this);
+    if (_windows) windowManager.removeListener(this);
     super.dispose();
   }
 

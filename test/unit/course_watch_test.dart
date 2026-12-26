@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:xmu_hub/features/monitor/course_watch.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 import 'package:xmu_hub/platform/android_monitor_store.dart';
 import 'package:xmu_hub/features/monitor/monitor_models.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';

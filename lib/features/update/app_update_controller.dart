@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/core/capabilities/update_package.dart';
 import 'package:xmu_hub/features/update/app_release.dart';
 import 'package:xmu_hub/features/update/github_update_service.dart';
@@ -14,7 +15,13 @@ enum UpdateDownloadStatus { idle, downloading, ready, failed }
 enum UpdateCheckStatus { idle, checking, current, available, failed }
 
 final appUpdateControllerProvider = ChangeNotifierProvider<AppUpdateController>(
-  (ref) => AppUpdateController(automaticDownload: Platform.isWindows),
+  (ref) {
+    final device = ref.watch(deviceCapabilitiesProvider);
+    return AppUpdateController(
+      device: device,
+      automaticDownload: device.isWindows,
+    );
+  },
 );
 
 /// One app-scoped check supplies both the About page and its menu badge.
@@ -23,19 +30,20 @@ class AppUpdateController extends ChangeNotifier {
     UpdateService? service,
     Future<PackageInfo> Function()? package,
     UpdateTarget? target,
+    DeviceCapabilities? device,
     DateTime Function()? now,
     this.automaticDownload = false,
     this.checkTimeout = const Duration(seconds: 25),
   }) : service = service ?? GithubUpdateService(),
        _package = package ?? PackageInfo.fromPlatform,
-       target =
-           target ??
-           (Platform.isAndroid
-               ? UpdateTarget.android
-               : Platform.isWindows
-               ? UpdateTarget.windows
-               : null),
+       target = target ?? _targetFor(device ?? DeviceCapabilities.current()),
        _now = now ?? DateTime.now;
+  static UpdateTarget? _targetFor(DeviceCapabilities device) {
+    if (device.isAndroid) return UpdateTarget.android;
+    if (device.isWindows) return UpdateTarget.windows;
+    return null;
+  }
+
   final UpdateService service;
   final Future<PackageInfo> Function() _package;
   final UpdateTarget? target;

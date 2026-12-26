@@ -14,7 +14,7 @@ import 'package:xmu_hub/features/homework/homework_overview.dart';
 import 'package:xmu_hub/features/homework/homework_providers.dart';
 import 'package:xmu_hub/features/homework/homework_repository.dart';
 import 'package:xmu_hub/features/homework/homework_submission.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 
 class _AuthRepo extends Fake implements AuthRepository {}
 

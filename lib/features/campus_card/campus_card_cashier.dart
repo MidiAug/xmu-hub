@@ -1,7 +1,7 @@
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
 
 bool campusCardCanPayOn(TargetPlatform platform) =>
@@ -13,7 +13,8 @@ final campusCardCashierLauncherProvider = Provider<Future<bool> Function(Uri)>(
   (ref) => launchNativeCardCashier,
 );
 Future<bool> launchNativeCardCashier(Uri cashier) async {
-  if (!Platform.isAndroid && !Platform.isIOS) return false;
+  final device = DeviceCapabilities.current();
+  if (!device.isAndroid && !device.isIOS) return false;
   if (cashier.scheme != 'https' ||
       !(cashier.host == 'alipay.com' || cashier.host.endsWith('.alipay.com'))) {
     AppLog.w(

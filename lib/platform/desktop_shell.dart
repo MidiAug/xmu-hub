@@ -4,7 +4,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:local_notifier/local_notifier.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:xmu_hub/core/logging/app_log.dart';
@@ -38,8 +37,7 @@ class DesktopShell with WindowListener, TrayListener {
   static const testNotificationId = WindowsDesktopNotifications.testPayload;
   late final DesktopNotifications notifications;
   final trayAvailable = ValueNotifier(false);
-  LocalNotification? _discoveryNotification;
-  LocalNotification? _testNotification;
+  final _desktopNotifications = FlutterLocalNotificationsPlugin();
   FlutterLocalNotificationsWindows? _windowsNotifications;
   Future<void>? _initializing;
   bool _quitting = false;
@@ -94,14 +92,17 @@ class DesktopShell with WindowListener, TrayListener {
 
   Future<void> _setupNotifications() async {
     if (!Platform.isWindows) {
-      await localNotifier.setup(
-        appName: PlatformHooks.identity.appName,
-        shortcutPolicy: ShortcutPolicy.requireCreate,
+      final initialized = await _desktopNotifications.initialize(
+        settings: const InitializationSettings(
+          linux: LinuxInitializationSettings(defaultActionName: '打开'),
+          macOS: DarwinInitializationSettings(),
+        ),
+        onDidReceiveNotificationResponse: (response) =>
+            runGuarded(handleNotificationActivation(response.payload)),
       );
+      if (initialized != true) throw StateError('桌面通知初始化失败');
       return;
     }
-    // local_notifier's Windows implementation reports success even if WinToast
-    // rejects a toast. This backend propagates native initialization/show errors.
     // The native plugin owns late-final handles. Never reinitialize an old
     // instance after failure/disposal; a fresh instance keeps retries usable.
     _windowsNotifications?.dispose();
@@ -207,8 +208,6 @@ class DesktopShell with WindowListener, TrayListener {
     } catch (_) {}
     try {
       _windowsNotifications?.dispose();
-      await _discoveryNotification?.destroy();
-      await _testNotification?.destroy();
       await trayManager.destroy();
     } catch (_) {}
     // Windows: destroy() inside CloseRequested freezes for seconds/minutes
@@ -239,21 +238,16 @@ class DesktopShell with WindowListener, TrayListener {
       ).show(content, test: test, silent: silent);
       return;
     }
-    final notification = test
-        ? (_testNotification ??= LocalNotification(
-            identifier: testNotificationId,
-            title: PlatformHooks.identity.appName,
-          ))
-        : (_discoveryNotification ??= LocalNotification(
-            identifier: discoveryNotificationId,
-            title: PlatformHooks.identity.appName,
-          ));
-    notification.title = content.title;
-    notification.body = content.body;
-    // LocalNotification already owns a listener: register one click handler only.
-    notification.onClick = () =>
-        runGuarded(test ? showMainWindow() : showRollcallFromNotification());
-    await notification.show();
+    await _desktopNotifications.show(
+      id: test ? 2 : 1,
+      title: content.title,
+      body: content.body,
+      payload: test ? testNotificationId : discoveryNotificationId,
+      notificationDetails: NotificationDetails(
+        linux: LinuxNotificationDetails(suppressSound: silent),
+        macOS: DarwinNotificationDetails(presentSound: !silent),
+      ),
+    );
   }
 
   void runGuarded(Future<void> operation) {

@@ -23,7 +23,7 @@ import 'package:xmu_hub/platform/platform_hooks.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_repository.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 import 'package:xmu_hub/platform/android_monitor_store.dart';
 
 class _AuthRepo extends Fake implements AuthRepository {}

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/core/identity/account_credential_keys.dart';
 import 'package:xmu_hub/core/network/tron_http_client.dart';
 import 'package:xmu_hub/core/session/assist_identity.dart';
+import 'package:xmu_hub/core/session/assist_identity_store.dart';
 import 'package:xmu_hub/core/session/assist_service.dart';
 import 'package:xmu_hub/core/session/session_client_registry.dart';
 import 'package:xmu_hub/core/session/session_credential.dart';
@@ -36,6 +37,64 @@ void main() {
               ),
     );
   });
+  for (final removed in [false, true]) {
+    test(
+      'rejects ${removed ? "removed" : "mismatched"} password relogin',
+      () async {
+        final roster = AssistIdentityStore(store);
+        await roster.upsert(identity);
+        final original = await store.read(AssistIdentityStore.rosterKey);
+        final key = SessionKey.assist(42);
+        final client = registry.forKey(key);
+        await client.importCookieHeader('session=original');
+        final cookies = await client.exportCookiesJson();
+        final revision = client.sessionRevision;
+        final creds = jsonEncode({'username': 'demo', 'password': 'fixture'});
+        await store.write(accountCredKey(42), creds);
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        final service = AssistService(
+          store: store,
+          registry: registry,
+          probeProfile: (staged) async {
+            await staged.importCookieHeader('session=expired');
+            throw AssistException('expired');
+          },
+          accountLogin:
+              ({
+                required username,
+                required password,
+                required targetClient,
+              }) async {
+                await targetClient.importCookieHeader('session=other');
+                entered.complete();
+                await release.future;
+                return AssistProfileSnapshot(
+                  id: removed ? 42 : 43,
+                  name: 'Other',
+                );
+              },
+        );
+        final pending = expectLater(
+          service.ensureSession(identity),
+          throwsA(isA<AssistException>()),
+        );
+        await entered.future;
+        if (removed) await service.removeIdentity(42);
+        release.complete();
+        await pending;
+        if (!removed) expect(client.sessionRevision, revision);
+        expect(await client.exportCookiesJson(), removed ? null : cookies);
+        expect(await store.read(key.secureCookieKey), removed ? null : cookies);
+        expect(await store.read(accountCredKey(42)), removed ? null : creds);
+        expect(
+          await store.read(AssistIdentityStore.rosterKey),
+          removed ? null : original,
+        );
+      },
+    );
+  }
+
   test(
     'concurrent callers share one login; recent validation is reused until cookies change',
     () async {

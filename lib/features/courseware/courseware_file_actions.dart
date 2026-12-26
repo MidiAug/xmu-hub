@@ -34,7 +34,7 @@ extension _CoursewareFileActions on _CoursewarePageState {
       String? savePath;
       var shareAfter = false;
 
-      if (PlatformHooks.isDesktop) {
+      if (ref.read(deviceCapabilitiesProvider).isDesktop) {
         final location = await file_selector.getSaveLocation(
           suggestedName: fileName,
           acceptedTypeGroups: [

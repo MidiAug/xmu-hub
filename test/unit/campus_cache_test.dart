@@ -13,7 +13,7 @@ import 'package:xmu_hub/features/homework/homework_providers.dart';
 import 'package:xmu_hub/features/homework/homework_badge.dart';
 import 'package:xmu_hub/features/homework/homework_overview.dart';
 import 'package:xmu_hub/features/homework/homework_cache.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
 import 'package:xmu_hub/features/schedule/academic_providers.dart';

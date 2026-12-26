@@ -1,8 +1,7 @@
-import 'dart:convert';
-
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:xmu_hub/core/cache/cache_registry.dart';
+import 'package:xmu_hub/core/network/campus_failure.dart';
+import 'package:xmu_hub/core/storage/scoped_snapshot_store.dart';
 
 /// Disk envelope for stale-while-revalidate list caches (research/28).
 class DiskCacheSnapshot {
@@ -26,33 +25,26 @@ abstract final class JsonDiskCache {
 
   static String key(String suffix) => '$keyPrefix$suffix';
 
-  static Future<DiskCacheSnapshot?> readList(String suffix) async {
-    final prefs = await SharedPreferences.getInstance();
-    try {
-      final raw = prefs.getString(key(suffix));
-      if (raw == null || raw.isEmpty) return null;
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map) return null;
-      final map = Map<String, dynamic>.from(decoded);
-      final at = DateTime.tryParse(map['fetchedAt'] as String? ?? '');
-      final itemsRaw = map['items'];
-      if (at == null || itemsRaw is! List) return null;
-      final items = <Map<String, dynamic>>[];
-      for (final row in itemsRaw) {
-        // A partial list must not masquerade as a complete successful mirror.
-        if (row is! Map) return null;
-        items.add(Map<String, dynamic>.from(row));
-      }
-      return DiskCacheSnapshot(fetchedAt: at, items: items);
-    } catch (_) {
-      return null;
-    }
-  }
+  static ScopedSnapshotStore<DiskCacheSnapshot> _store(String suffix) =>
+      ScopedSnapshotStore(
+        key(suffix),
+        decode: (json) {
+          final map = json as Map<String, dynamic>;
+          return DiskCacheSnapshot(
+            fetchedAt: DateTime.parse(map['fetchedAt'] as String),
+            items: List<Map<String, dynamic>>.from(map['items'] as List),
+          );
+        },
+        encode: (snap) => {
+          'fetchedAt': snap.fetchedAt.toIso8601String(),
+          'items': snap.items,
+        },
+      );
 
-  /// Requests started during a clear stay invalid even if they finish later.
-  /// Barrier epochs are non-negative.
-  static int captureWriteEpoch() =>
-      RemoteCacheBarrier.clearing ? -1 : RemoteCacheBarrier.clearEpoch;
+  static Future<DiskCacheSnapshot?> readList(String suffix) =>
+      _store(suffix).read();
+
+  static int captureWriteEpoch() => ScopedSnapshotStore.captureWriteEpoch();
 
   /// Pass the epoch captured before fetching when the request outlives a clear.
   static Future<bool> writeList(
@@ -61,29 +53,18 @@ abstract final class JsonDiskCache {
     DateTime? fetchedAt,
     int? clearEpoch,
   }) async {
-    final epoch = clearEpoch ?? captureWriteEpoch();
-    if (!RemoteCacheBarrier.current(epoch)) return false;
-    final prefs = await SharedPreferences.getInstance();
-    if (!RemoteCacheBarrier.current(epoch)) return false;
-    final envelope = <String, dynamic>{
-      'fetchedAt': (fetchedAt ?? DateTime.now()).toIso8601String(),
-      'items': items,
-    };
-    final encoded = jsonEncode(envelope);
-    if (!RemoteCacheBarrier.current(epoch)) return false;
-    // Clear drains registered writes before deleting keys. Never remove a key
-    // after the drain, when it could already belong to the next epoch.
-    await RemoteCacheBarrier.commit(epoch, () async {
-      if (!await prefs.setString(key(suffix), encoded)) {
-        throw StateError('Cannot persist list cache');
-      }
-    });
-    return RemoteCacheBarrier.current(epoch);
+    try {
+      return await _store(suffix).write(
+        DiskCacheSnapshot(fetchedAt: fetchedAt ?? DateTime.now(), items: items),
+        clearEpoch: clearEpoch ?? captureWriteEpoch(),
+      );
+    } on CampusStorageFailure {
+      throw StateError('Cannot persist list cache');
+    }
   }
 
   static Future<void> remove(String suffix) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(key(suffix));
+    await _store(suffix).remove(clearEpoch: captureWriteEpoch());
   }
 
   /// Drop all SWR / account-mirror entries (settings「清缓存」).

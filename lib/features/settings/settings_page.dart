@@ -1,3 +1,4 @@
+import 'package:xmu_hub/core/capabilities/device_capabilities.dart';
 import 'package:xmu_hub/features/academic/academic_student_profile_provider.dart';
 import 'package:xmu_hub/features/campus/today_shortcuts_editor_sheet.dart';
 import 'package:xmu_hub/features/campus_card/campus_card_providers.dart';
@@ -70,13 +71,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     final assist = ref.watch(assistControllerProvider);
     final capabilities = ref.watch(appCapabilitiesProvider);
     final p = AppPalette.of(context);
-    final platform = Theme.of(context).platform;
-    final desktop = switch (platform) {
-      TargetPlatform.windows ||
-      TargetPlatform.linux ||
-      TargetPlatform.macOS => true,
-      _ => false,
-    };
+    final device = ref.watch(deviceCapabilitiesProvider);
+    final desktop = device.isDesktop;
 
     final accountSubtitle = !auth.isSignedIn
         ? (auth.errorMessage ?? '使用学号密码登录')
@@ -191,7 +187,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                     },
                   ),
           ),
-          if (platform == TargetPlatform.windows)
+          if (device.isWindows)
             SettingsRow(
               leading: const AppSettingsGlyph(AppSettingsGlyphKind.globe),
               title: '常用网站打开方式',
@@ -208,7 +204,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                     ref.read(websiteOpenModeProvider.notifier).set(mode),
               ),
             ),
-          if (desktop)
+          if (device.hasSystemTray)
             SettingsRow(
               leading: const AppSettingsGlyph(AppSettingsGlyphKind.window),
               title: '关闭窗口时',
@@ -262,12 +258,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             _legacyAssistCleanup(assist),
         ],
       ),
-      if (desktop) const StartupSettings(showHeader: false),
+      if (device.supportsAutoStart) const StartupSettings(showHeader: false),
       SettingsSection(
         header: desktop ? null : '通知与数据',
         children: [
           if (capabilities.backgroundMonitor &&
-              (platform == TargetPlatform.android || desktop))
+              device.supportsForegroundMonitor)
             SettingsRow(
               leading: const AppSettingsGlyph(AppSettingsGlyphKind.bell),
               title: desktop ? '桌面提醒' : '后台提醒',
@@ -291,9 +287,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     ];
 
     return PageScaffold(
-      title: PlatformHooks.isDesktop && !AppDensity.isTouch(context)
-          ? '设置'
-          : '我的',
+      title: desktop && !AppDensity.isTouch(context) ? '设置' : '我的',
       showHeader: false,
       child: AppPageViewport(
         builder: (context, contentInsets) => ListView(
@@ -319,8 +313,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     String subtitle,
   ) {
     final p = AppPalette.of(context);
-    final platform = Theme.of(context).platform;
-    final android = platform == TargetPlatform.android;
+    final device = ref.watch(deviceCapabilitiesProvider);
+    final android = device.isAndroid;
     final assist = ref.watch(assistControllerProvider);
     final capabilities = ref.watch(appCapabilitiesProvider);
     final uid = auth.profile?.id;
@@ -572,11 +566,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                   assist.identities.isNotEmpty)
                 _legacyAssistCleanup(assist),
             ]),
-            if ({
-              TargetPlatform.windows,
-              TargetPlatform.macOS,
-              TargetPlatform.linux,
-            }.contains(platform))
+            if (device.supportsAutoStart)
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 child: StartupSettings(),

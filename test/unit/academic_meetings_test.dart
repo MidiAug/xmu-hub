@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 import 'package:xmu_hub/features/schedule/academic_meetings.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
-import 'package:xmu_hub/features/schedule/course_period_clock.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
+import 'package:xmu_hub/core/academic/course_period_clock.dart';
 import 'package:xmu_hub/features/schedule/timetable_grid.dart';
 
 AcademicSchedule complexSchedule() => AcademicSchedule.parse(

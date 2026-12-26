@@ -6,7 +6,7 @@ import 'package:xmu_hub/core/cache/course_catalog_store.dart';
 import 'package:xmu_hub/core/cache/course_rollcalls_store.dart';
 import 'package:xmu_hub/core/cache/history_candidates.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_models.dart';
-import 'package:xmu_hub/features/rollcall/session_block.dart';
+import 'package:xmu_hub/core/academic/session_block.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

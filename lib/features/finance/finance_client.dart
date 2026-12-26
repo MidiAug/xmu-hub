@@ -4,6 +4,8 @@ import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:xmu_hub/core/network/campus_cas_client.dart';
+import 'package:xmu_hub/core/network/campus_cas_session.dart';
+import 'package:xmu_hub/core/network/campus_failure.dart';
 import 'package:xmu_hub/core/network/rate_limiter.dart';
 import 'package:xmu_hub/core/network/tron_endpoints.dart';
 import 'finance_models.dart';
@@ -127,11 +129,7 @@ List<_ParsedTableRow> _extractRows(dom.Element table) {
     }
     if (cells.isNotEmpty) {
       rows.add(
-        _ParsedTableRow(
-          element: tr,
-          cells: cells,
-          hasHeaderCells: hasTh,
-        ),
+        _ParsedTableRow(element: tr, cells: cells, hasHeaderCells: hasTh),
       );
     }
   }
@@ -367,15 +365,9 @@ class FinanceClient {
   final jar = CookieJar();
   Future<bool> Function()? identityGuard;
 
-  String? _username;
-  bool _connected = false;
-  Future<void>? _connecting;
-
-  Future<void> _guard() async {
-    if (identityGuard != null && !await identityGuard!()) {
-      throw AccountSwitchedException();
-    }
-  }
+  late final _session = CampusCasSession(
+    identityGuard: () async => await identityGuard?.call() ?? true,
+  );
 
   Future<Response<dynamic>> _hop(
     String method,
@@ -385,7 +377,7 @@ class FinanceClient {
   }) async {
     final normalized = _normalizeAllowedFinanceUri(uri);
     final result = await limiter.schedule(() async {
-      await _guard();
+      await _session.guard();
       return dio.requestUri<dynamic>(
         normalized,
         data: data,
@@ -394,12 +386,12 @@ class FinanceClient {
           contentType: contentType,
           responseType: ResponseType.plain,
           followRedirects: false,
-          validateStatus: (s) => s != null && s < 500,
+          validateStatus: (s) => s != null && s < 400,
           headers: {'User-Agent': TronEndpoints.userAgent},
         ),
       );
     });
-    await _guard();
+    await _session.guard();
     return result;
   }
 
@@ -464,27 +456,22 @@ class FinanceClient {
     String? password,
     CookieJar? sso,
   }) {
-    if (_username != null && _username != username) {
-      throw const FormatException('财务缴费会话与所选账号不一致');
-    }
-    return _connecting ??= _connect(
-      username,
-      password,
-      sso,
-    ).whenComplete(() => _connecting = null);
+    return _session.connect(
+      username: username,
+      login: () => _connect(username, password, sso),
+      renew: () => _renew(username),
+    );
   }
+
+  // Silent renewal uses the account's SSO pool without retaining a password.
+  Future<void> _renew(String username) => _connect(username, null, null);
 
   Future<void> _connect(
     String username,
     String? password,
     CookieJar? sso,
   ) async {
-    if (_connected) return;
-    await CampusSsoCookiePool.seedFromSso(
-      jar,
-      username: username,
-      sso: sso,
-    );
+    await CampusSsoCookiePool.seedFromSso(jar, username: username, sso: sso);
 
     var verifiedMain = false;
     await runCampusCasRedirectLoop(
@@ -494,7 +481,9 @@ class FinanceClient {
       password: password,
       normalizeUri: _normalizeAllowedFinanceUri,
       tooManyRedirectsMessage: '财务缴费平台登录跳转过多',
-      onLoginRequired: () => const FormatException('请重新登录所选账号以连接财务缴费平台'),
+      onLoginRequired: () => const CampusAuthExpiredFailure(),
+      onAuthError: CampusCasSession.authError,
+      onResponse: CampusCasSession.checkChallenge,
       onNonRedirect: (uri, response, html) {
         if (uri.host == origin.host && response.statusCode == 200) {
           final document = html_parser.parse(html);
@@ -514,7 +503,8 @@ class FinanceClient {
           final isLoggedInLanding =
               lowerPath.endsWith('/main.aspx') ||
               lowerPath.endsWith('/aapppage/index.aspx');
-          if (isLoggedInLanding && !_looksLikeLoginBounce(uri, response, html)) {
+          if (isLoggedInLanding &&
+              !_looksLikeLoginBounce(uri, response, html)) {
             return CasLoopDone(uri);
           }
 
@@ -526,31 +516,26 @@ class FinanceClient {
         throw const FormatException('财务缴费平台登录未完成，请更新后重试');
       },
     );
-    _connected = true;
-    _username = username;
+    await _session.guard();
     await CampusSsoCookiePool.captureFromJar(jar, username: username);
   }
 
-  Future<String> _fetchReadOnlyPage(Uri uri) async {
-    final response = await _hop('GET', uri);
-    final html = '${response.data ?? ''}';
-    if (_looksLikeLoginBounce(uri, response, html)) {
-      _connected = false;
-      throw const FormatException('财务缴费会话已过期，请刷新重试');
-    }
-    if (response.statusCode != 200) {
-      throw const FormatException('财务缴费页面暂时不可用');
-    }
-    return html;
-  }
+  Future<T> _fetchReadOnlyPage<T>(Uri uri, T Function(String) parse) =>
+      _session.read(() async {
+        final response = await _hop('GET', uri);
+        final html = '${response.data ?? ''}';
+        if (_looksLikeLoginBounce(uri, response, html)) {
+          throw const CampusAuthExpiredFailure();
+        }
+        if (response.statusCode != 200) {
+          throw const FormatException('财务缴费页面暂时不可用');
+        }
+        return parse(html);
+      });
 
-  /// Fetches current fees, paid receipts, and bank orders serially with
+  /// Fetches current fees, paid receipts, and bank orders concurrently with
   /// partial failure tolerance. Strictly read-only (never submits payments).
   Future<FinanceSnapshot> fetchSnapshot() async {
-    if (!_connected) {
-      throw const FormatException('尚未连接财务缴费平台');
-    }
-
     var currentFees = const <FinanceFeeItem>[];
     var receipts = const <FinanceReceiptRecord>[];
     var bankOrders = const <FinanceBankOrder>[];
@@ -562,8 +547,10 @@ class FinanceClient {
     await Future.wait([
       () async {
         try {
-          final html = await _fetchReadOnlyPage(currentFeesUrl);
-          currentFees = parseFinanceCurrentFeesHtml(html);
+          currentFees = await _fetchReadOnlyPage(
+            currentFeesUrl,
+            parseFinanceCurrentFeesHtml,
+          );
           sectionSuccess['currentFees'] = true;
           successes += 1;
         } on StateError {
@@ -575,8 +562,10 @@ class FinanceClient {
       }(),
       () async {
         try {
-          final html = await _fetchReadOnlyPage(receiptsUrl);
-          receipts = parseFinanceReceiptsHtml(html, baseUri: receiptsUrl);
+          receipts = await _fetchReadOnlyPage(
+            receiptsUrl,
+            (html) => parseFinanceReceiptsHtml(html, baseUri: receiptsUrl),
+          );
           sectionSuccess['receipts'] = true;
           successes += 1;
         } on StateError {
@@ -588,8 +577,10 @@ class FinanceClient {
       }(),
       () async {
         try {
-          final html = await _fetchReadOnlyPage(bankOrdersUrl);
-          bankOrders = parseFinanceOrdersHtml(html);
+          bankOrders = await _fetchReadOnlyPage(
+            bankOrdersUrl,
+            parseFinanceOrdersHtml,
+          );
           sectionSuccess['bankOrders'] = true;
           successes += 1;
         } on StateError {
@@ -603,8 +594,7 @@ class FinanceClient {
 
     if (successes == 0) {
       final err = lastError;
-      if (err is FormatException) throw err;
-      throw const FormatException('财务缴费信息读取失败，请稍后重试');
+      throw err ?? const CampusProtocolChangedFailure();
     }
 
     return FinanceFetchResult(
@@ -623,7 +613,7 @@ class FinanceClient {
   }
 
   void close() {
-    _connected = false;
+    _session.close();
     dio.close();
   }
 }

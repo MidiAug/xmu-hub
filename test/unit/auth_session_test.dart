@@ -41,6 +41,17 @@ class _FailOnceStore extends SecureStore {
   }
 }
 
+class _PasswordStore extends SecureStore {
+  _PasswordStore(this.onPassword) : super.memory();
+  final void Function() onPassword;
+
+  @override
+  Future<void> write(String key, String value) async {
+    await super.write(key, value);
+    if (key == SecureStore.keyOwnerPassword) onPassword();
+  }
+}
+
 class _PausedStore extends SecureStore {
   _PausedStore() : super.memory();
   final writing = Completer<void>();
@@ -246,94 +257,140 @@ void main() {
     expect(await store.read(SecureStore.keyUserDisplayName), isNull);
   });
 
-  for (final revoked in [true, false]) {
-    test(
-      'OAuth profile publishes only for a current login (revoked=$revoked)',
-      () async {
-        final store = SecureStore.memory();
-        final started = Completer<void>();
-        final release = Completer<void>();
-        var step = 0;
-        final dio = Dio()
-          ..httpClientAdapter = _FailingAdapter((options) async {
-            ResponseBody redirect(String target) => ResponseBody.fromString(
-              '',
-              302,
-              headers: {
-                'location': [target],
-              },
-            );
-            ResponseBody json(String body) => ResponseBody.fromString(
-              body,
-              200,
-              headers: {
-                'content-type': ['application/json'],
-                'set-cookie': ['session=fixture; Path=/'],
-              },
-            );
-            switch (++step) {
-              case 1:
-                return redirect('https://ids.xmu.edu.cn/authserver/login');
-              case 2:
-                return ResponseBody.fromString(
-                  '<input id="pwdEncryptSalt" value="1234567890123456"><input name="execution" value="fixture">',
-                  200,
-                );
-              case 3:
-                return redirect(
-                  'https://c-mobile.xmu.edu.cn/callback?code=fixture',
-                );
-              case 4:
-                return json('{"access_token":"fixture"}');
-              case 5:
-                return json('{}');
-              default:
-                started.complete();
-                await release.future;
-                return json('{"id":7,"name":"fixture"}');
-            }
-          });
-        final http = TronHttpClient(
-          store: store,
-          dio: dio,
-          cookieJar: CookieJar(),
-          rateLimiter: RateLimiter(minInterval: Duration.zero),
-        );
-        final auth = AuthController(AuthRepository(http: http, store: store));
-        addTearDown(auth.dispose);
-        final pending = auth.signIn(
-          username: 'test',
-          password: 'fixture',
-          rememberPassword: true,
-        );
-        await started.future;
-        expect(await store.read(SessionKey.owner.secureCookieKey), isNull);
-        if (revoked) await auth.signOut();
-        release.complete();
-        await pending;
-        if (!revoked) {
-          expect(auth.state.status, AuthStatus.signedIn);
-          expect(await store.read(SecureStore.keyUserId), '7');
-          expect(await store.read(SecureStore.keyOwnerPassword), 'fixture');
-          expect(
-            await store.read(SessionKey.owner.secureCookieKey),
-            contains('session'),
+  for (final mode in [
+    'revoked',
+    'success',
+    'password failure',
+    'password revoked',
+    'password superseded',
+  ]) {
+    final revoked = mode == 'revoked';
+    test('OAuth profile publishes only for a current login ($mode)', () async {
+      var current = true;
+      var wrotePassword = false;
+      late final AuthRepository repository;
+      Future<UserProfile>? replacement;
+      final store = _PasswordStore(() {
+        wrotePassword = true;
+        if (mode == 'password failure') throw StateError('write failed');
+        if (mode == 'password revoked') current = false;
+        if (mode == 'password superseded') {
+          replacement ??= repository.signIn(
+            username: 'replacement',
+            password: 'second',
+            rememberPassword: true,
           );
-          return;
         }
-        expect(auth.state.status, AuthStatus.signedOut);
-        for (final key in [
-          SessionKey.owner.secureCookieKey,
-          SecureStore.keyUserId,
-          SecureStore.keyUserDisplayName,
-          SecureStore.keyOwnerPassword,
-          SecureStore.keyLastUsername,
-        ]) {
-          expect(await store.read(key), isNull, reason: key);
-        }
-        expect(await http.exportCookiesJson(), isNull);
-      },
-    );
+      });
+      final started = Completer<void>();
+      final release = Completer<void>();
+      var step = 0;
+      final dio = Dio()
+        ..httpClientAdapter = _FailingAdapter((options) async {
+          ResponseBody redirect(String target) => ResponseBody.fromString(
+            '',
+            302,
+            headers: {
+              'location': [target],
+            },
+          );
+          ResponseBody json(String body) => ResponseBody.fromString(
+            body,
+            200,
+            headers: {
+              'content-type': ['application/json'],
+              'set-cookie': [
+                step <= 6
+                    ? 'session=fixture; Path=/'
+                    : 'session=second; Path=/',
+              ],
+            },
+          );
+          switch ((step++ % 6) + 1) {
+            case 1:
+              return redirect('https://ids.xmu.edu.cn/authserver/login');
+            case 2:
+              return ResponseBody.fromString(
+                '<input id="pwdEncryptSalt" value="1234567890123456"><input name="execution" value="fixture">',
+                200,
+              );
+            case 3:
+              return redirect(
+                'https://c-mobile.xmu.edu.cn/callback?code=fixture',
+              );
+            case 4:
+              return json('{"access_token":"fixture"}');
+            case 5:
+              return json('{}');
+            default:
+              if (step > 6) return json('{"id":8,"name":"replacement"}');
+              started.complete();
+              await release.future;
+              return json('{"id":7,"name":"fixture"}');
+          }
+        });
+      final http = TronHttpClient(
+        store: store,
+        dio: dio,
+        cookieJar: CookieJar(),
+        rateLimiter: RateLimiter(minInterval: Duration.zero),
+      );
+      repository = AuthRepository(http: http, store: store);
+      final auth = AuthController(repository);
+      addTearDown(auth.dispose);
+      final duringCommit = mode.startsWith('password');
+      final pending = duringCommit
+          ? expectLater(
+              repository.signIn(
+                username: 'test',
+                password: 'fixture',
+                rememberPassword: true,
+                operation: AuthOperationContext(() => current),
+              ),
+              throwsA(isA<AuthException>()),
+            )
+          : auth.signIn(
+              username: 'test',
+              password: 'fixture',
+              rememberPassword: true,
+            );
+      await started.future;
+      expect(await store.read(SessionKey.owner.secureCookieKey), isNull);
+      if (revoked) await auth.signOut();
+      release.complete();
+      await pending;
+      if (duringCommit) expect(wrotePassword, isTrue);
+      if (mode == 'password superseded') {
+        expect((await replacement!).id, 8);
+        expect(await store.read(SecureStore.keyUserId), '8');
+        expect(await store.read(SecureStore.keyLastUsername), 'replacement');
+        expect(await store.read(SecureStore.keyOwnerPassword), 'second');
+        expect(await http.exportCookiesJson(), contains('second'));
+        return;
+      }
+      if (mode == 'success') {
+        expect(auth.state.status, AuthStatus.signedIn);
+        expect(await store.read(SecureStore.keyUserId), '7');
+        expect(await store.read(SecureStore.keyOwnerPassword), 'fixture');
+        expect(
+          await store.read(SessionKey.owner.secureCookieKey),
+          contains('session'),
+        );
+        return;
+      }
+      if (revoked) expect(auth.state.status, AuthStatus.signedOut);
+      for (final key in [
+        SessionKey.owner.secureCookieKey,
+        SecureStore.keyUserId,
+        SecureStore.keyUserDisplayName,
+        SecureStore.keyOwnerPassword,
+        SecureStore.keyLastUsername,
+        SecureStore.keyRememberPassword,
+      ]) {
+        expect(await store.read(key), isNull, reason: key);
+      }
+      expect(await http.exportCookiesJson(), isNull);
+    });
   }
 
   test(

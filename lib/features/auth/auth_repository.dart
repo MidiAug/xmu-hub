@@ -13,7 +13,7 @@ import 'package:xmu_hub/core/session/session_key.dart';
 import 'package:xmu_hub/core/session/cookie_codec.dart';
 import 'package:xmu_hub/core/storage/secure_store.dart';
 import 'package:xmu_hub/features/auth/auth_models.dart';
-import 'package:xmu_hub/features/auth/ids_auth.dart';
+import 'package:xmu_hub/core/network/ids_auth_protocol.dart';
 
 final class AuthOperationContext {
   const AuthOperationContext(this.isCurrent);
@@ -23,6 +23,16 @@ final class AuthOperationContext {
     if (!isCurrent()) throw AuthException('认证操作已失效');
   }
 }
+
+typedef _LoginCredentials = ({String username, String password, bool remember});
+
+typedef _PendingAuth = ({
+  UserProfile profile,
+  String? cookies,
+  String sso,
+  bool replace,
+  _LoginCredentials? credentials,
+});
 
 class AuthRepository {
   AuthRepository({
@@ -83,6 +93,7 @@ class AuthRepository {
     AuthOperationContext? operation,
   }) async {
     try {
+      _generation++;
       final op = _capture(operation);
       op.check();
       final client = _stagingClient();
@@ -116,23 +127,16 @@ class AuthRepository {
       AppLog.event('login.step', fields: {'step': 'follow_code'});
       final code = await _followToAuthCode(next, client, op);
       AppLog.event('login.step', fields: {'step': 'oauth_token'});
-      final profile = await _exchangeCode(code, op, client);
-      await _serialize(() async {
-        op.check();
-        await store.write(SecureStore.keyLastUsername, username);
-        if (profile.studentNo == null) {
-          op.check();
-          await identity.bindStudentNumber(username);
-        }
-        op.check();
-        await store.write(SecureStore.keyRememberPassword, '$rememberPassword');
-        op.check();
-        if (rememberPassword) {
-          await store.write(SecureStore.keyOwnerPassword, password);
-        } else {
-          await store.delete(SecureStore.keyOwnerPassword);
-        }
-      });
+      final profile = await _exchangeCode(
+        code,
+        op,
+        client,
+        credentials: (
+          username: username,
+          password: password,
+          remember: rememberPassword,
+        ),
+      );
       AppLog.event(
         'login.step',
         fields: {'step': 'done', 'userId': profile.id},
@@ -214,13 +218,17 @@ class AuthRepository {
   Future<UserProfile> completeOAuthCode(
     String code, {
     AuthOperationContext? operation,
-  }) => _exchangeCode(code, _capture(operation), _stagingClient());
+  }) {
+    _generation++;
+    return _exchangeCode(code, _capture(operation), _stagingClient());
+  }
 
   Future<UserProfile> _exchangeCode(
     String code,
     AuthOperationContext op,
-    TronHttpClient client,
-  ) async {
+    TronHttpClient client, {
+    _LoginCredentials? credentials,
+  }) async {
     await client.init();
     op.check();
     final tokenRes = await client.postUri<Map<String, dynamic>>(
@@ -247,7 +255,7 @@ class AuthRepository {
       TronEndpoints.loginAccessToken(),
       data: {'access_token': accessToken, 'org_id': 1},
     );
-    return _fetchProfile(op, client);
+    return _fetchProfile(op, client, credentials: credentials);
   }
 
   Future<UserProfile?> tryRestoreSession({
@@ -281,8 +289,9 @@ class AuthRepository {
 
   Future<UserProfile> _fetchProfile(
     AuthOperationContext op,
-    TronHttpClient? client,
-  ) async {
+    TronHttpClient? client, {
+    _LoginCredentials? credentials,
+  }) async {
     String? original;
     final staged = client ?? _stagingClient();
     if (client == null) {
@@ -303,29 +312,80 @@ class AuthRepository {
     final cookies = await staged.exportCookiesJson();
     final idsUri = AcademicSession.ids.resolve('/authserver/login');
     final sso = await staged.cookieJar!.loadForRequest(idsUri);
-    await _serialize(() async {
-      op.check();
-      if (client != null) {
+    final _PendingAuth pending = (
+      profile: profile,
+      cookies: client != null || cookies != original ? cookies ?? '[]' : null,
+      sso: encodeCookies(sso),
+      replace: client != null,
+      credentials: credentials,
+    );
+    await _serialize(() => _commit(pending, op));
+    return profile;
+  }
+
+  Future<void> _commit(_PendingAuth pending, AuthOperationContext op) async {
+    op.check();
+    final profile = pending.profile;
+    final credentials = pending.credentials;
+    try {
+      if (pending.replace) {
         await http.clearSession();
         op.check();
       }
-      if (client != null || cookies != original) {
-        await http.importCookiesJson(cookies ?? '[]');
-      }
-      if (sso.isNotEmpty) {
+      if (pending.cookies case final cookies?) {
+        await http.importCookiesJson(cookies);
         op.check();
-        await http.cookieJar!.saveFromResponse(idsUri, sso);
       }
-      op.check();
+      final sso = decodeCookies(pending.sso);
+      if (sso.isNotEmpty) {
+        await http.cookieJar!.saveFromResponse(
+          AcademicSession.ids.resolve('/authserver/login'),
+          sso,
+        );
+        op.check();
+      }
       await store.write(SecureStore.keyUserDisplayName, profile.name);
       op.check();
       await store.write(SecureStore.keyUserId, '${profile.id}');
-      if (profile.studentNo != null) {
+      if (credentials != null) {
         op.check();
-        await identity.bindStudentNumber(profile.studentNo);
+        await store.write(SecureStore.keyLastUsername, credentials.username);
+        op.check();
+        await store.write(
+          SecureStore.keyRememberPassword,
+          '${credentials.remember}',
+        );
+        op.check();
+        if (credentials.remember) {
+          await store.write(SecureStore.keyOwnerPassword, credentials.password);
+        } else {
+          await store.delete(SecureStore.keyOwnerPassword);
+        }
       }
-    });
-    return profile;
+      final student = profile.studentNo ?? credentials?.username;
+      if (student != null) {
+        op.check();
+        await identity.bindStudentNumber(student);
+      }
+      if (pending.replace) op.check();
+    } catch (_) {
+      // Stay on the same queue until every compensation has settled.
+      if (pending.replace) {
+        await Future.wait([
+          http.clearSession(),
+          for (final key in [
+            SessionKey.owner.secureCookieKey,
+            SecureStore.keyUserId,
+            SecureStore.keyUserDisplayName,
+            SecureStore.keyOwnerPassword,
+            SecureStore.keyLastUsername,
+            SecureStore.keyRememberPassword,
+          ])
+            store.delete(key),
+        ]);
+      }
+      rethrow;
+    }
   }
 
   Future<void> signOut() {

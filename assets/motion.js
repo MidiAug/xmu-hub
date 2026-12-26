@@ -1,4 +1,4 @@
-/* Progressive-enhancement motion choreography for LuXi (xmu-hub) site.
+/* Progressive-enhancement flagship motion choreography for LuXi (xmu-hub).
  * Zero external dependencies; degrades gracefully when JS is disabled or
  * prefers-reduced-motion is active. */
 (() => {
@@ -8,7 +8,7 @@
   const root = document.documentElement;
   root.classList.add('js-motion');
 
-  /* 1. Sticky header scroll progress hairline + scrolled elevation */
+  /* 1. Sticky glass header reading progress hairline + elevation */
   const header = document.querySelector('header');
   let progressBar = null;
   if (header) {
@@ -19,21 +19,23 @@
   }
 
   /* 2. Scroll-triggered staggered spring reveals */
-  const revealGroups = [
-    '.section-heading',
+  const groupRevealSelectors = [
     '.feature-strip',
-    '.pillars-grid',
-    '.mobile-copy',
-    '.phone-pair',
-    '.campus-grid',
-    '.teaching-copy',
+    '.bento-grid',
+    '.desktop-showcase-grid',
     '.teaching-details',
     '.trust-grid',
+    '.platform-grid',
+  ];
+
+  const singleRevealSelectors = [
+    '.section-heading',
+    '.phone-fan',
+    '.mobile-meta-bar',
+    '.teaching-copy',
     '.closing',
-    '.article > header',
     '.article > section',
-    '.step-list',
-    '.faq-list',
+    '.article > .notice',
   ];
 
   const targets = [];
@@ -49,23 +51,17 @@
     targets.push(el);
   }
 
-  for (const selector of revealGroups) {
+  for (const selector of groupRevealSelectors) {
+    document.querySelectorAll(selector).forEach((container) => {
+      Array.from(container.children).forEach((child, index) => {
+        markReveal(child, Math.min(index, 6) * 70);
+      });
+    });
+  }
+
+  for (const selector of singleRevealSelectors) {
     document.querySelectorAll(selector).forEach((node) => {
-      if (
-        node.classList.contains('feature-strip') ||
-        node.classList.contains('pillars-grid') ||
-        node.classList.contains('campus-grid') ||
-        node.classList.contains('teaching-details') ||
-        node.classList.contains('trust-grid') ||
-        node.classList.contains('step-list') ||
-        node.classList.contains('faq-list')
-      ) {
-        Array.from(node.children).forEach((child, index) => {
-          markReveal(child, Math.min(index, 6) * 75);
-        });
-      } else {
-        markReveal(node, 0);
-      }
+      markReveal(node, 0);
     });
   }
 
@@ -79,7 +75,7 @@
           }
         }
       },
-      { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+      { rootMargin: '0px 0px -7% 0px', threshold: 0.06 },
     );
 
     for (const el of targets) {
@@ -94,11 +90,13 @@
     for (const el of targets) el.classList.add('is-revealed');
   }
 
-  /* 3. Cursor-tracking specular spotlight on elevated cards (fine pointer only) */
+  /* 3. Fine-pointer interactive polish: specular spotlight + hero 3D micro-tilt */
   const finePointer = window.matchMedia('(pointer: fine)').matches;
+  const heroFloatPills = Array.from(document.querySelectorAll('.hero-float'));
+
   if (finePointer) {
     const spotlightCards = document.querySelectorAll(
-      '.rhythm-card, .pillar-card, .feature-card, .trust-card',
+      '.spotlight-card, .platform-card',
     );
     for (const card of spotlightCards) {
       card.addEventListener(
@@ -114,27 +112,35 @@
       );
     }
 
-    /* Subtle 3D perspective tilt on hero showcase */
     const showcase = document.querySelector('.hero-showcase');
     if (showcase) {
       let tiltRaf = 0;
       let targetRx = 0;
       let targetRy = 0;
+      let targetNx = 0;
+      let targetNy = 0;
 
       const applyTilt = () => {
         tiltRaf = 0;
         showcase.style.setProperty('--tilt-x', `${targetRx.toFixed(2)}deg`);
         showcase.style.setProperty('--tilt-y', `${targetRy.toFixed(2)}deg`);
+        for (const pill of heroFloatPills) {
+          const depth = parseFloat(pill.dataset.depth || '1');
+          const px = (targetNx * 14 * depth).toFixed(1);
+          const py = (targetNy * 10 * depth).toFixed(1);
+          pill.style.setProperty('--pill-px', `${px}px`);
+          pill.style.setProperty('--pill-py', `${py}px`);
+        }
       };
 
       showcase.addEventListener(
         'pointermove',
         (event) => {
           const rect = showcase.getBoundingClientRect();
-          const nx = (event.clientX - rect.left) / rect.width - 0.5;
-          const ny = (event.clientY - rect.top) / rect.height - 0.5;
-          targetRy = nx * 4.2;
-          targetRx = -ny * 3.4;
+          targetNx = (event.clientX - rect.left) / rect.width - 0.5;
+          targetNy = (event.clientY - rect.top) / rect.height - 0.5;
+          targetRy = targetNx * 3.8;
+          targetRx = -targetNy * 3.0;
           if (!tiltRaf) tiltRaf = requestAnimationFrame(applyTilt);
         },
         { passive: true },
@@ -145,6 +151,8 @@
         () => {
           targetRx = 0;
           targetRy = 0;
+          targetNx = 0;
+          targetNy = 0;
           if (!tiltRaf) tiltRaf = requestAnimationFrame(applyTilt);
         },
         { passive: true },
@@ -152,13 +160,13 @@
     }
   }
 
-  /* 4. Smooth scroll-linked parallax for hero & mobile phone pair */
+  /* 4. Scroll-linked parallax: hero phone, floating telemetry pills & 3-phone fan */
   const heroShowcase = document.querySelector('.hero-showcase');
   const heroPhone = document.querySelector('.hero-phone');
-  const phonePair = document.querySelector('.phone-pair');
-  const pairFrames = phonePair
-    ? phonePair.querySelectorAll('.phone-frame')
-    : [];
+  const phoneFan = document.querySelector('.phone-fan');
+  const fanLeft = phoneFan ? phoneFan.querySelector('.fan-left') : null;
+  const fanCenter = phoneFan ? phoneFan.querySelector('.fan-center') : null;
+  const fanRight = phoneFan ? phoneFan.querySelector('.fan-right') : null;
 
   let scrollRaf = 0;
   const updateScroll = () => {
@@ -173,29 +181,46 @@
       progressBar.style.transform = `scaleX(${progress.toFixed(4)})`;
     }
     if (header) {
-      header.classList.toggle('is-scrolled', scrollY > 12);
+      header.classList.toggle('is-scrolled', scrollY > 10);
     }
 
-    if (heroShowcase && heroPhone) {
+    if (heroShowcase) {
       const rect = heroShowcase.getBoundingClientRect();
-      if (rect.bottom > -120 && rect.top < window.innerHeight + 120) {
+      if (rect.bottom > -140 && rect.top < window.innerHeight + 140) {
         const centerOffset =
           (rect.top + rect.height * 0.5 - window.innerHeight * 0.5) /
           window.innerHeight;
-        const phoneShift = Math.max(-22, Math.min(22, centerOffset * 34));
-        heroPhone.style.setProperty('--parallax-y', `${phoneShift.toFixed(1)}px`);
+        if (heroPhone) {
+          const phoneShift = Math.max(-24, Math.min(24, centerOffset * 36));
+          heroPhone.style.setProperty(
+            '--parallax-y',
+            `${phoneShift.toFixed(1)}px`,
+          );
+        }
+        for (const pill of heroFloatPills) {
+          const depth = parseFloat(pill.dataset.depth || '1');
+          const shift = Math.max(
+            -26,
+            Math.min(26, centerOffset * -28 * depth),
+          );
+          pill.style.setProperty('--pill-sy', `${shift.toFixed(1)}px`);
+        }
       }
     }
 
-    if (phonePair && pairFrames.length >= 2) {
-      const rect = phonePair.getBoundingClientRect();
-      if (rect.bottom > -100 && rect.top < window.innerHeight + 100) {
+    if (phoneFan && fanLeft && fanCenter && fanRight) {
+      const rect = phoneFan.getBoundingClientRect();
+      if (rect.bottom > -120 && rect.top < window.innerHeight + 120) {
         const ratio =
           (rect.top + rect.height * 0.5 - window.innerHeight * 0.5) /
           window.innerHeight;
-        const shift = Math.max(-16, Math.min(16, ratio * 22));
-        pairFrames[0].style.setProperty('--pair-y', `${(-shift * 0.6).toFixed(1)}px`);
-        pairFrames[1].style.setProperty('--pair-y', `${(shift * 0.85).toFixed(1)}px`);
+        const clamped = Math.max(-1, Math.min(1, ratio));
+        fanLeft.style.setProperty('--fan-y', `${(clamped * 24).toFixed(1)}px`);
+        fanCenter.style.setProperty(
+          '--fan-y',
+          `${(-clamped * 16).toFixed(1)}px`,
+        );
+        fanRight.style.setProperty('--fan-y', `${(clamped * 24).toFixed(1)}px`);
       }
     }
   };

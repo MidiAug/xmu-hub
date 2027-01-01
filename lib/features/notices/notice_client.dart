@@ -6,6 +6,14 @@ import 'package:xmu_hub/core/text/html_plain_text.dart';
 
 import 'notice_models.dart';
 
+/// A validator is only useful together with the list it describes.
+class NoticeListSnapshot {
+  const NoticeListSnapshot(this.items, {this.etag, this.lastModified});
+  final List<CampusNoticeItem> items;
+  final String? etag;
+  final String? lastModified;
+}
+
 /// Fetches and parses public XMU notice list pages and article plain text.
 ///
 /// Never executes or renders remote HTML/JS and never attaches login cookies.
@@ -102,16 +110,41 @@ class CampusNoticeClient {
   }
 
   /// Fetches and parses a notice list page for [source].
-  Future<List<CampusNoticeItem>> fetchNoticeList(
+  Future<NoticeListSnapshot> fetchNoticeList(
     NoticeSource source, {
     int limit = 30,
+    NoticeListSnapshot? cached,
   }) async {
+    final headers = <String, String>{
+      if (cached?.etag case final tag? when tag.isNotEmpty)
+        'If-None-Match': tag
+      else if (cached?.lastModified case final date? when date.isNotEmpty)
+        'If-Modified-Since': date,
+    };
     final response = await _dio.get<List<int>>(
       source.listUrl,
-      options: Options(responseType: ResponseType.bytes),
+      options: Options(
+        responseType: ResponseType.bytes,
+        headers: headers,
+        validateStatus: (status) =>
+            status == 200 || (status == 304 && headers.isNotEmpty),
+      ),
     );
+    final unchanged = response.statusCode == 304;
     final html = _decodeHtmlBytes(response.data);
-    return parseNoticeListHtml(html, source, limit: limit);
+    final items = unchanged
+        ? cached!.items
+        : parseNoticeListHtml(html, source, limit: limit);
+    if (items.isEmpty && (cached?.items.isNotEmpty ?? false)) {
+      throw const FormatException('通知列表未解析到有效条目');
+    }
+    return NoticeListSnapshot(
+      items,
+      etag: response.headers.value('etag') ?? (unchanged ? cached?.etag : null),
+      lastModified:
+          response.headers.value('last-modified') ??
+          (unchanged ? cached?.lastModified : null),
+    );
   }
 
   /// Fetches a notice article URL and extracts safe plain text only.

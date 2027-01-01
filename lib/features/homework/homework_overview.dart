@@ -14,6 +14,7 @@ import 'package:xmu_hub/features/homework/homework_cache.dart';
 import 'package:xmu_hub/core/cache/cache_revisions.dart';
 import 'package:xmu_hub/features/rollcall/course_catalog_providers.dart';
 import 'package:xmu_hub/features/rollcall/rollcall_account.dart';
+import 'package:xmu_hub/features/schedule/academic_schedule.dart';
 
 final homeworkClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
@@ -24,10 +25,12 @@ class HomeworkOverview {
     this.items, {
     this.failedCourses = 0,
     this.pendingRefresh = false,
+    this.remainingCourses = 0,
   });
   final List<HomeworkItem> items;
   final int failedCourses;
   final bool pendingRefresh;
+  final int remainingCourses;
 }
 
 final homeworkOverviewProvider =
@@ -36,8 +39,8 @@ final homeworkOverviewProvider =
       HomeworkOverview
     >(HomeworkOverviewNotifier.new);
 
-/// Only mounted by the visible homework page. Courses share the existing disk
-/// mirrors, but are read serially without mounting persistent family providers.
+/// Shared by startup prewarm and the visible page. Restore disk data before
+/// mounting any provider whose cold build might wait for the network.
 class HomeworkOverviewNotifier
     extends AutoDisposeAsyncNotifier<HomeworkOverview> {
   static const checkTtl = CachePolicy.homeworkActiveFreshFor;
@@ -48,6 +51,8 @@ class HomeworkOverviewNotifier
   Future<bool>? _refreshing;
   int? _workRevision;
   bool _active = true;
+  int? _lastReconciled;
+  final _pendingRemovals = <int>{};
 
   @override
   Future<HomeworkOverview> build() async {
@@ -66,20 +71,25 @@ class HomeworkOverviewNotifier
     final auth = ref.read(authControllerProvider);
     _scope = ref.watch(selectedRollcallAccountProvider);
     _owner = auth.profile?.id;
+    _lastReconciled = null;
+    _pendingRemovals.clear();
     _checkedAt = null;
     if (!auth.isSignedIn || _owner == null) return const HomeworkOverview([]);
     if (!_active) return const HomeworkOverview([]);
-    final cached = await _load(
-      force: false,
-      revision: revision,
-      cacheOnly: true,
-    );
+    final uid = _scope ?? _owner!;
+    final catalog = await readAcademicCatalog(uid);
+    _check(revision);
+    final cached = await readCachedHomework(uid, catalog);
+    _check(revision);
     unawaited(
       Future<void>(() async {
         if (_revision == revision) await ensureFresh();
       }),
     );
-    return cached;
+    return HomeworkOverview(
+      cached.items..sort(compareHomeworkTodos),
+      pendingRefresh: true,
+    );
   }
 
   void _check(int revision) {
@@ -89,20 +99,24 @@ class HomeworkOverviewNotifier
   Future<HomeworkOverview> _load({
     required bool force,
     required int revision,
-    bool cacheOnly = false,
   }) async {
     final epoch = JsonDiskCache.captureWriteEpoch();
     final uid = _scope ?? _owner!;
     final scope = _scope;
     final repository = ref.read(homeworkRepositoryProvider);
-    final merged = <HomeworkItem>[];
-    CourseCatalogSnapshot? catalog;
-    var failed = 0;
-    var needsNetwork = false;
     final now = ref.read(homeworkClockProvider)();
-    var todos = <HomeworkItem>[];
+    var failed = 0;
+    final prior = await JsonDiskCache.readList('homework_todos_$uid');
+    _check(revision);
+    final previousTodos = [
+      for (final row in prior?.items ?? const <Map<String, dynamic>>[])
+        HomeworkItem.fromJson(row),
+    ];
+    var todos = previousTodos;
     try {
-      if (!cacheOnly) {
+      // Join the cold build even on failure, so one check sends one request.
+      final feed = ref.read(homeworkTodosProvider);
+      if (prior != null || !feed.isLoading) {
         await ref
             .read(homeworkTodosProvider.notifier)
             .ensureFresh(
@@ -113,84 +127,167 @@ class HomeworkOverviewNotifier
       }
       _check(revision);
       todos = await ref.read(homeworkTodosProvider.future);
-      final todoAt = ref.read(homeworkTodosProvider.notifier).lastUpdatedAt;
-      if (todoAt == null ||
-          now.difference(todoAt) >= HomeworkTodosNotifier.ttl) {
-        needsNetwork = true;
-      }
-      for (final item in todos) {
-        merged.add(item);
+      _check(revision);
+      // A vanished todo may just have been submitted. Recheck that course
+      // before dropping anything from its mirror.
+      final current = todos.map(homeworkTodoIdentityKey).toSet();
+      for (final item in previousTodos) {
+        if (item.isHomework &&
+            item.courseId != null &&
+            !current.contains(homeworkTodoIdentityKey(item))) {
+          _pendingRemovals.add(item.courseId!);
+        }
       }
     } catch (_) {
       _check(revision);
       failed++;
     }
+
     final catalogProvider = ref.read(scopedCourseCatalogProvider(scope));
+    CourseCatalogSnapshot? catalog;
     try {
       catalog = await ref.read(catalogProvider.future);
-      _check(revision);
-      for (final course
-          in catalog?.courses.where((c) => !c.isTeaching) ??
-              <CatalogCourse>[]) {
-        final cid = int.tryParse(course.id);
-        if (cid == null) continue;
-        final suffix = 'course_homework_${uid}_$cid';
-        final disk = await JsonDiskCache.readList(suffix);
-        _check(revision);
-        List<HomeworkItem> items = [
-          for (final json in disk?.items ?? <Map<String, dynamic>>[])
-            HomeworkItem.fromJson(json),
-        ];
-        final reason = homeworkRefreshReason(
-          disk: disk,
-          course: course,
-          todos: todos,
-          now: ref.read(homeworkClockProvider)(),
-        );
-        if (reason != null) needsNetwork = true;
-        if (!cacheOnly && reason != null) {
-          try {
-            await prepareHomeworkSession(ref, scope);
-            _check(revision);
-            items = await FetchLog.run(
-              event: 'homework.overview.course',
-              trigger: reason,
-              fields: {'userId': uid, 'courseId': cid},
-              fetch: () => repository.fetchCourseHomework(cid),
-            );
-            _check(revision);
-            await JsonDiskCache.writeList(suffix, [
-              for (final item in items) item.toJson(),
-            ], clearEpoch: epoch);
-            _check(revision);
-            ref.invalidate(courseHomeworkProvider(cid));
-            ref.read(homeworkCacheRevisionProvider.notifier).state++;
-          } catch (_) {
-            _check(revision);
-            failed++;
-          }
-          await Future<void>.delayed(CachePolicy.courseFetchGap);
-          _check(revision);
-        }
-        for (final item in items) {
-          final seeded = item.copyWith(courseId: cid, courseName: course.title);
-          merged.add(seeded);
-        }
-      }
     } catch (_) {
       _check(revision);
       failed++;
     }
-    final items = mergeHomeworkItems(merged, catalog)
-      ..sort(compareHomeworkTodos);
-    if (failed == 0 && (!cacheOnly || !needsNetwork)) {
-      _checkedAt = ref.read(homeworkClockProvider)();
+    _check(revision);
+    catalog ??= await readAcademicCatalog(uid);
+    _check(revision);
+    final courses = <int, CatalogCourse>{
+      for (final course in catalog?.courses ?? const <CatalogCourse>[])
+        if (!course.isTeaching && int.tryParse(course.id) != null)
+          int.parse(course.id): course,
+    };
+    String suffix(int id) => 'course_homework_${uid}_$id';
+    final mirrors = await Future.wait([
+      for (final id in courses.keys) JsonDiskCache.readList(suffix(id)),
+    ]);
+    _check(revision);
+
+    final byCourse = <int, List<HomeworkItem>>{};
+    final tasks = <({int id, String reason})>[];
+    final overdue = <int>[];
+    var index = 0;
+    for (final entry in courses.entries) {
+      final id = entry.key;
+      final disk = mirrors[index++];
+      byCourse[id] = [
+        for (final row in disk?.items ?? const <Map<String, dynamic>>[])
+          HomeworkItem.fromJson(row),
+      ];
+      final reason = homeworkRefreshReason(
+        disk: disk,
+        course: entry.value,
+        todos: todos,
+        now: now,
+      );
+      if (reason != null || _pendingRemovals.contains(id)) {
+        tasks.add((id: id, reason: reason ?? 'todo_removed'));
+      } else if (disk != null &&
+          now.difference(disk.fetchedAt) >=
+              CachePolicy.homeworkReconcileAfter) {
+        overdue.add(id);
+      }
     }
-    return HomeworkOverview(
-      items,
-      failedCourses: failed,
-      pendingRefresh: cacheOnly && needsNetwork,
-    );
+    // Rotate across silent courses without launching a semester-wide rescan.
+    if (overdue.isNotEmpty) {
+      overdue.sort();
+      final id = overdue.firstWhere(
+        (id) => id > (_lastReconciled ?? -1),
+        orElse: () => overdue.first,
+      );
+      tasks.add((id: id, reason: 'periodic_reconcile'));
+    }
+
+    var remaining = tasks.length;
+    HomeworkOverview snapshot() {
+      final items = mergeHomeworkItems([
+        ...todos,
+        for (final entry in byCourse.entries)
+          for (final item in entry.value)
+            item.copyWith(
+              courseId: entry.key,
+              courseName: courses[entry.key]!.title,
+            ),
+      ], catalog)..sort(compareHomeworkTodos);
+      return HomeworkOverview(
+        items,
+        failedCourses: failed,
+        pendingRefresh: remaining > 0,
+        remainingCourses: remaining,
+      );
+    }
+
+    if (tasks.isEmpty) return snapshot();
+    state = AsyncData(snapshot());
+    _check(revision);
+    try {
+      await prepareHomeworkSession(ref, scope);
+    } catch (_) {
+      _check(revision);
+      failed += remaining;
+      remaining = 0;
+      return snapshot();
+    }
+    _check(revision);
+    await _runCourseChecks(tasks, revision, (task) async {
+      if (task.reason == 'periodic_reconcile') _lastReconciled = task.id;
+      try {
+        final items = await FetchLog.run(
+          event: 'homework.overview.course',
+          trigger: task.reason,
+          fields: {'userId': uid, 'courseId': task.id},
+          fetch: () => repository.fetchCourseHomework(task.id),
+        );
+        _check(revision);
+        final saved = await JsonDiskCache.writeList(suffix(task.id), [
+          for (final item in items) item.toJson(),
+        ], clearEpoch: epoch);
+        _check(revision);
+        if (!saved) throw StateError('作业缓存已清除');
+        byCourse[task.id] = items;
+        _pendingRemovals.remove(task.id);
+        ref.invalidate(courseHomeworkProvider(task.id));
+        ref.read(homeworkCacheRevisionProvider.notifier).state++;
+      } catch (_) {
+        _check(revision);
+        failed++;
+      }
+      _check(revision);
+      remaining--;
+      if (remaining > 0) state = AsyncData(snapshot());
+    });
+    _check(revision);
+    _checkedAt = ref.read(homeworkClockProvider)();
+    return snapshot();
+  }
+
+  /// Stagger starts while allowing a slow response to overlap the next one.
+  /// The HTTP client's global background budget still applies.
+  Future<void> _runCourseChecks<T>(
+    List<T> tasks,
+    int revision,
+    Future<void> Function(T) run,
+  ) async {
+    var next = 0;
+    var startGate = Future<void>.value();
+    Future<void> worker() async {
+      while (next < tasks.length) {
+        _check(revision);
+        final index = next++;
+        if (index > 0) {
+          startGate = startGate.then(
+            (_) => Future<void>.delayed(CachePolicy.courseFetchGap),
+          );
+          await startGate;
+          _check(revision);
+        }
+        await run(tasks[index]);
+      }
+    }
+
+    await Future.wait([worker(), if (tasks.length > 1) worker()]);
   }
 
   /// False for a fresh snapshot or a check already owned by another caller.

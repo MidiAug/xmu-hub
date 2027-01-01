@@ -4,6 +4,9 @@ abstract final class CachePolicy {
   static const homeworkActiveFreshFor = Duration(minutes: 5);
   static const homeworkStatusFailureBackoff = Duration(minutes: 5);
 
+  /// Reconcile one old course per check, even if the todo feed stays silent.
+  static const homeworkReconcileAfter = Duration(days: 7);
+
   /// Enter-SWR floor for todos / course homework / per-course rollcalls.
   static const enterSwrFreshFor = Duration(hours: 2);
 

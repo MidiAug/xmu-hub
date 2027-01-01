@@ -22,10 +22,13 @@ import '../fixtures/desktop_ui_capture.dart';
 
 class _FakeNoticeClient extends CampusNoticeClient {
   @override
-  Future<List<CampusNoticeItem>> fetchNoticeList(
+  Future<NoticeListSnapshot> fetchNoticeList(
     NoticeSource source, {
     int limit = 30,
-  }) async {
+    NoticeListSnapshot? cached,
+  }) async => NoticeListSnapshot(_items(source));
+
+  List<CampusNoticeItem> _items(NoticeSource source) {
     switch (source.id) {
       case 'jwc':
         return <CampusNoticeItem>[

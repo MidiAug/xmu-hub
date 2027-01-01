@@ -17,6 +17,7 @@ abstract final class AppIcons {
   static const serviceLogistics = CupertinoIcons.wrench_fill;
   static const serviceStudyResources = CupertinoIcons.collections_solid;
   static const serviceAgenda = CupertinoIcons.clock_fill;
+  static const serviceFocus = CupertinoIcons.timer;
   static const serviceNotices = CupertinoIcons.bell_fill;
   static const serviceShuttle = CupertinoIcons.bus;
   static const serviceCourseware = CupertinoIcons.folder_fill;

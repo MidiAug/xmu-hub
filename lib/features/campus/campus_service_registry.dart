@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xmu_hub/core/config/app_capabilities.dart';
@@ -7,6 +8,9 @@ import 'package:xmu_hub/features/study_resources/study_resource_catalog.dart';
 import 'package:xmu_hub/features/study_resources/study_resource_models.dart';
 
 import 'campus_knowledge.dart';
+
+bool get hasFocusTimer =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 sealed class CampusServiceAction {
   const CampusServiceAction();
@@ -26,6 +30,7 @@ enum CampusService implements CampusServiceAction {
   academicProgress,
   campusGuides,
   studyResources,
+  focusTimer,
   agenda,
   notices,
   courseware,
@@ -92,6 +97,14 @@ List<ServiceDescriptor> campusSearchFeatures(
       ? const AppCapabilities.publicCampus()
       : const AppCapabilities.internalFull(),
 }) => [
+  if (hasFocusTimer)
+    const ServiceDescriptor(
+      '专注计时',
+      '专注与休息倒计时，查看今日专注记录',
+      '专注 计时 番茄钟 番茄时钟 自习 倒计时 休息 严格模式 学霸模式 锁机 屏幕固定 pomodoro focus',
+      AppIcons.serviceFocus,
+      action: CampusService.focusTimer,
+    ),
   ServiceDescriptor(
     '日程与时间',
     '近期日程 DDL、考试安排与学年校历',

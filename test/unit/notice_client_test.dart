@@ -16,6 +16,9 @@ class _StubAdapter implements HttpClientAdapter {
   _StubAdapter(this.responses);
 
   final Map<String, String> responses;
+  final requests = <RequestOptions>[];
+  int status = 200;
+  Map<String, List<String>> responseHeaders = {};
   bool closed = false;
 
   @override
@@ -29,14 +32,16 @@ class _StubAdapter implements HttpClientAdapter {
     Stream<List<int>>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    requests.add(options);
     final body = responses[options.uri.toString()];
     if (body == null) {
       return ResponseBody.fromString('Not Found', 404);
     }
     return ResponseBody.fromBytes(
       utf8.encode(body),
-      200,
+      status,
       headers: <String, List<String>>{
+        ...responseHeaders,
         Headers.contentTypeHeader: <String>['text/html; charset=utf-8'],
       },
     );
@@ -58,19 +63,163 @@ class _DelayedNoticeClient extends CampusNoticeClient {
   final gates = <String, Completer<List<CampusNoticeItem>>>{};
   final calls = <String>[];
   @override
-  Future<List<CampusNoticeItem>> fetchNoticeList(
+  Future<NoticeListSnapshot> fetchNoticeList(
     NoticeSource source, {
     int limit = 30,
+    NoticeListSnapshot? cached,
   }) {
     calls.add(source.id);
     return gates
         .putIfAbsent(source.id, Completer<List<CampusNoticeItem>>.new)
-        .future;
+        .future
+        .then(NoticeListSnapshot.new);
   }
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  const item = CampusNoticeItem(
+    id: 'jwc_1',
+    sourceId: 'jwc',
+    sourceTitle: '教务处',
+    title: '选课公告',
+    url: 'https://jwc.xmu.edu.cn/info/1001/1234.htm',
+  );
+
+  test('first successful source renders before a slow sibling fails', () async {
+    SharedPreferences.setMockInitialValues({});
+    final client = _DelayedNoticeClient();
+    final c = ProviderContainer(
+      overrides: [
+        campusNoticeClientProvider.overrideWithValue(client),
+        defaultNoticeSourcesProvider.overrideWithValue({'jwc', 'gs'}),
+      ],
+    );
+    addTearDown(c.dispose);
+    final refresh = c
+        .read(campusNoticesProvider.notifier)
+        .refresh(manual: false);
+    await Future<void>.delayed(Duration.zero);
+    client.gates['jwc']!.complete([item]);
+    await Future<void>.delayed(Duration.zero);
+    final partial = c.read(campusNoticesProvider);
+    expect(partial.items.single.id, item.id);
+    expect(partial.loading, isFalse);
+    expect(partial.refreshing, isTrue);
+    client.gates['gs']!.completeError(TimeoutException('offline'));
+    expect(await refresh, NoticeRefreshOutcome.partialFailure);
+    expect(c.read(campusNoticesProvider).items.single.id, item.id);
+    expect(c.read(campusNoticesProvider).sourceErrors.keys, ['gs']);
+  });
+
+  test(
+    '304 reuses a disk snapshot after restart and renews its freshness',
+    () async {
+      final source = noticeSourceById('jwc')!;
+      final now = DateTime(2026, 7, 1, 12);
+      SharedPreferences.setMockInitialValues({
+        noticeSourceCacheKey('jwc'): jsonEncode({
+          'url': source.listUrl,
+          'items': [item.toJson()],
+          'etag': '"v1"',
+          'fetchedAt': now.subtract(const Duration(hours: 1)).toIso8601String(),
+        }),
+      });
+      final adapter = _StubAdapter({source.listUrl: ''})..status = 304;
+      final client = CampusNoticeClient(
+        dio: Dio()..httpClientAdapter = adapter,
+      );
+      ProviderContainer create() => ProviderContainer(
+        overrides: [
+          campusNoticeClockProvider.overrideWithValue(() => now),
+          campusNoticeClientProvider.overrideWithValue(client),
+          defaultNoticeSourcesProvider.overrideWithValue({'jwc'}),
+        ],
+      );
+      final c = create();
+      final done = Completer<void>();
+      c.listen(campusNoticesProvider, (_, next) {
+        if (!next.refreshing && next.lastFetchedAt == now && !done.isCompleted) {
+          done.complete();
+        }
+      });
+      await done.future.timeout(const Duration(seconds: 3));
+      expect(adapter.requests.single.headers['If-None-Match'], '"v1"');
+      expect(c.read(campusNoticesProvider).items.single.title, item.title);
+      c.dispose();
+      final next = create();
+      addTearDown(next.dispose);
+      next.read(campusNoticesProvider);
+      await Future<void>.delayed(Duration.zero);
+      expect(next.read(campusNoticesProvider).lastFetchedAt, now);
+      expect(next.read(campusNoticesProvider).items.single.id, item.id);
+      expect(adapter.requests, hasLength(1));
+    },
+  );
+
+  test('Last-Modified fallback, changed 200, and invalid responses', () async {
+    final source = noticeSourceById('jwc')!;
+    const date = 'Mon, 02 Mar 2026 12:00:00 GMT';
+    final adapter =
+        _StubAdapter({
+            source.listUrl:
+                '<li><a href="/info/1001/1010.htm">教务通知更新</a> 2026-03-04</li>',
+          })
+          ..responseHeaders = {
+            'etag': ['"v2"'],
+          };
+    final client = CampusNoticeClient(dio: Dio()..httpClientAdapter = adapter);
+    final fresh = await client.fetchNoticeList(
+      source,
+      cached: const NoticeListSnapshot([item], lastModified: date),
+    );
+    expect(adapter.requests.single.headers['If-Modified-Since'], date);
+    expect(fresh.etag, '"v2"');
+    expect(fresh.lastModified, isNull);
+    expect(fresh.items.single.title, '教务通知更新');
+    adapter.responses[source.listUrl] = '<html>gateway unavailable</html>';
+    await expectLater(
+      client.fetchNoticeList(source, cached: fresh),
+      throwsFormatException,
+    );
+    adapter.status = 304;
+    await expectLater(
+      client.fetchNoticeList(source),
+      throwsA(isA<DioException>()),
+    );
+  });
+
+  test('corrupt snapshot cannot supply validators to a cold request', () async {
+    final source = noticeSourceById('jwc')!;
+    SharedPreferences.setMockInitialValues({
+      noticeSourceCacheKey(source.id): jsonEncode({
+        'items': [{}],
+        'etag': '"orphan"',
+        'fetchedAt': DateTime.now().toIso8601String(),
+      }),
+    });
+    final adapter = _StubAdapter({
+      source.listUrl:
+          '<li><a href="/info/1001/1010.htm">教务通知更新</a> 2026-03-04</li>',
+    });
+    final c = ProviderContainer(
+      overrides: [
+        campusNoticeClientProvider.overrideWithValue(
+          CampusNoticeClient(dio: Dio()..httpClientAdapter = adapter),
+        ),
+        defaultNoticeSourcesProvider.overrideWithValue({'jwc'}),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.read(campusNoticesProvider);
+    await Future<void>.delayed(Duration.zero);
+    await c.read(campusNoticesProvider.notifier).refresh(manual: false);
+    expect(
+      adapter.requests.first.headers.containsKey('If-None-Match'),
+      isFalse,
+    );
+    expect(c.read(campusNoticesProvider).items.single.title, '教务通知更新');
+  });
   test('latest generation publishes the shared source flight once', () async {
     SharedPreferences.setMockInitialValues({});
     final client = _DelayedNoticeClient();

@@ -33,11 +33,16 @@ class _Repo extends Fake implements HomeworkRepository {
   int statusCalls = 0;
   CancelToken? statusToken;
   bool fail = false;
+  Future<void> Function()? duringTodos;
+  List<HomeworkItem> todos = const [];
   Future<void> Function()? duringCourse;
   Future<void> Function()? duringStatus;
   @override
-  Future<HomeworkTodosFetch> fetchTodosDetailed() async =>
-      const HomeworkTodosFetch(items: [], diag: {});
+  Future<HomeworkTodosFetch> fetchTodosDetailed() async {
+    await duringTodos?.call();
+    return HomeworkTodosFetch(items: todos, diag: const {});
+  }
+
   @override
   Future<List<HomeworkItem>> fetchCourseHomework(int id) async {
     courses.add(id);
@@ -139,6 +144,161 @@ void main() {
     );
   });
   tearDown(() => container.dispose());
+  test('startup joins a failed cold todo fetch without retrying it', () async {
+    var attempts = 0;
+    repo.duringTodos = () async {
+      attempts++;
+      throw StateError('offline');
+    };
+    final sub = container.listen(homeworkOverviewProvider, (_, _) {});
+    addTearDown(sub.close);
+    await container.read(homeworkOverviewProvider.notifier).ensureFresh();
+    expect(attempts, 1);
+    final result = container.read(homeworkOverviewProvider).requireValue;
+    expect(result.failedCourses, 1);
+    expect(result.items, hasLength(2));
+  });
+
+  test(
+    'disk overview is available while the cold todo feed is blocked',
+    () async {
+      final gate = Completer<void>();
+      repo.duringTodos = () => gate.future;
+      await JsonDiskCache.writeList('course_homework_1_1', [
+        const HomeworkItem(id: 10, title: 'saved', courseId: 1).toJson(),
+      ]);
+      final sub = container.listen(homeworkOverviewProvider, (_, _) {});
+      addTearDown(sub.close);
+      final first = await container
+          .read(homeworkOverviewProvider.future)
+          .timeout(const Duration(seconds: 2));
+      expect(first.items.single.title, 'saved');
+      expect(repo.courses, isEmpty);
+      gate.complete();
+      await container.read(homeworkOverviewProvider.notifier).ensureFresh();
+      expect(repo.courses, [2]);
+      expect(
+        container.read(homeworkOverviewProvider).requireValue.pendingRefresh,
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'a fast course renders and persists before the slow course finishes',
+    () async {
+      final slow = Completer<void>();
+      final partial = Completer<HomeworkOverview>();
+      repo.duringCourse = () async {
+        if (repo.courses.last == 1) await slow.future;
+      };
+      final sub = container.listen(homeworkOverviewProvider, (_, next) {
+        final value = next.valueOrNull;
+        if (value != null &&
+            value.remainingCourses == 1 &&
+            !partial.isCompleted) {
+          partial.complete(value);
+        }
+      });
+      addTearDown(sub.close);
+      final progress = await partial.future.timeout(const Duration(seconds: 4));
+      expect(progress.items.single.courseId, 2);
+      expect(await JsonDiskCache.readList('course_homework_1_2'), isNotNull);
+      expect(await JsonDiskCache.readList('course_homework_1_1'), isNull);
+      final work = container
+          .read(homeworkOverviewProvider.notifier)
+          .ensureFresh();
+      sub.close();
+      await container.pump();
+      slow.complete();
+      await work;
+      final resumed = container.listen(homeworkOverviewProvider, (_, _) {});
+      addTearDown(resumed.close);
+      await container.read(homeworkOverviewProvider.notifier).ensureFresh();
+      expect(repo.courses, [1, 2, 1]);
+      expect(
+        container.read(homeworkOverviewProvider).requireValue.items,
+        hasLength(2),
+      );
+    },
+  );
+
+  test(
+    'removed todo checks only its course and retries a failed check',
+    () async {
+      const prior = HomeworkItem(id: 10, title: 'before', courseId: 1);
+      await JsonDiskCache.writeList('homework_todos_1', [
+        prior.toJson(),
+      ], fetchedAt: DateTime.now().subtract(const Duration(hours: 1)));
+      await JsonDiskCache.writeList('course_homework_1_1', [prior.toJson()]);
+      await JsonDiskCache.writeList('course_homework_1_2', []);
+      repo.fail = true;
+      final sub = container.listen(homeworkOverviewProvider, (_, _) {});
+      addTearDown(sub.close);
+      final notifier = container.read(homeworkOverviewProvider.notifier);
+      await notifier.ensureFresh();
+      expect(repo.courses, [1]);
+      expect(
+        container
+            .read(homeworkOverviewProvider)
+            .requireValue
+            .items
+            .single
+            .title,
+        'before',
+      );
+      repo.fail = false;
+      await notifier.ensureFresh(force: true);
+      expect(repo.courses, [1, 1]);
+      expect(
+        container
+            .read(homeworkOverviewProvider)
+            .requireValue
+            .items
+            .single
+            .title,
+        'Task 1',
+      );
+      await notifier.ensureFresh(force: true);
+      expect(repo.courses, [1, 1]);
+    },
+  );
+
+  test(
+    'one silent course per check, including when the previous one failed',
+    () async {
+      await AcademicScheduleStore.write(
+        1,
+        AcademicSchedule(
+          term: '20261',
+          monday: DateTime(2026, 9, 7),
+          fetchedAt: DateTime.now(),
+          rows: const [],
+        ),
+      );
+      for (final id in [1, 2]) {
+        await JsonDiskCache.writeList(
+          'course_homework_1_$id',
+          [],
+          fetchedAt: DateTime.now().subtract(const Duration(days: 8)),
+        );
+      }
+      repo.fail = true;
+      final sub = container.listen(homeworkOverviewProvider, (_, _) {});
+      addTearDown(sub.close);
+      final notifier = container.read(homeworkOverviewProvider.notifier);
+      await notifier.ensureFresh();
+      expect(repo.courses, [1]);
+      repo.fail = false;
+      await notifier.ensureFresh(force: true);
+      expect(repo.courses, [1, 2]);
+      await notifier.ensureFresh(force: true);
+      expect(repo.courses, [1, 2, 1]);
+      await notifier.ensureFresh(force: true);
+      expect(repo.courses, [1, 2, 1]);
+    },
+  );
+
   test(
     'warm overview survives tab switches and failures keep their cooldown',
     () async {

@@ -6,6 +6,18 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private val focusPin = FocusPin(this)
+
+    override fun onResume() {
+        super.onResume()
+        focusPin.refresh()
+    }
+
+    override fun onDestroy() {
+        focusPin.release()
+        super.onDestroy()
+    }
+
     // Keep external share targets in their own task on Android/HyperOS.
     // The chooser still returns its result to this activity.
     private fun isolateShare(intent: Intent) {
@@ -34,6 +46,8 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.plugins.add(AndroidMonitorPlugin())
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xmu_hub/focus_pin")
+            .setMethodCallHandler(focusPin)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xmu_hub/update")
             .setMethodCallHandler(AppUpdateInstaller(this))
         MethodChannel(

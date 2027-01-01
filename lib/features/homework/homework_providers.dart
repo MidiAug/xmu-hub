@@ -118,10 +118,11 @@ class HomeworkTodosNotifier extends AsyncNotifier<List<HomeworkItem>> {
   }
 
   Future<void> _ensureBody(EnsureFreshReason reason) async {
+    final revision = _revision;
     try {
       await future;
     } catch (_) {}
-    final revision = _revision;
+    if (revision != _revision) return;
     final uid = _boundUserId;
     if (uid == null || uid == 0) return;
 

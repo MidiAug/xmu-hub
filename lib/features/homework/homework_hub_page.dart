@@ -313,7 +313,7 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
             ],
           ),
           data: (items) {
-            if (teaching.isLoading && !teaching.hasValue) {
+            if (teaching.isLoading && !teaching.hasValue && items.isEmpty) {
               return const AppSkeletonList();
             }
             final studentItems = (overview.valueOrNull?.items ?? items)
@@ -327,12 +327,14 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
               return CustomScrollView(
                 primary: true,
                 physics: const AlwaysScrollableScrollPhysics(),
-                slivers: const [
+                slivers: [
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: EmptyHint(
                       icon: AppIcons.homework,
-                      title: '暂无作业',
+                      title: (overview.valueOrNull?.failedCourses ?? 0) > 0
+                          ? '作业同步不完整，请下拉重试'
+                          : '暂无作业',
                     ),
                   ),
                 ],
@@ -353,6 +355,14 @@ class _TodosBodyState extends ConsumerState<_TodosBody> {
                   child: Text(
                     '当前分组暂无作业',
                     style: AppTypography.body.copyWith(color: p.muted),
+                  ),
+                ),
+              if ((overview.valueOrNull?.remainingCourses ?? 0) > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    '正在同步作业，还剩 ${overview.requireValue.remainingCourses} 门课程',
+                    style: AppTypography.caption.copyWith(color: p.muted),
                   ),
                 ),
               if ((overview.valueOrNull?.failedCourses ?? 0) > 0)

@@ -25,8 +25,6 @@ const _subscribedSourcesKey = '${campusNoticesPrefsPrefix}subscribed_sources';
 String noticeSourceCacheKey(String sourceId) =>
     '${campusNoticesCachePrefix}src_$sourceId';
 
-const _noticeCacheFreshFor = Duration(minutes: 30);
-
 final campusNoticeClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
 );
@@ -165,18 +163,20 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
   }
 
   final Ref _ref;
-  final Map<String, List<CampusNoticeItem>> _bySource =
-      <String, List<CampusNoticeItem>>{};
+  final Map<String, NoticeListSnapshot> _bySource = {};
   final Map<String, DateTime> _sourceFetchedAt = <String, DateTime>{};
   DateTime? _lastManualRefresh;
   int _generation = 0;
-  final Map<String, Future<List<CampusNoticeItem>>> _sourceFlights = {};
+  final Map<String, Future<NoticeListSnapshot>> _sourceFlights = {};
 
-  Future<List<CampusNoticeItem>> _fetchSource(String sourceId) {
+  Future<NoticeListSnapshot> _fetchSource(String sourceId) {
     return _sourceFlights.putIfAbsent(sourceId, () {
       return _ref
           .read(campusNoticeClientProvider)
-          .fetchNoticeList(noticeSourceById(sourceId)!)
+          .fetchNoticeList(
+            noticeSourceById(sourceId)!,
+            cached: _bySource[sourceId],
+          )
           .whenComplete(() {
             _sourceFlights.remove(sourceId);
           });
@@ -194,7 +194,7 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
       if (!_bySource.containsKey(id)) {
         final cached = _readSourceCache(prefs, id);
         if (cached != null) {
-          _bySource[id] = cached.items;
+          _bySource[id] = cached.snapshot;
           _sourceFetchedAt[id] = cached.fetchedAt;
         }
       }
@@ -202,7 +202,7 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
       final isFresh =
           fetchedAt != null &&
           !now.isBefore(fetchedAt) &&
-          now.difference(fetchedAt) < _noticeCacheFreshFor;
+          now.difference(fetchedAt) < CachePolicy.campusNoticesFreshFor;
       if (!isFresh) {
         staleIds.add(id);
       }
@@ -210,10 +210,14 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
 
     if (!mounted || gen != _generation) return;
     final cachedMerged = _mergeSources(sourceIds);
-    state = state.copyWith(
+    state = CampusNoticesState(
       items: cachedMerged,
       loading: cachedMerged.isEmpty && staleIds.isNotEmpty,
       lastFetchedAt: _latestFetchedAt(sourceIds),
+      sourceErrors: Map.unmodifiable(
+        Map.of(state.sourceErrors)
+          ..removeWhere((id, _) => !sourceIds.contains(id)),
+      ),
     );
 
     if (staleIds.isNotEmpty) {
@@ -281,8 +285,17 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
           _bySource[sourceId] = fetched;
           _sourceFetchedAt[sourceId] = now;
           nextErrors.remove(sourceId);
-          successCount++;
+          // Publish without waiting for a slow sibling feed or disk I/O.
+          final available = _mergeSources(activeSourceIds);
+          state = state.copyWith(
+            items: available,
+            loading: available.isEmpty,
+            lastFetchedAt: _latestFetchedAt(activeSourceIds),
+            sourceErrors: Map.unmodifiable(nextErrors),
+          );
+          if (!mounted || gen != _generation) return;
           await _writeSourceCache(prefs, sourceId, fetched, now);
+          successCount++;
         } catch (err) {
           if (!mounted || gen != _generation) return;
           failureCount++;
@@ -315,7 +328,7 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
     final merged = <CampusNoticeItem>[];
     for (final id in sourceIds) {
       final list = _bySource[id];
-      if (list != null) merged.addAll(list);
+      if (list != null) merged.addAll(list.items);
     }
     merged.sort((a, b) {
       final da = a.publishedAt;
@@ -344,7 +357,7 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
     return latest;
   }
 
-  ({DateTime fetchedAt, List<CampusNoticeItem> items})? _readSourceCache(
+  ({DateTime fetchedAt, NoticeListSnapshot snapshot})? _readSourceCache(
     SharedPreferences prefs,
     String sourceId,
   ) {
@@ -354,6 +367,10 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
       final map = Map<String, dynamic>.from(decoded);
+      if (map['url'] != null &&
+          map['url'] != noticeSourceById(sourceId)?.listUrl) {
+        return null;
+      }
       final fetchedAt = DateTime.tryParse(map['fetchedAt'] as String? ?? '');
       final rawItems = map['items'];
       if (fetchedAt == null || rawItems is! List) return null;
@@ -363,7 +380,18 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
         final item = CampusNoticeItem.fromJson(Map<String, dynamic>.from(row));
         if (item != null) items.add(item);
       }
-      return (fetchedAt: fetchedAt, items: items);
+      if (items.length != rawItems.length ||
+          items.any((item) => item.sourceId != sourceId)) {
+        return null;
+      }
+      return (
+        fetchedAt: fetchedAt,
+        snapshot: NoticeListSnapshot(
+          items,
+          etag: map['etag'] as String?,
+          lastModified: map['lastModified'] as String?,
+        ),
+      );
     } catch (_) {
       return null;
     }
@@ -372,12 +400,15 @@ class CampusNoticesController extends StateNotifier<CampusNoticesState> {
   Future<void> _writeSourceCache(
     SharedPreferences prefs,
     String sourceId,
-    List<CampusNoticeItem> items,
+    NoticeListSnapshot snapshot,
     DateTime fetchedAt,
   ) async {
     final payload = jsonEncode(<String, dynamic>{
       'fetchedAt': fetchedAt.toIso8601String(),
-      'items': items.map((e) => e.toJson()).toList(),
+      'url': noticeSourceById(sourceId)!.listUrl,
+      'etag': ?snapshot.etag,
+      'lastModified': ?snapshot.lastModified,
+      'items': snapshot.items.map((e) => e.toJson()).toList(),
     });
     await prefs.setString(noticeSourceCacheKey(sourceId), payload);
   }

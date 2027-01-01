@@ -190,6 +190,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(AgendaNudgeBar), findsNothing);
+        expect(
+          find.byKey(const ValueKey('study-focus')),
+          platform == TargetPlatform.android ? findsOneWidget : findsNothing,
+        );
         expect(find.text('个人房间电费偏低'), findsNothing);
         expect(tester.takeException(), isNull);
       });

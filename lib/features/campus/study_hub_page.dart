@@ -10,10 +10,13 @@ import 'package:xmu_hub/app/shell_tab_scope.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/academic/academic_progress_page.dart';
 import 'package:xmu_hub/features/campus/campus_tools_page.dart';
+import 'package:xmu_hub/features/campus/campus_service_registry.dart'
+    show hasFocusTimer;
 import 'package:xmu_hub/features/campus/hubs/campus_schedule_hub_page.dart';
 import 'package:xmu_hub/features/courseware/courseware_models.dart';
 import 'package:xmu_hub/features/courseware/courseware_page.dart';
 import 'package:xmu_hub/features/exams/exam_page.dart';
+import 'package:xmu_hub/features/focus/focus_page.dart';
 import 'package:xmu_hub/features/grades/gpa_page.dart';
 import 'package:xmu_hub/features/homework/homework_badge.dart';
 import 'package:xmu_hub/features/homework/homework_hub_page.dart';
@@ -458,6 +461,21 @@ class _StudyHubPageState extends ConsumerState<StudyHubPage>
                           ),
                         ],
                       ),
+                      if (hasFocusTimer) ...[
+                        const SizedBox(height: AppSpace.sm),
+                        buildWideQuickCard(
+                          _StudyEntry(
+                            id: 'study-focus',
+                            title: '专注计时',
+                            description: '番茄钟与今日专注记录',
+                            icon: AppIcons.serviceFocus,
+                            glyph: AppSettingsGlyphKind.clock,
+                            tone: AppServiceTone.teal,
+                            page: (_) => const FocusPage(),
+                            trailing: const FocusBadge(),
+                          ),
+                        ),
+                      ],
                       if (hasTaCourses) ...[
                         const SizedBox(height: AppSpace.sm),
                         for (final entry in teachingEntries)

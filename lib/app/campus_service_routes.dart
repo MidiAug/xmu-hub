@@ -11,6 +11,7 @@ import 'package:xmu_hub/features/classrooms/classroom_page.dart';
 import 'package:xmu_hub/features/courseware/courseware_page.dart';
 import 'package:xmu_hub/features/exams/exam_page.dart';
 import 'package:xmu_hub/features/finance/finance_page.dart';
+import 'package:xmu_hub/features/focus/focus_page.dart';
 import 'package:xmu_hub/features/grades/gpa_page.dart';
 import 'package:xmu_hub/features/grades/gpa_simulator_page.dart';
 import 'package:xmu_hub/features/history/history_page.dart';
@@ -51,6 +52,7 @@ Widget buildCampusService(CampusServiceAction action) => switch (action) {
   CampusService.academicProgress => const AcademicProgressPage(),
   CampusService.campusGuides => const CampusGuidesPage(),
   CampusService.studyResources => const StudyResourcesPage(),
+  CampusService.focusTimer => const FocusPage(),
   CampusService.agenda => const AgendaPage(),
   CampusService.notices => const NoticesPage(),
   CampusService.courseware => const CoursewarePage(),

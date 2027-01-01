@@ -24,6 +24,8 @@ import 'package:xmu_hub/core/theme/app_theme.dart';
 import 'package:xmu_hub/core/theme/app_tokens.dart';
 import 'package:xmu_hub/features/auth/auth_controller.dart';
 import 'package:xmu_hub/features/auth/auth_models.dart';
+import 'package:xmu_hub/features/focus/focus_controller.dart';
+import 'package:xmu_hub/features/focus/focus_page.dart';
 import 'package:xmu_hub/features/auth/login_page.dart';
 import 'package:xmu_hub/features/assist/assist_controller.dart';
 import 'package:xmu_hub/features/monitor/monitor_controller.dart';
@@ -58,6 +60,15 @@ class _XmuHubAppState extends ConsumerState<XmuHubApp>
   bool _lockedPhoneOrientation = false;
   DateTime? _lastResumeAuthRetryAt;
   final _routeLogObserver = AppRouteLogObserver();
+
+  bool get _focusing =>
+      Platform.isAndroid && ref.read(focusProvider).session.locked;
+
+  @override
+  Future<bool> didPopRoute() async => _focusing;
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent backEvent) => _focusing;
 
   @override
   void initState() {
@@ -102,7 +113,8 @@ class _XmuHubAppState extends ConsumerState<XmuHubApp>
       if (auth.isSignedIn && auth.errorMessage != null) {
         final now = DateTime.now();
         final last = _lastResumeAuthRetryAt;
-        if (last == null || now.difference(last) >= const Duration(seconds: 60)) {
+        if (last == null ||
+            now.difference(last) >= const Duration(seconds: 60)) {
           _lastResumeAuthRetryAt = now;
           unawaited(ref.read(authControllerProvider.notifier).bootstrap());
         }
@@ -136,7 +148,7 @@ class _XmuHubAppState extends ConsumerState<XmuHubApp>
           navigatorKey: _rootNavigatorKey,
           child: ColoredBox(
             color: AppPalette.of(context).pageBackground(context),
-            child: child!,
+            child: Platform.isAndroid ? FocusShield(child: child!) : child!,
           ),
         ),
       ),
@@ -343,10 +355,14 @@ class _BootstrapAuthState extends ConsumerState<_BootstrapAuth> {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: p.warning.withValues(alpha: p.isDark ? 0.16 : 0.10),
+                          color: p.warning.withValues(
+                            alpha: p.isDark ? 0.16 : 0.10,
+                          ),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: p.warning.withValues(alpha: p.isDark ? 0.34 : 0.24),
+                            color: p.warning.withValues(
+                              alpha: p.isDark ? 0.34 : 0.24,
+                            ),
                           ),
                         ),
                         child: Icon(AppIcons.info, size: 22, color: p.warning),
@@ -484,9 +500,7 @@ class AuthSessionNoticeBanner extends StatelessWidget {
                       width: 30,
                       height: 30,
                       decoration: BoxDecoration(
-                        color: accent.withValues(
-                          alpha: p.isDark ? 0.18 : 0.12,
-                        ),
+                        color: accent.withValues(alpha: p.isDark ? 0.18 : 0.12),
                         borderRadius: BorderRadius.circular(9),
                       ),
                       child: Icon(AppIcons.info, size: 16, color: accent),

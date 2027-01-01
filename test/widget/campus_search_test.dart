@@ -32,7 +32,11 @@ void main() {
       final actions = entries.map((e) => e.action!);
       expect(
         actions.whereType<CampusService>(),
-        unorderedEquals(CampusService.values),
+        unorderedEquals(
+          CampusService.values.where(
+            (action) => action != CampusService.focusTimer || hasFocusTimer,
+          ),
+        ),
       );
       final page = buildCampusService(
         actions.whereType<TimetableAction>().single,
